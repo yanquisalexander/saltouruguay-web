@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { SALTO_BROADCASTER_ID } from "@/config";
 import { evaluateAchievementEvent } from "@/utils/achievements";
+import { getChatSubscriptionProgress, type TwitchChatSubscriptionNotification } from "@/utils/twitch-subscription-achievements";
 import { ApiClient } from "@twurple/api";
 import { TWITCH_CLIENT_ID } from "astro:env/server";
 import { client as db } from "@/db/client";
@@ -105,7 +106,9 @@ export class TwitchEvents {
             }
 
             const eventType = bodyJson.subscription.type;
-            const userId = bodyJson.event.user_id || bodyJson.event.broadcaster_user_id;
+            const userId = eventType === 'channel.chat.notification'
+                ? getChatSubscriptionProgress(bodyJson.event)?.twitchUserId
+                : bodyJson.event.user_id || bodyJson.event.broadcaster_user_id;
 
             this.log(`Processing new event: ${eventType}, ID: ${messageId}`);
 
@@ -144,6 +147,10 @@ export class TwitchEvents {
                 await this.unlockSubscriptionAchievements(eventData, eventData.cumulative_months);
                 break;
 
+            case 'channel.chat.notification':
+                await this.handleChatSubscriptionNotification(eventData);
+                break;
+
             case 'channel.subscription.end':
                 this.log(`Subscription ended: ${eventData.user_name}`);
                 // Implementar lógica para fin de suscripciones
@@ -171,8 +178,20 @@ export class TwitchEvents {
         }
     }
 
+    private async handleChatSubscriptionNotification(event: TwitchChatSubscriptionNotification): Promise<void> {
+        if (event.broadcaster_user_id !== SALTO_BROADCASTER_ID) return;
+        if (event.source_broadcaster_user_id && event.source_broadcaster_user_id !== SALTO_BROADCASTER_ID) return;
+        const progress = getChatSubscriptionProgress(event);
+        if (!progress) return;
+        await this.unlockSubscriptionAchievements({
+            user_id: progress.twitchUserId,
+            broadcaster_user_id: event.broadcaster_user_id,
+        }, progress.months);
+    }
+
     private async unlockSubscriptionAchievements(eventData: { user_id: string; broadcaster_user_id: string }, months: number): Promise<void> {
         if (eventData.broadcaster_user_id !== SALTO_BROADCASTER_ID) return;
+        if (!eventData.user_id || !Number.isSafeInteger(months) || months < 1) return;
         const user = await db.query.UsersTable.findFirst({ where: eq(UsersTable.twitchId, eventData.user_id) });
         if (user) await evaluateAchievementEvent(user.id, { type: 'twitch.subscription', months });
     }
@@ -201,6 +220,16 @@ export class TwitchEvents {
         try {
             // Definir las suscripciones con nombres descriptivos
             const subscriptions = [
+                {
+                    name: "channel.chat.notification",
+                    fn: this.client.eventSub.createSubscription('channel.chat.notification', '1', {
+                        broadcaster_user_id: broadcasterId,
+                        user_id: broadcasterId,
+                    }, {
+                        callback: `https://${this.hostName}${this.callbackPath}`,
+                        method: 'webhook', secret: this.secret,
+                    })
+                },
                 {
                     name: "channel.subscription.message",
                     fn: this.client.eventSub.subscribeToChannelSubscriptionMessageEvents(broadcasterId, {
@@ -251,12 +280,16 @@ export class TwitchEvents {
             const successCount = results.filter(Boolean).length;
             this.log(`Registered ${successCount}/${subscriptions.length} EventSub subscriptions`);
 
+            if (!results[0]) {
+                throw new Error('No se pudo registrar channel.chat.notification. La cuenta del canal debe autorizar user:read:chat, user:bot y channel:bot en /auth/twitch/eventsub.');
+            }
+
             if (successCount === 0) {
                 this.log('Warning: No subscriptions were registered successfully');
             }
         } catch (error) {
             this.log(`Unexpected error during subscription registration: ${error}`);
-            // No relanzamos el error para evitar que falle todo el proceso
+            throw error;
         }
     }
 

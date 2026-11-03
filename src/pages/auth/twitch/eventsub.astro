@@ -1,0 +1,46 @@
+---
+import Layout from '@/layouts/Layout.astro';
+import { getSession } from 'auth-astro/server';
+import { SALTO_BROADCASTER_ID } from '@/config';
+import { EXTENDED_TWITCH_SCOPES, setupEventSub } from '@/lib/Twitch';
+
+const session = await getSession(Astro.request);
+if (!session) return Astro.redirect('/auth/twitch');
+if (session.user.twitchId !== SALTO_BROADCASTER_ID) return new Response(null, { status: 403 });
+let registered = false;
+let registrationFailed = false;
+if (Astro.url.searchParams.get('authorized') === '1') {
+    try { await setupEventSub(); registered = true; }
+    catch { registrationFailed = true; }
+}
+---
+<Layout title="Autorizar eventos de Twitch" noindex>
+    <section class="max-w-xl mx-auto py-20 font-rubik">
+        <h1 class="font-anton text-3xl text-white uppercase">Eventos del canal</h1>
+        <p class="mt-5 text-sm text-white/70 leading-relaxed">Conectá la cuenta de SaltoUruguayServer para recibir los avisos de suscripción del chat y reconocer los logros por meses acumulados.</p>
+        {registered && <p class="mt-5 text-green-300" role="status">Twitch aceptó las suscripciones del canal. Si alguna es nueva, debe completar la verificación del webhook.</p>}
+        {registrationFailed && <p class="mt-5 text-amber-300" role="alert">No se pudo completar el registro. Autorizá los permisos de la cuenta del canal y volvé a intentarlo.</p>}
+        <button type="button" id="authorize-channel-events" data-scopes={EXTENDED_TWITCH_SCOPES.join(' ')} class="mt-7 px-5 py-3 rounded-full border border-purple-400/40 bg-purple-500/10 text-purple-100">Autorizar con Twitch</button>
+        <p id="eventsub-auth-error" class="mt-4 text-sm text-rose-300" role="alert" hidden>No se pudo iniciar la autorización. Volvé a intentarlo.</p>
+    </section>
+</Layout>
+<script>
+    import { signIn } from 'auth-astro/client';
+    function setupAuthorization() {
+        const button = document.querySelector<HTMLButtonElement>('#authorize-channel-events');
+        if (!button || button.dataset.bound) return;
+        button.dataset.bound = 'true';
+        button.addEventListener('click', async () => {
+            button.disabled = true;
+            try {
+                const options = { prefix: '/api/auth', callbackUrl: new URL('/auth/twitch/eventsub?authorized=1', location.origin).href };
+                await signIn('twitch', options, { scope: button.dataset.scopes!, force_verify: 'true' });
+            } catch {
+                document.querySelector<HTMLElement>('#eventsub-auth-error')!.hidden = false;
+                button.disabled = false;
+            }
+        });
+    }
+    setupAuthorization();
+    document.addEventListener('astro:page-load', setupAuthorization);
+</script>

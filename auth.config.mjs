@@ -16,6 +16,7 @@ import {
 } from "@/utils/user";
 import { getLinkedAccountsSummary } from "@/lib/linked-accounts";
 import { evaluateAchievementEvent } from "@/utils/achievements";
+import { SALTO_BROADCASTER_ID } from "@/config";
 
 export default defineConfig({
     providers: [
@@ -138,6 +139,9 @@ export default defineConfig({
                             try {
                                 const eventSub = createTwitchEventsInstance();
                                 await eventSub.registerUserEventSub(twitchId);
+                                if (twitchId === SALTO_BROADCASTER_ID) {
+                                    await eventSub.registerEventSub(twitchId);
+                                }
                                 console.log(`Registered event sub for user ${twitchId}`);
                             } catch (e) {
                                 console.error("Error registering event sub:", e);

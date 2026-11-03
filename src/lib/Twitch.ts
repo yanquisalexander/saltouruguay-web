@@ -51,7 +51,10 @@ export const EXTENDED_TWITCH_SCOPES = [
     ...TWITCH_SCOPES,
     'moderator:read:followers',
     'bits:read',
-    'channel:read:subscriptions'
+    'channel:read:subscriptions',
+    'user:read:chat',
+    'user:bot',
+    'channel:bot',
 ];
 
 export const createTwitchEventsInstance = () => {
