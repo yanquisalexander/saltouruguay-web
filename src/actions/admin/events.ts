@@ -1,4 +1,4 @@
-import { createEvent, getPaginatedEvents, updateEvent } from "@/lib/events";
+import { createEvent, deleteEvent, getPaginatedEvents, updateEvent } from "@/lib/events";
 import { ActionError, defineAction } from "astro:actions";
 import { z } from "astro:schema";
 import { getSession } from "auth-astro/server";
@@ -100,6 +100,34 @@ export const events = {
                 cover,
                 featured: featured || false,
             });
+
+            if (!event) {
+                throw new ActionError({
+                    code: "NOT_FOUND",
+                    message: "Evento no encontrado"
+                });
+            }
+
+            return {
+                event,
+            };
+        }
+    }),
+    deleteEvent: defineAction({
+        input: z.object({
+            id: z.number(),
+        }),
+        handler: async ({ id }, { request }) => {
+            const session = await getSession(request);
+
+            if (!session?.user.isAdmin) {
+                throw new ActionError({
+                    code: "UNAUTHORIZED",
+                    message: "No tienes permisos para eliminar eventos"
+                });
+            }
+
+            const event = await deleteEvent(id);
 
             if (!event) {
                 throw new ActionError({

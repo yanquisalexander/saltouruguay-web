@@ -215,7 +215,7 @@ export default function EventsManager() {
     const deleteEvent = async (id: number) => {
         if (!confirm("¿Eliminar este evento permanentemente de la agenda?")) return;
         try {
-            const { error } = await actions.admin.events.deleteEvent(id);
+            const { error } = await actions.admin.events.deleteEvent({ id });
             if (error) throw new Error(error.message);
             toast.success("Evento eliminado");
             refreshEvents();

@@ -1,4 +1,4 @@
-import { EventAssistantsTable, EventsTable } from "@/db/schema";
+import { EventAssistantsTable, EventOrganizersTable, EventsTable } from "@/db/schema";
 
 import { client } from "@/db/client";
 import { and, count, desc, eq, lt } from "drizzle-orm";
@@ -85,6 +85,11 @@ export const updateEvent = async (id: number, data: Partial<typeof EventsTable.$
 }
 
 export const deleteEvent = async (id: number) => {
+    // Las tablas de asistentes y organizadores referencian al evento sin ON DELETE CASCADE,
+    // por lo que hay que eliminar sus filas antes de borrar el evento.
+    await client.delete(EventAssistantsTable).where(eq(EventAssistantsTable.eventId, id));
+    await client.delete(EventOrganizersTable).where(eq(EventOrganizersTable.eventId, id));
+
     return await client
         .delete(EventsTable)
         .where(eq(EventsTable.id, id))
