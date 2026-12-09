@@ -26,7 +26,7 @@ export const ParticipeOnEvent = ({ event, assistants, session }: { event: Awaite
 
         if (isAssistant) {
             toast.loading("Cancelando asistencia...", { id: "cancel-assistance" });
-            const { error } = await actions.userEvents.cancelAssistanceToEvent({ eventId: event.id });
+            const { error } = await actions.events.cancelAssistanceToEvent({ eventId: event.id });
 
             if (error) {
                 toast.error("Error al cancelar asistencia", { id: "cancel-assistance" });
@@ -36,7 +36,7 @@ export const ParticipeOnEvent = ({ event, assistants, session }: { event: Awaite
             }
         } else {
             toast.loading("Confirmando asistencia...", { id: "confirm-assistance" });
-            const { error } = await actions.userEvents.assistToEvent({ eventId: event.id });
+            const { error } = await actions.events.assistToEvent({ eventId: event.id });
 
             if (error) {
                 toast.error("Error al confirmar asistencia", { id: "confirm-assistance" });
