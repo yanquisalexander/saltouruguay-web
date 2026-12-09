@@ -1,8 +1,34 @@
 import { createEvent, deleteEvent, getEventById, getPaginatedEvents, updateEvent } from "@/lib/events";
 import { deleteDiscordEventIfSynced, syncEventWithDiscord } from "@/lib/events-discord";
+import { isEventCoverDataUri, uploadEventCover } from "@/services/event-storage";
 import { ActionError, defineAction } from "astro:actions";
 import { z } from "astro:schema";
 import { getSession } from "auth-astro/server";
+
+const prepareCover = async (cover?: string) => {
+    // Las portadas antiguas llegan como data URI; las comprimimos y subimos a R2.
+    if (!cover || !isEventCoverDataUri(cover)) {
+        return { cover, coverForDiscord: cover ?? null, warning: undefined as string | undefined };
+    }
+
+    try {
+        const uploaded = await uploadEventCover(cover);
+        return { cover: uploaded.url, coverForDiscord: uploaded.dataUri, warning: undefined as string | undefined };
+    } catch (error) {
+        console.error("Error al subir la portada del evento a R2:", error);
+        // La portada sigue siendo válida como data URI, así que no perdemos el evento.
+        return {
+            cover,
+            coverForDiscord: cover,
+            warning: "La portada se guardó, pero no se pudo subir al CDN.",
+        };
+    }
+};
+
+const joinWarnings = (...warnings: (string | undefined)[]) => {
+    const result = warnings.filter(Boolean);
+    return result.length ? result.join(" ") : undefined;
+};
 
 export const events = {
     getEvents: defineAction({
@@ -59,6 +85,8 @@ export const events = {
                 });
             }
 
+            const preparedCover = await prepareCover(cover);
+            const finalCover = preparedCover.cover ?? existingEvent.cover;
             const shouldSyncWithDiscord = syncDiscord ?? existingEvent.syncDiscord;
 
             const discordSync = await syncEventWithDiscord({
@@ -70,7 +98,7 @@ export const events = {
                     startDate: new Date(startDate),
                     endDate: endDate ? new Date(endDate) : existingEvent.endDate,
                     location: location ?? existingEvent.location,
-                    cover: cover ?? existingEvent.cover,
+                    cover: finalCover,
                 },
             });
 
@@ -80,7 +108,7 @@ export const events = {
                 location,
                 startDate: new Date(startDate),
                 endDate: endDate ? new Date(endDate) : existingEvent.endDate,
-                cover,
+                cover: finalCover,
                 featured,
                 syncDiscord: shouldSyncWithDiscord,
                 discordEventId: discordSync.discordEventId,
@@ -95,7 +123,7 @@ export const events = {
 
             return {
                 event,
-                warning: discordSync.warning,
+                warning: joinWarnings(preparedCover.warning, discordSync.warning),
             };
         }
     }),
@@ -120,6 +148,8 @@ export const events = {
                 });
             }
 
+            const preparedCover = await prepareCover(cover);
+
             const discordSync = await syncEventWithDiscord({
                 syncDiscord,
                 discordEventId: null,
@@ -129,7 +159,7 @@ export const events = {
                     startDate: new Date(startDate),
                     endDate: endDate ? new Date(endDate) : null,
                     location,
-                    cover,
+                    cover: preparedCover.coverForDiscord,
                 },
             });
 
@@ -140,7 +170,7 @@ export const events = {
                 endDate: endDate ? new Date(endDate) : undefined,
                 location,
                 mainOrganizerId: session.user.id,
-                cover,
+                cover: preparedCover.cover,
                 featured: featured || false,
                 syncDiscord,
                 discordEventId: discordSync.discordEventId,
@@ -155,7 +185,7 @@ export const events = {
 
             return {
                 event,
-                warning: discordSync.warning,
+                warning: joinWarnings(preparedCover.warning, discordSync.warning),
             };
         }
     }),

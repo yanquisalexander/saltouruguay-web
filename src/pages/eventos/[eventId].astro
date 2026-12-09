@@ -40,7 +40,7 @@ const glassCard =
 <Layout
   title={event.name}
   description={event.description!}
-  image={event.cover!}
+  image={event.cover || "/og.webp"}
 >
   {
     /* Fondo Ambiental Dinámico basado en la portada si es posible, sino genérico */

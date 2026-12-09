@@ -4,6 +4,7 @@ import {
     updateDiscordScheduledEvent,
     type DiscordScheduledEventData,
 } from "@/services/discord";
+import { resolveEventCoverForDiscord } from "@/services/event-storage";
 
 type SyncEventParams = {
     syncDiscord: boolean;
@@ -39,13 +40,19 @@ export const syncEventWithDiscord = async ({ syncDiscord, discordEventId, event 
         }
     }
 
+    // Discord solo acepta imágenes como data URI; si la portada ya está en el CDN la descargamos.
+    const discordEventData: DiscordScheduledEventData = {
+        ...event,
+        cover: await resolveEventCoverForDiscord(event.cover),
+    };
+
     try {
         if (discordEventId) {
-            await updateDiscordScheduledEvent(discordEventId, event);
+            await updateDiscordScheduledEvent(discordEventId, discordEventData);
             return { discordEventId };
         }
 
-        const discordEvent = await createDiscordScheduledEvent(event);
+        const discordEvent = await createDiscordScheduledEvent(discordEventData);
         return { discordEventId: discordEvent.id };
     } catch (error) {
         console.error("Error al sincronizar el evento con Discord:", error);
