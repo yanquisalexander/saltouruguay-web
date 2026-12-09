@@ -37,6 +37,16 @@ const dataUriToBuffer = (dataUri: string) => {
     return buffer;
 };
 
+// Discord solo admite JPG/GIF/PNG en el campo `image` de sus eventos.
+const toDiscordJpegDataUri = async (buffer: Buffer) => {
+    const jpegBuffer = await sharp(buffer)
+        .rotate()
+        .resize(MAX_WIDTH, MAX_HEIGHT, { fit: "inside", withoutEnlargement: true })
+        .jpeg({ quality: QUALITY })
+        .toBuffer();
+    return `data:image/jpeg;base64,${jpegBuffer.toString("base64")}`;
+};
+
 /**
  * Comprime una portada (data URI base64) a WebP, la sube a R2 y devuelve
  * tanto la URL pública (para la BD / OpenGraph) como la versión data URI
@@ -69,7 +79,7 @@ export async function uploadEventCover(dataUri: string): Promise<EventCoverUploa
     return {
         url,
         key,
-        dataUri: `data:image/webp;base64,${optimizedBuffer.toString("base64")}`,
+        dataUri: await toDiscordJpegDataUri(optimizedBuffer),
     };
 }
 
@@ -79,16 +89,19 @@ export async function uploadEventCover(dataUri: string): Promise<EventCoverUploa
  */
 export async function resolveEventCoverForDiscord(cover?: string | null): Promise<string | null> {
     if (!cover) return null;
-    if (isEventCoverDataUri(cover)) return cover;
-    if (!/^https?:\/\//i.test(cover)) return null;
 
     try {
+        if (isEventCoverDataUri(cover)) {
+            return await toDiscordJpegDataUri(dataUriToBuffer(cover));
+        }
+
+        if (!/^https?:\/\//i.test(cover)) return null;
+
         const response = await fetch(cover);
         if (!response.ok) return null;
 
         const buffer = Buffer.from(await response.arrayBuffer());
-        const contentType = response.headers.get("content-type")?.split(";")[0] || "image/webp";
-        return `data:${contentType};base64,${buffer.toString("base64")}`;
+        return await toDiscordJpegDataUri(buffer);
     } catch (error) {
         console.error("Error al resolver la portada del evento para Discord:", error);
         return null;
