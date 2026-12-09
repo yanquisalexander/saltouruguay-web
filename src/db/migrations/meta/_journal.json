@@ -554,6 +554,13 @@
       "when": 1792619633768,
       "tag": "0078_salty_valkyrie",
       "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1796823666326,
+      "tag": "0079_neat_rictor",
+      "breakpoints": true
     }
   ]
 }

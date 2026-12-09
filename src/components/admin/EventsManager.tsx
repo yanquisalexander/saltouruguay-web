@@ -14,7 +14,8 @@ import {
     RefreshCw,
     Star,
     Search,
-    ExternalLink
+    ExternalLink,
+    MessageCircle
 } from "lucide-preact";
 import type { getPaginatedEvents } from "@/lib/events";
 import { DateTime } from "luxon";
@@ -43,7 +44,8 @@ export default function EventsManager() {
         location: "",
         description: "",
         cover: "",
-        featured: false
+        featured: false,
+        syncDiscord: false
     };
 
     const [newEvent, setNewEvent] = useState(initialEventState);
@@ -56,6 +58,7 @@ export default function EventsManager() {
         description: string;
         cover: string;
         featured: boolean;
+        syncDiscord: boolean;
         originalEvent: any;
     }>(null);
 
@@ -186,9 +189,10 @@ export default function EventsManager() {
         if (!validateEvent(newEvent)) return;
         try {
             const eventToSubmit = prepareEventForSubmission(newEvent);
-            const { error } = await actions.admin.events.createEvent(eventToSubmit);
+            const { error, warning } = await actions.admin.events.createEvent(eventToSubmit);
             if (error) throw new Error(error.message);
             toast.success("Evento creado exitosamente");
+            if (warning) toast.warning(warning);
             refreshEvents();
             closeDialog();
         } catch (error) {
@@ -201,9 +205,10 @@ export default function EventsManager() {
         if (!currentEvent || !validateEvent(currentEvent)) return;
         try {
             const eventToSubmit = prepareEventForSubmission(currentEvent, currentEvent.originalEvent);
-            const { error } = await actions.admin.events.updateEvent(eventToSubmit);
+            const { error, warning } = await actions.admin.events.updateEvent(eventToSubmit);
             if (error) throw new Error(error.message);
             toast.success("Evento actualizado correctamente");
+            if (warning) toast.warning(warning);
             refreshEvents();
             closeEditorDialog();
         } catch (error) {
@@ -215,9 +220,10 @@ export default function EventsManager() {
     const deleteEvent = async (id: number) => {
         if (!confirm("¿Eliminar este evento permanentemente de la agenda?")) return;
         try {
-            const { error } = await actions.admin.events.deleteEvent({ id });
+            const { error, warning } = await actions.admin.events.deleteEvent({ id });
             if (error) throw new Error(error.message);
             toast.success("Evento eliminado");
+            if (warning) toast.warning(warning);
             refreshEvents();
         } catch (error) {
             console.error(error);
@@ -243,6 +249,7 @@ export default function EventsManager() {
                 description: event.description || "",
                 cover: event.cover || "",
                 featured: event.featured || false,
+                syncDiscord: event.syncDiscord || false,
                 originalEvent: event
             });
             editorDialogRef.current?.showModal();
@@ -374,6 +381,26 @@ export default function EventsManager() {
                     >
                         Destacar evento en página principal y cartelera
                     </label>
+                </div>
+
+                <div className="flex items-center gap-3 p-3 bg-indigo-500/[0.06] rounded-xl border border-indigo-400/15">
+                    <input
+                        type="checkbox"
+                        id={isNew ? "new-sync-discord" : "edit-sync-discord"}
+                        checked={data.syncDiscord || false}
+                        onChange={(e) => onChangeInput(e, 'syncDiscord', isNew)}
+                        className="size-4 rounded-md border-white/20 text-indigo-600 focus:ring-indigo-500 bg-black/40 cursor-pointer"
+                    />
+                    <label
+                        htmlFor={isNew ? "new-sync-discord" : "edit-sync-discord"}
+                        className="flex items-center gap-1.5 text-xs font-rubik font-medium text-white cursor-pointer select-none"
+                    >
+                        <MessageCircle size={14} className="text-indigo-300" />
+                        Crear evento también en Discord
+                    </label>
+                    <span className="text-[11px] text-white/35 font-rubik ml-auto text-right">
+                        Al desactivarlo o eliminar el evento, se borra de Discord
+                    </span>
                 </div>
             </div>
 
@@ -539,6 +566,11 @@ export default function EventsManager() {
                                             {event.featured && (
                                                 <span title="Evento Destacado">
                                                     <Star size={14} className="text-amber-400 fill-amber-400 shrink-0" />
+                                                </span>
+                                            )}
+                                            {event.syncDiscord && (
+                                                <span title={event.discordEventId ? "Publicado en Discord" : "Sincronización con Discord pendiente"}>
+                                                    <MessageCircle size={14} className={event.discordEventId ? "text-indigo-300 shrink-0" : "text-indigo-300/40 shrink-0"} />
                                                 </span>
                                             )}
                                         </div>

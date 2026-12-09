@@ -1,4 +1,5 @@
-import { createEvent, deleteEvent, getPaginatedEvents, updateEvent } from "@/lib/events";
+import { createEvent, deleteEvent, getEventById, getPaginatedEvents, updateEvent } from "@/lib/events";
+import { deleteDiscordEventIfSynced, syncEventWithDiscord } from "@/lib/events-discord";
 import { ActionError, defineAction } from "astro:actions";
 import { z } from "astro:schema";
 import { getSession } from "auth-astro/server";
@@ -37,8 +38,9 @@ export const events = {
             endDate: z.string().optional(),
             cover: z.string().optional(),
             featured: z.boolean().optional(),
+            syncDiscord: z.boolean().optional(),
         }),
-        handler: async ({ id, name, description, startDate, endDate, location, cover, featured }, { request }) => {
+        handler: async ({ id, name, description, startDate, endDate, location, cover, featured, syncDiscord }, { request }) => {
             const session = await getSession(request);
 
             if (!session?.user.isAdmin) {
@@ -48,14 +50,40 @@ export const events = {
                 });
             }
 
+            const existingEvent = await getEventById(id);
+
+            if (!existingEvent) {
+                throw new ActionError({
+                    code: "NOT_FOUND",
+                    message: "Evento no encontrado"
+                });
+            }
+
+            const shouldSyncWithDiscord = syncDiscord ?? existingEvent.syncDiscord;
+
+            const discordSync = await syncEventWithDiscord({
+                syncDiscord: shouldSyncWithDiscord,
+                discordEventId: existingEvent.discordEventId,
+                event: {
+                    name,
+                    description,
+                    startDate: new Date(startDate),
+                    endDate: endDate ? new Date(endDate) : existingEvent.endDate,
+                    location: location ?? existingEvent.location,
+                    cover: cover ?? existingEvent.cover,
+                },
+            });
+
             const event = await updateEvent(id, {
                 name,
                 description,
                 location,
                 startDate: new Date(startDate),
-                endDate: endDate ? new Date(endDate) : undefined,
+                endDate: endDate ? new Date(endDate) : existingEvent.endDate,
                 cover,
                 featured,
+                syncDiscord: shouldSyncWithDiscord,
+                discordEventId: discordSync.discordEventId,
             });
 
             if (!event) {
@@ -67,6 +95,7 @@ export const events = {
 
             return {
                 event,
+                warning: discordSync.warning,
             };
         }
     }),
@@ -79,8 +108,9 @@ export const events = {
             location: z.string().optional(),
             cover: z.string().optional(),
             featured: z.boolean().optional(),
+            syncDiscord: z.boolean().optional().default(false),
         }),
-        handler: async ({ name, description, startDate, endDate, location, cover, featured }, { request }) => {
+        handler: async ({ name, description, startDate, endDate, location, cover, featured, syncDiscord }, { request }) => {
             const session = await getSession(request);
 
             if (!session?.user.isAdmin) {
@@ -89,6 +119,19 @@ export const events = {
                     message: "No tienes permisos para crear eventos"
                 });
             }
+
+            const discordSync = await syncEventWithDiscord({
+                syncDiscord,
+                discordEventId: null,
+                event: {
+                    name,
+                    description,
+                    startDate: new Date(startDate),
+                    endDate: endDate ? new Date(endDate) : null,
+                    location,
+                    cover,
+                },
+            });
 
             const event = await createEvent({
                 name,
@@ -99,6 +142,8 @@ export const events = {
                 mainOrganizerId: session.user.id,
                 cover,
                 featured: featured || false,
+                syncDiscord,
+                discordEventId: discordSync.discordEventId,
             });
 
             if (!event) {
@@ -110,6 +155,7 @@ export const events = {
 
             return {
                 event,
+                warning: discordSync.warning,
             };
         }
     }),
@@ -127,6 +173,8 @@ export const events = {
                 });
             }
 
+            const existingEvent = await getEventById(id);
+
             const event = await deleteEvent(id);
 
             if (!event) {
@@ -136,8 +184,11 @@ export const events = {
                 });
             }
 
+            const warning = await deleteDiscordEventIfSynced(existingEvent?.discordEventId ?? null);
+
             return {
                 event,
+                warning,
             };
         }
     }),

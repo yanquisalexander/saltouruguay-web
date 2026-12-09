@@ -1,7 +1,14 @@
 import { REST } from '@discordjs/rest';
-import { Routes } from 'discord-api-types/v10';
+import { GuildScheduledEventEntityType, GuildScheduledEventPrivacyLevel, Routes } from 'discord-api-types/v10';
 import { DISCORD_LOGS_WEBHOOK_TOKEN } from "astro:env/server"
-import type { RESTGetAPIUserResult, Snowflake } from 'discord-api-types/v10'
+import { SALTO_DISCORD_GUILD_ID } from '@/config';
+import type {
+    APIGuildScheduledEvent,
+    RESTGetAPIUserResult,
+    RESTPatchAPIGuildScheduledEventJSONBody,
+    RESTPostAPIGuildScheduledEventJSONBody,
+    Snowflake,
+} from 'discord-api-types/v10'
 
 export const discord = new REST({ version: '10' }).setToken(process.env.DISCORD_BOT_TOKEN ?? '');
 
@@ -168,3 +175,49 @@ export const removeRoleFromUser = async (guildId: Snowflake, userId: Snowflake, 
         await sendErrorToRemoveRole(WEB_NOTIFICATIONS_CHANNEL, userId, roleId);
     }
 }
+
+/* Eventos programados de Discord */
+
+export type DiscordScheduledEventData = {
+    name: string;
+    description?: string | null;
+    startDate: Date;
+    endDate?: Date | null;
+    location?: string | null;
+    cover?: string | null;
+};
+
+const ONE_HOUR_MS = 60 * 60 * 1000;
+
+const buildScheduledEventBody = (event: DiscordScheduledEventData): RESTPostAPIGuildScheduledEventJSONBody => {
+    // Discord limita estos campos: nombre 100, descripción 1000 y ubicación 100 caracteres.
+    const description = event.description?.trim();
+    const location = event.location?.trim() || "Salto Uruguay";
+
+    return {
+        name: event.name.trim().slice(0, 100) || "Evento",
+        privacy_level: GuildScheduledEventPrivacyLevel.GuildOnly,
+        entity_type: GuildScheduledEventEntityType.External,
+        entity_metadata: { location: location.slice(0, 100) },
+        scheduled_start_time: event.startDate.toISOString(),
+        scheduled_end_time: (event.endDate ?? new Date(event.startDate.getTime() + ONE_HOUR_MS)).toISOString(),
+        ...(description ? { description: description.slice(0, 1000) } : {}),
+        // Discord solo acepta imágenes como data URI, no URLs remotas.
+        ...(event.cover?.startsWith("data:image/") ? { image: event.cover } : {}),
+    };
+};
+
+export const createDiscordScheduledEvent = async (event: DiscordScheduledEventData) => {
+    return discord.post(Routes.guildScheduledEvents(SALTO_DISCORD_GUILD_ID), {
+        body: buildScheduledEventBody(event),
+    }) as Promise<APIGuildScheduledEvent>;
+};
+
+export const updateDiscordScheduledEvent = async (discordEventId: Snowflake, event: DiscordScheduledEventData) => {
+    const body: RESTPatchAPIGuildScheduledEventJSONBody = buildScheduledEventBody(event);
+    return discord.patch(Routes.guildScheduledEvent(SALTO_DISCORD_GUILD_ID, discordEventId), { body }) as Promise<APIGuildScheduledEvent>;
+};
+
+export const deleteDiscordScheduledEvent = async (discordEventId: Snowflake) => {
+    return discord.delete(Routes.guildScheduledEvent(SALTO_DISCORD_GUILD_ID, discordEventId));
+};

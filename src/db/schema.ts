@@ -309,6 +309,9 @@ export const EventsTable = pgTable("events", {
     mainOrganizerId: integer("main_organizer_id").notNull().references(() => UsersTable.id),
     featured: boolean("featured").notNull().default(false),
     location: varchar("location"),
+    // Sincronización con eventos programados de Discord
+    syncDiscord: boolean("sync_discord").notNull().default(false),
+    discordEventId: varchar("discord_event_id"),
     platform: varchar("platform", { enum: ["twitch", "youtube", "other"] }),
     url: varchar("url"),
     importantInfo: text("important_info"),
