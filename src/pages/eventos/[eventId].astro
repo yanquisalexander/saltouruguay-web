@@ -1,9 +1,7 @@
 ---
 import PageBreadcrumb from "@/components/PageBreadcrumb.astro";
 import Layout from "@/layouts/Layout.astro";
-import { getEventAssistants, getEventById } from "@/lib/events";
-import { getSession } from "auth-astro/server";
-import { ParticipeOnEvent } from "@/components/events/ParticipeOnEvent.tsx";
+import { getEventById } from "@/lib/events";
 import {
   LucideCalendar,
   LucideClock,
@@ -14,7 +12,6 @@ import { DateTime } from "luxon";
 
 const { eventId } = Astro.params;
 
-const session = await getSession(Astro.request);
 
 const event = await getEventById(parseInt(eventId!));
 
@@ -22,7 +19,6 @@ if (!event) {
   return new Response("Evento no encontrado", { status: 404 });
 }
 
-const assistants = await getEventAssistants(event.id);
 
 // Formateo de fechas para que se vea elegante
 const startDate = DateTime.fromISO(event.startDate.toISOString()).setLocale(
@@ -144,13 +140,19 @@ const glassCard =
           </h3>
 
           <div class="relative z-10">
-            <ParticipeOnEvent
-              event={event}
-              assistants={assistants}
-              session={session}
-              client:load
-            />
-          </div>
+  <p class="text-white/70 text-sm mb-4">
+    Inscríbete ahora para asegurar tu lugar en el evento.
+  </p>
+
+  <a
+    href="https://inscripciones.saltouruguayserver.com/eventos/7"
+    target="_blank"
+    rel="noopener noreferrer"
+    class="flex items-center justify-center gap-2 w-full py-4 px-6 rounded-xl bg-yellow-500 hover:bg-yellow-400 text-black font-bold uppercase tracking-wider transition-all duration-300 hover:scale-[1.03] shadow-lg shadow-yellow-500/20"
+  >
+    INSCRIBIRME AL EVENTO ↗
+  </a>
+</div>
 
           <div
             class="mt-4 pt-4 border-t border-white/10 flex justify-between items-center text-sm text-white/50"
