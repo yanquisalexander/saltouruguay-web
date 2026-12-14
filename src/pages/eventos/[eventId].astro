@@ -7,7 +7,6 @@ import { ParticipeOnEvent } from "@/components/events/ParticipeOnEvent.tsx";
 import {
   LucideCalendar,
   LucideClock,
-  LucideUsers,
   LucideCrown,
   LucideMapPin,
 } from "lucide-preact";
@@ -227,19 +226,7 @@ const glassCard =
               </div>
             </div>
 
-            {/* Separador */}
-            <div class="h-px w-full bg-white/10"></div>
-
-            {/* Asistentes Count */}
-            <div class="flex items-center justify-between">
-              <div class="flex items-center gap-2 text-white/70">
-                <LucideUsers size={18} />
-                <span class="font-rubik">Participantes</span>
-              </div>
-              <span class="text-2xl font-anton text-white"
-                >{assistants.length}</span
-              >
-            </div>
+            
           </div>
         </div>
 
