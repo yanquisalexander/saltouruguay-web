@@ -1,11 +1,13 @@
 ---
+import "@glidejs/glide/dist/css/glide.core.min.css";
 import {
+  LucideChevronLeft,
+  LucideChevronRight,
   LucideClapperboard,
-  LucideEye,
   LucideExternalLink,
-  LucidePlay,
   LucideX,
 } from "lucide-preact";
+import EventClipCard from "@/components/events/EventClipCard.astro";
 import type { EventClip } from "@/utils/twitch-event-clips";
 
 interface Props {
@@ -16,28 +18,44 @@ interface Props {
 const { clips, eventStartDate } = Astro.props;
 
 const isUpcoming = eventStartDate.getTime() > Date.now();
-
-const formatViews = (views: number) =>
-  new Intl.NumberFormat("es", { notation: "compact" }).format(views);
-
-const formatDuration = (seconds: number) => {
-  const total = Math.round(seconds);
-  const minutes = Math.floor(total / 60);
-  const rest = String(total % 60).padStart(2, "0");
-  return `${minutes}:${rest}`;
-};
+const useCarousel = clips.length > 2;
 ---
 
-<section class="rounded-2xl bg-[#0a0a0a]/60 backdrop-blur-xl border border-white/10 p-6 md:p-8">
-  <h3 class="text-2xl font-anton text-white uppercase mb-2 flex items-center gap-2">
-    <span class="w-1 h-8 bg-purple-500 rounded-full"></span>
-    Clips del evento
-    {clips.length > 0 && (
-      <span class="ml-auto text-sm font-rubik text-white/50 normal-case tracking-normal">
-        {clips.length} {clips.length === 1 ? "clip" : "clips"}
-      </span>
-    )}
-  </h3>
+<section>
+  <div class="flex items-start justify-between gap-4 mb-2">
+    <h3 class="text-2xl font-anton text-white uppercase flex items-center gap-2">
+      <span class="w-1 h-8 bg-purple-500 rounded-full"></span>
+      Clips del evento
+    </h3>
+
+    <div class="flex items-center gap-3 shrink-0 pt-1">
+      {clips.length > 0 && (
+        <span class="text-sm font-rubik text-white/50">
+          {clips.length} {clips.length === 1 ? "clip" : "clips"}
+        </span>
+      )}
+      {useCarousel && (
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            data-glide-dir="<"
+            aria-label="Clip anterior"
+            class="p-2 rounded-full border border-white/15 text-white/70 hover:text-white hover:border-purple-500/60 hover:bg-white/5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
+          >
+            <LucideChevronLeft size={18} />
+          </button>
+          <button
+            type="button"
+            data-glide-dir=">"
+            aria-label="Clip siguiente"
+            class="p-2 rounded-full border border-white/15 text-white/70 hover:text-white hover:border-purple-500/60 hover:bg-white/5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
+          >
+            <LucideChevronRight size={18} />
+          </button>
+        </div>
+      )}
+    </div>
+  </div>
 
   {clips.length > 0 ? (
     <>
@@ -45,50 +63,25 @@ const formatDuration = (seconds: number) => {
         Momentos capturados por la comunidad durante las 24 horas antes y después del evento.
       </p>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        {clips.map((clip) => (
-          <button
-            type="button"
-            class="group w-full text-left overflow-hidden rounded-xl bg-white/5 border border-white/10 transition-all duration-300 hover:border-purple-500/50 hover:bg-white/10 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
-            data-clip-id={clip.id}
-            data-clip-url={clip.url}
-            data-clip-title={clip.title}
-            data-clip-creator={clip.creatorName}
-            aria-label={`Reproducir clip: ${clip.title}`}
-          >
-            <div class="relative aspect-video overflow-hidden bg-black">
-              <img
-                src={clip.thumbnailUrl}
-                alt={clip.title}
-                loading="lazy"
-                decoding="async"
-                class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-              />
-              <div class="absolute inset-0 flex items-center justify-center bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                <span class="p-3 rounded-full bg-purple-500/90 text-white">
-                  <LucidePlay size={24} fill="currentColor" />
-                </span>
-              </div>
-              <span class="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-black/80 text-white text-xs font-rubik tabular-nums">
-                {formatDuration(clip.durationSeconds)}
-              </span>
-            </div>
-
-            <div class="p-4">
-              <h4 class="font-rubik font-semibold text-white text-sm line-clamp-2 min-h-10">
-                {clip.title}
-              </h4>
-              <div class="mt-2 flex items-center justify-between gap-2 text-xs text-white/50 font-rubik">
-                <span class="truncate">por {clip.creatorName}</span>
-                <span class="flex items-center gap-1 shrink-0">
-                  <LucideEye size={14} />
-                  {formatViews(clip.viewCount)}
-                </span>
-              </div>
-            </div>
-          </button>
-        ))}
-      </div>
+      {useCarousel ? (
+        <div id="event-clips-carousel" class="glide cursor-grab active:cursor-grabbing">
+          <div class="glide__track" data-glide-el="track">
+            <ul class="glide__slides items-stretch">
+              {clips.map((clip) => (
+                <li class="glide__slide h-auto">
+                  <EventClipCard clip={clip} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      ) : (
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {clips.map((clip) => (
+            <EventClipCard clip={clip} />
+          ))}
+        </div>
+      )}
     </>
   ) : (
     <div class="flex items-center gap-4 text-white/50 font-rubik py-2">
@@ -104,7 +97,7 @@ const formatDuration = (seconds: number) => {
 
 <dialog
   id="event-clips-dialog"
-  class="w-[min(90vw,960px)] max-h-[90vh] rounded-2xl border border-white/10 bg-[#0a0a0a] p-0 text-white shadow-2xl overflow-hidden"
+  class="fixed inset-0 m-auto h-fit w-[min(92vw,960px)] max-h-[92vh] rounded-2xl border border-white/10 bg-[#0a0a0a] p-0 text-white shadow-2xl overflow-hidden"
   aria-label="Reproductor de clip"
 >
   <div class="flex items-start justify-between gap-4 p-4 border-b border-white/10">
@@ -150,13 +143,105 @@ const formatDuration = (seconds: number) => {
 </dialog>
 
 <style>
-  dialog::backdrop {
+  /* Anchos pre-JS que espejan el perView de Glide (mismo patrón que el
+     carrusel de streamers: el contenido ya tiene tamaño antes de montar).
+     Al montar, Glide pone el ancho inline y reemplaza esta regla. */
+  #event-clips-carousel .glide__slide {
+    height: auto;
+    width: calc((100% - 32px) / 3);
+  }
+
+  @media (max-width: 1024px) {
+    #event-clips-carousel .glide__slide {
+      width: calc((100% - 16px) / 2);
+    }
+  }
+
+  @media (max-width: 640px) {
+    #event-clips-carousel .glide__slide {
+      width: calc(100% - 28px);
+    }
+  }
+
+  #event-clips-dialog[open] {
+    animation: clips-modal-in 0.45s var(--ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)) both;
+  }
+
+  @keyframes clips-modal-in {
+    from {
+      opacity: 0;
+      transform: translateY(16px) scale(0.97);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  #event-clips-dialog::backdrop {
     background: rgb(0 0 0 / 0.8);
     backdrop-filter: blur(4px);
+    animation: clips-backdrop-in 0.3s ease-out both;
+  }
+
+  @keyframes clips-backdrop-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    #event-clips-dialog[open],
+    #event-clips-dialog::backdrop {
+      animation: none;
+    }
   }
 </style>
 
 <script>
+  import Glide from "@glidejs/glide";
+
+  let glideInstance: InstanceType<typeof Glide> | null = null;
+
+  const initClipsCarousel = (startAt = 0) => {
+    const root = document.getElementById("event-clips-carousel");
+    if (!root) return;
+
+    glideInstance?.destroy();
+    glideInstance = new Glide(root, {
+      type: "carousel",
+      startAt,
+      perView: 3,
+      gap: 16,
+      autoplay: 5000,
+      hoverpause: true,
+      animationDuration: 600,
+      breakpoints: {
+        1024: { perView: 2 },
+        640: { perView: 1, peek: { before: 0, after: 28 }, gap: 12 },
+      },
+    });
+    try {
+      glideInstance.mount();
+    } catch (error) {
+      console.warn(`Error mounting glide: ${error}`);
+    }
+  };
+
+  // Glide no reconstruye bien los clones del carousel al cruzar un
+  // breakpoint: remontamos preservando el índice cuando cambia el bucket.
+  const bucketFor = (w: number) => (w <= 640 ? 0 : w <= 1024 ? 1 : 2);
+  let lastBucket = bucketFor(window.innerWidth);
+  let resizeTimer: ReturnType<typeof setTimeout> | undefined;
+  window.addEventListener("resize", () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      const bucket = bucketFor(window.innerWidth);
+      if (bucket === lastBucket) return;
+      lastBucket = bucket;
+      initClipsCarousel(glideInstance?.index ?? 0);
+    }, 200);
+  });
+
   const closeDialog = () => {
     const iframe = document.getElementById("event-clips-iframe") as HTMLIFrameElement | null;
     const dialog = document.getElementById("event-clips-dialog") as HTMLDialogElement | null;
@@ -189,7 +274,7 @@ const formatDuration = (seconds: number) => {
         : "";
       if (linkEl) linkEl.href = button.dataset.clipUrl ?? "#";
       iframe.src =
-        `https://player.twitch.tv/?clip=${encodeURIComponent(clipId)}` +
+        `https://clips.twitch.tv/embed?clip=${encodeURIComponent(clipId)}` +
         `&parent=${encodeURIComponent(window.location.hostname)}&autoplay=true`;
       dialog.showModal();
       return;
@@ -203,5 +288,9 @@ const formatDuration = (seconds: number) => {
     if (event.key === "Escape") closeDialog();
   });
 
-  document.addEventListener("astro:page-load", closeDialog);
+  document.addEventListener("astro:page-load", () => {
+    closeDialog();
+    initClipsCarousel();
+  });
+  initClipsCarousel();
 </script>

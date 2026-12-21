@@ -3,7 +3,7 @@ import PageBreadcrumb from "@/components/PageBreadcrumb.astro";
 import Layout from "@/layouts/Layout.astro";
 import { getPaginatedEvents } from "@/lib/events";
 import { EventCard } from "@/components/EventCard.tsx";
-import { LucideCalendarSearch } from "lucide-preact";
+import { LucideInfo } from "lucide-preact";
 
 const { events } = await getPaginatedEvents(1, 10);
 const firstFeaturedEvent = events.find((event) => event.featured);
@@ -17,91 +17,87 @@ const eventsWithoutFirstFeaturedEvent = events.filter(
   title="Eventos"
   description="Descubrí la cartelera de eventos de la comunidad: confirmá tu asistencia y conocé torneos, watch parties y reuniones"
 >
-  {/* Fondo Ambiental */}
-  <div class="fixed inset-0 -z-10 bg-[#050505]">
-    <div
-      class="absolute inset-0 bg-[url('/images/pattern-grid.svg')] opacity-5"
-    >
-    </div>
-    <div
-      class="absolute top-0 right-0 w-[600px] h-[600px] bg-purple-900/10 blur-[150px] rounded-full pointer-events-none"
-    >
-    </div>
-  </div>
-
   <div
     class="flex flex-col max-w-7xl mx-auto min-h-screen px-4 sm:px-6 pt-24 pb-20"
   >
     {/* HEADER */}
-    <header
-      class="mb-12 text-center md:text-left flex flex-col md:flex-row items-end justify-between gap-6 border-b border-white/5 pb-8"
-    >
-      <div class="space-y-4">
-        <PageBreadcrumb
-          breadcrumbs={[{ text: "Eventos", href: "/eventos" }]}
-          pathname="/eventos"
-        />
+    <header class="mb-8">
+      <PageBreadcrumb
+        breadcrumbs={[{ text: "Eventos", href: "/eventos" }]}
+        pathname="/eventos"
+      />
+      <div class="mt-4 flex items-end justify-between gap-6">
         <div>
           <h1
-            class="text-5xl md:text-6xl font-anton text-white uppercase tracking-tight mb-2"
+            class="text-5xl md:text-6xl font-anton text-white uppercase tracking-tight leading-none"
           >
             Cartelera de <span class="text-yellow-500">Eventos</span>
           </h1>
-          <p class="text-white/60 font-rubik text-lg max-w-2xl">
-            Descubre torneos, watch parties y reuniones de la comunidad. No te
-            pierdas la acción en vivo. Cada evento publica su modalidad
-            (online en Twitch/Discord o presencial), programa y cómo asistir;
-            los finalizados quedan como historial. Ojo: confirmar asistencia en
-            esta página solo significa que vas a estar presente, <strong class="text-white/85">no te inscribe para
-            participar</strong>. Las inscripciones se realizan en{" "}
-            <a href="https://inscripciones.saltouruguayserver.com" target="_blank" rel="noopener noreferrer" class="text-yellow-300 underline underline-offset-2">inscripciones.saltouruguayserver.com</a>.
-            Si es tu primera vez, leé
-            <a href="/como-participar" class="text-yellow-300 underline underline-offset-2"> cómo sumarte a la comunidad</a> y
-            las <a href="/preguntas-frecuentes" class="text-yellow-300 underline underline-offset-2">preguntas frecuentes</a>.
+          <p class="mt-3 text-white/55 font-rubik text-base md:text-lg">
+            Torneos, watch parties y encuentros de la comunidad.
           </p>
         </div>
-      </div>
-
-      {/* Stats o Filtros rápidos (Visual Only por ahora) */}
-      <div
-        class="flex items-center gap-4 text-sm font-bold text-white/40 uppercase tracking-widest"
-      >
-        <span class="flex items-center gap-2"
-          ><LucideCalendarSearch size={18} />
-          {events.length} Eventos Activos</span
-        >
+        <span class="hidden sm:block shrink-0 text-xs font-bold text-white/35 uppercase tracking-widest">
+          {events.length} en cartelera
+        </span>
       </div>
     </header>
 
-    {/* GRID DE EVENTOS */}
+    {/* AVISO: asistencia ≠ inscripción */}
     <div
-      class="grid gap-6 grid-cols-1 md:grid-cols-2 lg:grid-cols-3 auto-rows-fr"
+      class="mb-10 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 rounded-lg border border-white/8 bg-[#0d0916] px-4 py-3 font-rubik text-sm text-white/60"
     >
-      {/* Evento Destacado (Ocupa más espacio) */}
-      {
-        firstFeaturedEvent && (
-          <div class="md:col-span-2 lg:col-span-2 row-span-1 md:row-span-2">
+      <span class="flex items-center gap-2.5 min-w-0">
+        <LucideInfo size={16} class="shrink-0 text-amber-300" />
+        <span>
+          Acá solo <strong class="text-white/85">confirmás asistencia</strong>.
+          Para participar, inscribite en{" "}
+          <a
+            href="https://inscripciones.saltouruguayserver.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-amber-300 underline underline-offset-2 hover:text-amber-200"
+            >inscripciones.saltouruguayserver.com</a
+          >.
+        </span>
+      </span>
+      <span class="shrink-0 sm:ml-auto text-xs text-white/40">
+        Primera vez ·
+        <a href="/como-participar" class="underline underline-offset-2 hover:text-white/70">cómo sumarte</a>
+        ·
+        <a href="/preguntas-frecuentes" class="underline underline-offset-2 hover:text-white/70">FAQ</a>
+      </span>
+    </div>
+
+    {/* GRID DE EVENTOS */}
+    {
+      events.length === 0 ? (
+        <p class="font-rubik text-white/50 text-center py-16">
+          No hay eventos en cartelera por ahora. ¡Volvé pronto!
+        </p>
+      ) : (
+        <div class="grid gap-5 grid-cols-1 md:grid-cols-2 lg:grid-cols-3 auto-rows-fr">
+          {firstFeaturedEvent && (
+            <div class="md:col-span-2 lg:col-span-2 row-span-1 md:row-span-2">
+              <EventCard
+                event={firstFeaturedEvent}
+                index={0}
+                firstFeaturedEvent={true}
+                client:only="preact"
+              />
+            </div>
+          )}
+
+          {eventsWithoutFirstFeaturedEvent.map((event, index) => (
             <EventCard
-              event={firstFeaturedEvent}
-              index={0}
-              firstFeaturedEvent={true}
+              key={event.id}
+              event={event}
+              index={index + 1}
               client:only="preact"
             />
-          </div>
-        )
-      }
-
-      {/* Resto de Eventos */}
-      {
-        eventsWithoutFirstFeaturedEvent.map((event, index) => (
-          <EventCard
-            key={event.id}
-            event={event}
-            index={index + 1}
-            client:only="preact"
-          />
-        ))
-      }
-    </div>
+          ))}
+        </div>
+      )
+    }
   </div>
 </Layout>

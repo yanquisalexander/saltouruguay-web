@@ -38,7 +38,7 @@ export const EventCard = ({ firstFeaturedEvent, event, index }: { firstFeaturedE
         <a
             href={`/eventos/${event.id}`}
             className={`
-                group relative flex flex-col justify-end overflow-hidden rounded-3xl border border-white/10 bg-[#0a0a0a] transition-all duration-500 hover:border-white/30 hover:shadow-2xl hover:shadow-purple-900/20
+                group relative flex flex-col justify-end overflow-hidden rounded-[18px] border border-white/10 bg-[#0d0916] transition-all duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:border-white/25 hover:-translate-y-1
                 ${firstFeaturedEvent ? 'min-h-[400px] md:min-h-[500px]' : 'min-h-[350px]'}
                 animate-fade-in-up
             `}
@@ -68,7 +68,7 @@ export const EventCard = ({ firstFeaturedEvent, event, index }: { firstFeaturedE
 
                 {status && (
                     <span className={`
-                        flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider shadow-lg backdrop-blur-md border border-white/10
+                        flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider border border-white/10
                         ${status.status === 0 ? 'bg-blue-600/80 text-white' : ''}
                         ${status.status === 1 ? 'bg-red-600 text-white animate-pulse' : ''}
                         ${status.status === 2 ? 'bg-black/60 text-white/50' : ''}

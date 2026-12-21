@@ -12,6 +12,7 @@ const clipsCache = cacheService.create();
 
 export type EventClip = {
   id: string;
+  slug: string;
   title: string;
   thumbnailUrl: string;
   url: string;
@@ -46,6 +47,9 @@ async function fetchWindow(
     clips.push(
       ...batch.map((clip) => ({
         id: clip.id,
+        // El embed de Twitch necesita el slug (último segmento de la URL),
+        // no el ID numérico de la API.
+        slug: clip.url.split("/").pop()?.split("?")[0] ?? clip.id,
         title: clip.title,
         thumbnailUrl: clip.thumbnailUrl,
         url: clip.url,
@@ -72,7 +76,7 @@ export async function getEventClips(
   startDate: Date,
 ): Promise<EventClip[]> {
   const broadcasterId = getBroadcasterId();
-  const cacheKey = `twitch:event-clips:v1:${eventId}:${broadcasterId}`;
+  const cacheKey = `twitch:event-clips:v2:${eventId}:${broadcasterId}`;
 
   const cached = await clipsCache.get<EventClip[]>(cacheKey);
   if (cached) return cached;
