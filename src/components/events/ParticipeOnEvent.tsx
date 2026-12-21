@@ -52,7 +52,7 @@ export const ParticipeOnEvent = ({ event, assistants, session }: { event: Awaite
         <button
             onClick={handleClick}
             type="button"
-            aria-label={isAssistant ? "Cancelar asistencia" : "Asistir al evento"}
+            aria-label={isAssistant ? "Cancelar asistencia" : "Confirmar asistencia al evento"}
             disabled={loading || isEventFinished || isMainOrganizer || isEventInProgress || isEventStarted}
             class="bg-white px-4 py-2 rounded-lg shadow-md hover:bg-gray-100 transition duration-200 disabled:opacity-50 disabled:cursor-not-allowed">
             <div class="flex items-center space-x-2">
@@ -70,7 +70,7 @@ export const ParticipeOnEvent = ({ event, assistants, session }: { event: Awaite
                             ? "El evento ha finalizado"
                             : isAssistant
                                 ? "Cancelar asistencia"
-                                : "Asistir al evento"}
+                                : "Confirmar asistencia"}
                 </span>
             </div>
         </button>

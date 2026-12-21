@@ -2,11 +2,12 @@ import { DateTime } from 'luxon';
 
 
 
-export const VOTES_OPEN_TIMESTAMP = 1764716400000;
+// SaltoAwards 2026 (hora America/Montevideo, UTC-3)
+export const VOTES_OPEN_TIMESTAMP = 1798772400000; // 2027-01-01 00:00
 
-export const VOTES_CLOSE_TIMESTAMP = 1766372399000;
+export const VOTES_CLOSE_TIMESTAMP = 1800586800000; // 2027-01-22 00:00
 
-export const EVENT_TIMESTAMP = 1766446200000;
+export const EVENT_TIMESTAMP = 1800833400000; // 2027-01-24 20:30
 
 export const SALTO_BROADCASTER_ID = '238809411'
 

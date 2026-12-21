@@ -6,9 +6,11 @@ import NewsOnPage from "@/sections/NewsOnPage.astro";
 import { FeaturedNews } from "@/components/FeaturedNews";
 import Advantages from "@/sections/Advantages.astro";
 import Required2FA from "@/components/admin/Required2FA.astro";
+import VoteCallToAction from "@/components/VoteCallToAction.astro";
+import LaunchCountdown from "@/components/LaunchCountdown";
 import { LucideChevronsDown, LucideUsers, LucideArrowRight, LucideGamepad2, LucideTrophy, LucideIdCard, LucideSparkles } from "lucide-preact";
 
-import { CHRISTMAS_MODE, HALLOWEEN_MODE } from "@/config";
+import { CHRISTMAS_MODE, HALLOWEEN_MODE, VOTES_OPEN_TIMESTAMP } from "@/config";
 
 const IS_PROD = import.meta.env.PROD;
 export const prerender = true;
@@ -22,20 +24,20 @@ const redirectParam = url.searchParams.get("redirect");
 const subtitleGradient = HALLOWEEN_MODE
   ? "from-orange-400 via-amber-300 to-purple-400 bg-size-[200%_auto] animate-shine"
   : CHRISTMAS_MODE
-  ? "from-red-500 via-green-500 to-red-500 bg-size-[200%_auto] animate-shine"
+  ? "from-amber-200 via-amber-300 to-yellow-500"
   : "from-purple-400 to-pink-500";
 
 const titleShadow = HALLOWEEN_MODE
   ? "drop-shadow-[0_0_30px_rgba(249,115,22,0.5)]"
   : CHRISTMAS_MODE
-  ? "drop-shadow-[0_0_15px_rgba(220,38,38,0.5)]"
-  : "drop-shadow-lg";
+  ? ""
+  : "";
 
 const heroGlow = HALLOWEEN_MODE
   ? "bg-[radial-gradient(circle_at_center,rgba(249,115,22,0.18)_0%,rgba(168,85,247,0.12)_45%,transparent_70%)]"
   : CHRISTMAS_MODE
-  ? "bg-[radial-gradient(circle_at_center,rgba(220,38,38,0.15)_0%,transparent_60%)]"
-  : "bg-[radial-gradient(circle_at_center,rgba(255,255,255,0.04)_0%,transparent_60%)]";
+  ? "bg-[radial-gradient(ellipse_55%_45%_at_50%_38%,rgba(251,191,36,0.07)_0%,transparent_70%)]"
+  : "bg-[radial-gradient(ellipse_55%_45%_at_50%_38%,rgba(145,70,255,0.09)_0%,transparent_70%)]";
 ---
 
 <Layout
@@ -44,11 +46,12 @@ const heroGlow = HALLOWEEN_MODE
   mainClassname="p-0"
 >
   <div class="home-page relative w-full text-white">
+    <noscript><style>.reveal,.hero-in{opacity:1 !important;transform:none !important;animation:none !important;}</style></noscript>
     {/* ❄️ EFECTO DE NIEVE */}
     {
       CHRISTMAS_MODE && (
         <div
-          class="fixed inset-0 z-50 pointer-events-none overflow-hidden"
+          class="fixed inset-0 z-30 pointer-events-none overflow-hidden"
           aria-hidden="true"
         >
           <div class="snow" />
@@ -114,38 +117,6 @@ const heroGlow = HALLOWEEN_MODE
       >
       </div>
 
-      {/* Fondo de partículas animadas */}
-      <div
-        class="pointer-events-none absolute inset-0 z-0 overflow-hidden"
-        aria-hidden="true"
-      >
-        <div class={`particle particle-1 ${HALLOWEEN_MODE ? "halloween-particle" : ""}`}></div>
-        <div class={`particle particle-2 ${HALLOWEEN_MODE ? "halloween-particle" : ""}`}></div>
-        <div class={`particle particle-3 ${HALLOWEEN_MODE ? "halloween-particle" : ""}`}></div>
-        <div class={`particle particle-4 ${HALLOWEEN_MODE ? "halloween-particle" : ""}`}></div>
-        <div class={`particle particle-5 ${HALLOWEEN_MODE ? "halloween-particle" : ""}`}></div>
-        <div class={`particle particle-6 ${HALLOWEEN_MODE ? "halloween-particle" : ""}`}></div>
-        <div class={`particle particle-7 ${HALLOWEEN_MODE ? "halloween-particle" : ""}`}></div>
-        <div class={`particle particle-8 ${HALLOWEEN_MODE ? "halloween-particle" : ""}`}></div>
-        <div class={`particle particle-9 ${HALLOWEEN_MODE ? "halloween-particle" : ""}`}></div>
-        <div class={`particle particle-10 ${HALLOWEEN_MODE ? "halloween-particle" : ""}`}></div>
-        <div class={`particle particle-11 ${HALLOWEEN_MODE ? "halloween-particle" : ""}`}></div>
-        <div class={`particle particle-12 ${HALLOWEEN_MODE ? "halloween-particle" : ""}`}></div>
-        <div class={`particle particle-13 ${HALLOWEEN_MODE ? "halloween-particle" : ""}`}></div>
-        <div class={`particle particle-14 ${HALLOWEEN_MODE ? "halloween-particle" : ""}`}></div>
-        <div class={`particle particle-15 ${HALLOWEEN_MODE ? "halloween-particle" : ""}`}></div>
-      </div>
-
-      {/* Formas geométricas flotantes */}
-      <div
-        class="pointer-events-none absolute inset-0 z-0 overflow-hidden"
-        aria-hidden="true"
-      >
-        <div class="floating-shape shape-1"></div>
-        <div class="floating-shape shape-2"></div>
-        <div class="floating-shape shape-3"></div>
-      </div>
-
       <div
         class="relative z-10 mx-auto flex max-w-5xl flex-col items-center gap-8 px-6 text-center"
       >
@@ -177,12 +148,13 @@ const heroGlow = HALLOWEEN_MODE
         }
 
         <header class="home-welcome">
-          <img src="/favicon.svg" alt="SaltoUruguayServer" width="100" height="100" fetchpriority="high" class="home-logo" />
-          <div class="home-badge"><LucideUsers size={14} /><span>Comunidad saltana</span></div>
-          <h1 class:list={['font-anton text-white uppercase tracking-tight', titleShadow]}>Salto Uruguay<br /><span class:list={['text-transparent bg-clip-text bg-linear-to-r', subtitleGradient]}>Server Community</span></h1>
-          <p>De Salto, Uruguay, para cualquiera que quiera ser parte.<br class="hidden sm:block" /> Directos, juegos y momentos para compartir.</p>
-          <div class="home-hero-actions"><a class="home-primary" href="/comunidad">Explorar comunidad <LucideArrowRight size={18} /></a></div>
-          <a class="home-first-visit" href="/como-participar">¿Primera vez? Te contamos cómo participar.</a>
+          <div class="hero-in" style="--hero-delay:0ms; margin-bottom:22px"><VoteCallToAction server:defer /></div>
+          <img src="/favicon.svg" alt="SaltoUruguayServer" width="100" height="100" fetchpriority="high" class="home-logo hero-in" style="--hero-delay:90ms" />
+          <div class="home-badge hero-in" style="--hero-delay:180ms"><LucideUsers size={14} /><span>Comunidad saltana</span></div>
+          <h1 class:list={['font-anton text-white uppercase tracking-tight hero-in', titleShadow]} style="--hero-delay:270ms">Salto Uruguay<br /><span class:list={['text-transparent bg-clip-text bg-linear-to-r', subtitleGradient]}>Server Community</span></h1>
+          <p class="hero-in" style="--hero-delay:370ms">De Salto, Uruguay, para cualquiera que quiera ser parte.<br class="hidden sm:block" /> Directos, juegos y momentos para compartir.</p>
+          <div class="home-hero-actions hero-in" style="--hero-delay:470ms"><a class="home-primary spring-press" href="/comunidad">Explorar comunidad <LucideArrowRight size={18} /></a></div>
+          <a class="home-first-visit hero-in" style="--hero-delay:550ms" href="/como-participar">¿Primera vez? Te contamos cómo participar.</a>
         </header>
       </div>
 
@@ -200,13 +172,30 @@ const heroGlow = HALLOWEEN_MODE
     <div
       class="relative z-10 mx-auto flex max-w-7xl flex-col gap-16 sm:gap-20 px-4 pb-20"
     >
+      <section class="awards-countdown reveal" aria-labelledby="awards-title">
+        <img src="/images/trofeo-awards.webp" alt="" width="96" height="96" loading="lazy" class="awards-trophy" />
+        <span class="awards-badge"><LucideTrophy size={14} /> SaltoAwards 2026</span>
+        <h2 id="awards-title" class="font-anton">Las votaciones <span>abren el 1 de enero</span></h2>
+        <p>La comunidad reconoce a la comunidad. En un rato vas a poder votar por tus favoritos del año.</p>
+        <LaunchCountdown
+          client:idle
+          timestamp={VOTES_OPEN_TIMESTAMP}
+          eventName="SaltoAwards 2026"
+          eventDescription="Apertura de votaciones de los SaltoAwards 2026"
+          showCalendarButton={true}
+          classNames={{
+            block: "awards-time-block",
+            calendarButton: "awards-calendar-btn spring-press",
+          }}
+        />
+      </section>
       <LiveStream server:defer />
-      <section class="home-explore" aria-labelledby="explore-title">
+      <section class="home-explore reveal" aria-labelledby="explore-title" style="--reveal-delay:60ms">
         <header class="home-section-header"><div class="home-badge"><LucideSparkles size={14} /><span>Mucho más que un directo</span></div><h2 id="explore-title" class="font-anton">Encontrá tu <span>lugar</span></h2><p>Elegí por dónde empezar. El resto lo hacemos entre todos.</p></header>
         <div class="home-explore-grid">
-          <a class="home-destination home-events" href="/eventos"><img src="/images/SaltoCraft 4.webp" alt="" loading="lazy" /><div class="home-destination-copy"><span class="destination-icon"><LucideTrophy size={23} /></span><h3>Eventos y torneos</h3><p>Conocé las ediciones, los desafíos y las historias de la comunidad.</p><span class="destination-action">Explorar eventos <LucideArrowRight size={16} /></span></div></a>
-          <a class="home-destination home-games" href="/comunidad/juegos"><img src="/images/arcade-bg.webp" alt="" loading="lazy" /><div class="home-destination-copy"><span class="destination-icon"><LucideGamepad2 size={23} /></span><h3>Juegos con amigos</h3><p>Conga, Ruleta Loca y una excusa más para quedarse un rato.</p><span class="destination-action">Entrar al arcade <LucideArrowRight size={16} /></span></div></a>
-          <a class="home-destination home-community" href="/comunidad"><img src="/images/member-card.webp" alt="" loading="lazy" /><div class="home-destination-copy"><span class="destination-icon"><LucideIdCard size={23} /></span><h3>Tu espacio saltano</h3><p>Tu Member Card, tus logros y todo lo que te hace parte.</p><span class="destination-action">Descubrir comunidad <LucideArrowRight size={16} /></span></div></a>
+          <a class="home-destination home-events" style="--reveal-delay:0ms" href="/eventos"><img src="/images/SaltoCraft 4.webp" alt="" loading="lazy" /><div class="home-destination-copy"><span class="destination-icon"><LucideTrophy size={23} /></span><h3>Eventos y torneos</h3><p>Conocé las ediciones, los desafíos y las historias de la comunidad.</p><span class="destination-action">Explorar eventos <LucideArrowRight size={16} /></span></div></a>
+          <a class="home-destination home-games" style="--reveal-delay:90ms" href="/comunidad/juegos"><img src="/images/arcade-bg.webp" alt="" loading="lazy" /><div class="home-destination-copy"><span class="destination-icon"><LucideGamepad2 size={23} /></span><h3>Juegos con amigos</h3><p>Conga, Ruleta Loca y una excusa más para quedarse un rato.</p><span class="destination-action">Entrar al arcade <LucideArrowRight size={16} /></span></div></a>
+          <a class="home-destination home-community" style="--reveal-delay:180ms" href="/comunidad"><img src="/images/member-card.webp" alt="" loading="lazy" /><div class="home-destination-copy"><span class="destination-icon"><LucideIdCard size={23} /></span><h3>Tu espacio saltano</h3><p>Tu Member Card, tus logros y todo lo que te hace parte.</p><span class="destination-action">Descubrir comunidad <LucideArrowRight size={16} /></span></div></a>
         </div>
       </section>
       <FeaturedNews client:only="preact" />
@@ -219,23 +208,29 @@ const heroGlow = HALLOWEEN_MODE
 
 <style>
   .home-welcome { display:flex; flex-direction:column; align-items:center; }
-  .home-logo { width:88px; height:88px; margin-bottom:22px; object-fit:contain; filter:drop-shadow(0 0 25px #a855f744); }
-  .home-badge { display:inline-flex; align-items:center; gap:8px; padding:5px 12px; border-radius:999px; border:1px solid #a855f733; background:#a855f71a; color:#d8b4fe; font:700 11px var(--font-rubik); text-transform:uppercase; letter-spacing:.08em; backdrop-filter:blur(12px); }
+  .home-logo { width:88px; height:88px; margin-bottom:22px; object-fit:contain; }
+  .home-badge { display:inline-flex; align-items:center; gap:8px; padding:6px 14px; border-radius:999px; border:1px solid #ffffff14; background:#120b1f; color:#d8b4fe; font:700 11px var(--font-rubik); text-transform:uppercase; letter-spacing:.08em; }
   .home-welcome h1 { margin-top:18px; font-size:clamp(2.7rem,6.5vw,5.5rem); line-height:1.05; }
   .home-welcome h1 span { display:inline-block; }
-  .home-welcome > p { margin-top:20px; font-family:var(--font-rubik); color:#ffffff99; font-size:14px; line-height:1.8; max-width:48ch; }
-  .home-hero-actions { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:14px; margin-top:28px; }
-  .home-primary { display:inline-flex; align-items:center; gap:12px; border-radius:999px; padding:13px 22px; font:500 13px var(--font-rubik); transition:background .15s,border-color .15s; }
-  .home-primary { background:#a855f71f; color:#f3e8ff; border:1px solid #c084fc70; }
+  .home-welcome > p { margin-top:20px; font-family:var(--font-rubik); color:#ffffffa6; font-size:16px; line-height:1.75; max-width:52ch; }
+  .home-hero-actions { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:14px; margin-top:30px; }
+  .home-primary { display:inline-flex; align-items:center; gap:12px; border-radius:999px; padding:13px 22px; font:500 13px var(--font-rubik); background:#a855f71f; color:#f3e8ff; border:1px solid #c084fc70; transition:background .15s,border-color .15s,transform .35s var(--ease-spring); }
   .home-primary:hover { background:#a855f738; border-color:#d8b4fe; }
-  .home-first-visit { font:400 11px var(--font-rubik); color:#ffffff70; margin-top:22px; text-decoration:underline; text-underline-offset:4px; }
+  .home-primary svg { transition:transform .35s var(--ease-spring); }
+  .home-primary:hover svg { transform:translateX(3px); }
+  .home-first-visit { font:400 13px var(--font-rubik); color:#ffffff80; margin-top:20px; text-decoration:underline; text-underline-offset:4px; transition:color .2s; }
+  .home-first-visit:hover { color:#fff; }
   .home-section-header { text-align:center; margin-bottom:30px; }
   .home-section-header h2 { margin-top:16px; font-size:clamp(32px,4vw,52px); line-height:1.1; text-transform:uppercase; letter-spacing:-.02em; }
-  .home-section-header h2 span { color:transparent; background:linear-gradient(90deg,#c084fc,#ec4899); background-clip:text; }
-  .home-section-header > p { font-family:var(--font-rubik); margin-top:12px; color:#ffffff80; font-size:13px; line-height:1.7; }
+  .home-section-header h2 span { color:#b085ff; }
+  .home-section-header > p { font-family:var(--font-rubik); margin-top:12px; color:#ffffff99; font-size:15px; line-height:1.7; }
   .home-explore-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:22px; }
-  .home-destination { position:relative; isolation:isolate; display:flex; align-items:end; min-height:350px; border:1px solid #ffffff26; border-radius:22px; overflow:hidden; --accent:#fbbf24; background:#09090b; }
-  .home-destination > img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:-2; }
+  .home-destination { position:relative; isolation:isolate; display:flex; align-items:end; min-height:350px; border:1px solid #ffffff14; border-radius:18px; overflow:hidden; --accent:#fbbf24; background:#0d0916; transition:transform .45s var(--ease-spring),border-color .25s ease; }
+  .home-destination > img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:-2; transition:transform .7s var(--ease-out-expo); }
+  .home-destination:hover { transform:translateY(-4px); }
+  .home-destination:hover > img { transform:scale(1.04); }
+  .destination-action svg { transition:transform .35s var(--ease-spring); }
+  .home-destination:hover .destination-action svg { transform:translateX(3px); }
   .home-destination::before { content:''; position:absolute; inset:0; z-index:-1; background:linear-gradient(0deg,#09090b 0%,#09090bef 18%,#09090b80 65%,#09090b10); }
   .home-destination-copy { padding:26px; width:100%; }
   .destination-icon { display:inline-flex; padding:11px; background:#09090b99; border:1px solid var(--accent); color:var(--accent); border-radius:12px; margin-bottom:40px; }
@@ -247,6 +242,20 @@ const heroGlow = HALLOWEEN_MODE
   .home-destination:hover { border-color:var(--accent); }
   .home-destination:hover h3 { color:var(--accent); }
   .home-page a:focus-visible { outline:2px solid #e9d5ff; outline-offset:5px; }
+
+  /* ── SaltoAwards countdown ── */
+  .awards-countdown { display:flex; flex-direction:column; align-items:center; text-align:center; border-top:1px solid #ffffff0d; padding:52px 0 4px; font-family:var(--font-rubik); }
+  .awards-trophy { width:124px; height:124px; object-fit:contain; margin-bottom:20px; filter:drop-shadow(0 10px 28px rgba(251,191,36,0.22)); }
+  .awards-badge { display:inline-flex; align-items:center; gap:8px; padding:6px 14px; border-radius:999px; border:1px solid #fbbf2429; background:#120b1f; color:#fcd34d; font:700 11px var(--font-rubik); text-transform:uppercase; letter-spacing:.08em; }
+  .awards-countdown h2 { margin-top:16px; font-family:var(--font-anton); font-size:clamp(30px,4vw,48px); line-height:1.1; text-transform:uppercase; letter-spacing:-.02em; }
+  .awards-countdown h2 span { color:#fbbf24; }
+  .awards-countdown > p { margin-top:12px; color:#ffffff99; font-size:15px; line-height:1.7; max-width:52ch; }
+  .awards-countdown > div { margin-top:26px; }
+  .awards-time-block { width:68px; aspect-ratio:auto; padding:16px 0 13px; border-radius:14px; border:1px solid #ffffff26; background:#1d1433; box-shadow:inset 0 1px 0 #ffffff1a; }
+  @media(min-width:640px){ .awards-time-block{ width:108px; padding:24px 0 18px; border-radius:16px; } }
+  .awards-countdown .awards-calendar-btn { margin-top:16px; padding:6px 10px; border-color:transparent; background:transparent; color:#ffffff80; font-size:12px; text-decoration:underline; text-underline-offset:4px; }
+  .awards-countdown .awards-calendar-btn:hover { background:transparent; color:#fff; }
+
   @media(max-width:800px) { .home-explore-grid { grid-template-columns:1fr; gap:16px; } .home-destination { min-height:270px; } .home-destination > img { object-position:center 35%; } .destination-icon { margin-bottom:20px; } }
   @media(max-width:540px) { .home-welcome h1 { font-size:clamp(2.1rem,9vw,3rem); } .home-welcome > p { font-size:12px; } .home-logo { width:72px; height:72px; } .home-primary { padding:12px 16px; font-size:11px; } .home-destination-copy { padding:22px; } }
   @media(prefers-reduced-motion:reduce) { .home-page *, .home-page *::before, .home-page *::after { animation:none !important; transition:none !important; scroll-behavior:auto !important; } .animate-fade-in-up { opacity:1 !important; } }
@@ -457,28 +466,6 @@ const heroGlow = HALLOWEEN_MODE
     );
   }
 
-  /* 🎅 ESTILOS DE NAVIDAD */
-  .christmas-logo::before {
-    content: "🎅";
-    position: absolute;
-    top: -30px;
-    left: -20px;
-    font-size: 4rem;
-    z-index: 20;
-    transform: rotate(-15deg);
-    animation: bounceHat 2s infinite ease-in-out;
-    filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.3));
-  }
-
-  @keyframes bounceHat {
-    0%, 100% {
-      transform: rotate(-15deg) translateY(0);
-    }
-    50% {
-      transform: rotate(-10deg) translateY(-5px);
-    }
-  }
-
   /* Efecto de Nieve (CSS Only - Performance Friendly) */
   .snow {
     position: absolute;
@@ -498,7 +485,7 @@ const heroGlow = HALLOWEEN_MODE
       radial-gradient(6px 6px at 350px 500px, #fff 50%, transparent);
     background-size: 550px 550px;
     animation: snow 10s linear infinite;
-    opacity: 0.6;
+    opacity: 0.3;
   }
 
   .snow.layer2 {
@@ -509,7 +496,7 @@ const heroGlow = HALLOWEEN_MODE
       radial-gradient(4px 4px at 350px 50px, #fff 50%, transparent);
     background-size: 350px 350px;
     animation: snow 6s linear infinite reverse;
-    opacity: 0.4;
+    opacity: 0.18;
     filter: blur(1px);
   }
 
@@ -521,7 +508,7 @@ const heroGlow = HALLOWEEN_MODE
     );
     background-size: 250px 250px;
     animation: snow 4s linear infinite;
-    opacity: 0.3;
+    opacity: 0.12;
   }
 
   @keyframes snow {
@@ -704,5 +691,26 @@ const heroGlow = HALLOWEEN_MODE
         })
         .catch(() => {});
     }
+  })();
+</script>
+
+<script is:inline>
+  // Reveal on scroll (una sola vez, respeta reduced-motion vía CSS)
+  (function () {
+    if (!('IntersectionObserver' in window)) {
+      document.querySelectorAll('.reveal').forEach(el => el.classList.add('is-visible'));
+      return;
+    }
+    const io = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-visible');
+          io.unobserve(entry.target);
+        }
+      }
+    }, { threshold: 0.12, rootMargin: '0px 0px -8% 0px' });
+    const observe = () => document.querySelectorAll('.reveal:not(.is-visible)').forEach(el => io.observe(el));
+    document.addEventListener('astro:page-load', observe);
+    observe();
   })();
 </script>

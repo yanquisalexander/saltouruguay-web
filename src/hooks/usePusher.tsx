@@ -14,8 +14,14 @@ export function usePusher() {
     const [connectionState, setConnectionState] = useState<string>('uninitialized');
 
     useEffect(() => {
-        // Get the singleton Pusher instance
-        const pusherInstance = pusherService.getPusher();
+        // Get the singleton Pusher instance (nunca debe tumbar al componente)
+        let pusherInstance: Pusher;
+        try {
+            pusherInstance = pusherService.getPusher();
+        } catch (error) {
+            console.warn('Pusher no disponible', error);
+            return;
+        }
         setPusher(pusherInstance);
 
         // Monitor connection state

@@ -3,7 +3,7 @@ import type { Session } from "@auth/core/types";
 import { signOut } from "auth-astro/client";
 import { NOMINEES } from "@/awards/Nominees";
 import { LucideLoader2, LucideLogOut, LucideUser, LucideLayoutDashboard, LucideMessageSquare, LucideChevronDown, LucideTrophy, LucideGamepad2, LucideIdCard, LucideShieldCheck, LucideArrowUpRight } from "lucide-preact";
-import { useState, useEffect, useRef, useId } from "preact/hooks";
+import { useState, useEffect, useRef, useId, useCallback } from "preact/hooks";
 import { toast } from "sonner";
 import { AchievementsNotifier } from "./AchievementsNotifier";
 import { CinematicPlayer } from "./CinematicPlayer";
@@ -23,6 +23,8 @@ const TwitchBrandIcon = (props: JSX.IntrinsicElements['svg']) => (
 export const CurrentUser = ({ user: initialUser, isPrerenderedPath }: { user: Session['user'] | null; isPrerenderedPath: boolean }) => {
     const [user, setUser] = useState<Session['user'] | null>(() => initialUser || getPreloadedSession());
     const [fetchingUser, setFetchingUser] = useState(isPrerenderedPath && !user);
+    const userRef = useRef(user);
+    userRef.current = user;
     const [dropdownOpen, setDropdownOpen] = useState(false);
     const [signingOut, setSigningOut] = useState(false);
     const dropdownRef = useRef<HTMLDivElement>(null);
@@ -35,27 +37,61 @@ export const CurrentUser = ({ user: initialUser, isPrerenderedPath }: { user: Se
     const name = user?.name || user?.username || 'Saltano';
     const avatar = user?.image || '/favicon.svg';
 
-    useEffect(() => {
-        if (user || !isPrerenderedPath) return;
+    // En rutas prerenderizadas la sesión viene horneada como null: hay que
+    // pedirla al cliente. Con timeout (8s) para no quedar en spinner eterno,
+    // y reintento en cada navegación (la island persiste con props viejas).
+    const fetchSession = useCallback(async (signal?: AbortSignal) => {
         const controller = new AbortController();
-        const load = async () => {
-            try {
-                const response = await fetch('/api/auth/session', { signal: controller.signal });
-                if (response.ok) {
-                    const data = await response.json();
-                    if (controller.signal.aborted) return;
-                    setUser(data?.user || null);
-                    if (data?.user?.isSuspended) void navigate('/suspended');
-                }
-            } catch (error) {
-                if (!controller.signal.aborted) console.error('Error al obtener el usuario', error);
-            } finally {
-                if (!controller.signal.aborted) setFetchingUser(false);
+        let timedOut = false;
+        const onAbort = () => controller.abort();
+        signal?.addEventListener('abort', onAbort, { once: true });
+        const timer = setTimeout(() => { timedOut = true; controller.abort(); }, 8000);
+        try {
+            const response = await fetch('/api/auth/session', { signal: controller.signal });
+            if (response.ok) {
+                const data = await response.json();
+                if (controller.signal.aborted) return;
+                setUser(data?.user || null);
+                if (data?.user?.isSuspended) void navigate('/suspended');
+            }
+        } catch (error) {
+            if (timedOut) {
+                console.warn('Session fetch timed out');
+            } else if (!controller.signal.aborted) {
+                console.error('Error al obtener el usuario', error);
+            }
+        } finally {
+            clearTimeout(timer);
+            signal?.removeEventListener('abort', onAbort);
+            // Si abortó por timeout también liberamos el spinner: sin sesión
+            // se muestra el botón de login en vez de no renderizar nada.
+            if (!controller.signal.aborted || timedOut) setFetchingUser(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        if (userRef.current || !isPrerenderedPath) return;
+        void fetchSession();
+    }, [fetchSession, isPrerenderedPath]);
+
+    // La island persiste entre navegaciones con las props de la primera
+    // página: refrescamos la sesión (preload nuevo o fetch) en cada page-load.
+    useEffect(() => {
+        const onPageLoad = () => {
+            const preloaded = getPreloadedSession();
+            if (preloaded && !userRef.current) {
+                setUser(preloaded);
+                setFetchingUser(false);
+                return;
+            }
+            if (isPrerenderedPath && !userRef.current) {
+                setFetchingUser(true);
+                void fetchSession();
             }
         };
-        void load();
-        return () => controller.abort();
-    }, [isPrerenderedPath]);
+        document.addEventListener('astro:page-load', onPageLoad);
+        return () => document.removeEventListener('astro:page-load', onPageLoad);
+    }, [fetchSession, isPrerenderedPath]);
 
     useEffect(() => {
         const error = () => toast.error('Ocurrió un error al iniciar sesión. Volvé a intentarlo.');

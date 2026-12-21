@@ -1,7 +1,7 @@
 
 .account-control { --account-accent:#d8b4fe; --account-border:#c084fc50; --account-tint:#a855f715; position:relative; display:flex; align-items:center; font-family:var(--font-rubik); color:#fff; }
 .account-control[data-season='halloween'] { --account-accent:#fdba74; --account-border:#f9731650; --account-tint:#f9731615; }
-.account-control[data-season='christmas'] { --account-accent:#fca5a5; --account-border:#ef444450; --account-tint:#ef444415; }
+.account-control[data-season='christmas'] { --account-accent:#fcd34d; --account-border:#f59e0b40; --account-tint:#f59e0b12; }
 .account-control .account-loading { display:flex; align-items:center; justify-content:center; width:40px; height:40px; border:1px solid #ffffff18; border-radius:50%; color:var(--account-accent); background:#ffffff05; }
 .account-control .account-login { display:inline-flex; align-items:center; gap:8px; padding:10px 16px; border:1px solid var(--account-border); border-radius:999px; color:#f3e8ff; background:var(--account-tint); cursor:pointer; transition:background .2s,border-color .2s; }
 .account-control .account-login > span { font-size:12px; font-weight:500; }

@@ -44,24 +44,13 @@ const ADVANTAGES = [
 ---
 
 <section id="advantages" class="relative px-4 overflow-hidden">
-  {/* Fondo Decorativo General */}
-  <div class="absolute inset-0 pointer-events-none -z-10">
-    <div
-      class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[60vw] h-[60vw] bg-blue-900/5 rounded-full blur-[100px]"
-    >
-    </div>
-  </div>
-
   <div class="max-w-6xl mx-auto">
     {/* Header Sección */}
     <div class="text-center mb-16 space-y-4">
       <h2
         class="text-4xl md:text-6xl font-anton text-white uppercase tracking-tight"
       >
-        Comunidad <span
-          class="text-transparent bg-clip-text bg-linear-to-r from-blue-400 to-purple-500"
-          >Oficial</span
-        >
+        Comunidad <span class="text-[#b085ff]">Oficial</span>
       </h2>
       <p class="text-white/50 font-rubik text-lg max-w-xl mx-auto">
         La experiencia Salto Uruguay está por todas partes. Conéctate en
@@ -78,7 +67,7 @@ const ADVANTAGES = [
             target="_blank"
             rel="noopener noreferrer"
             class={`
-                group relative min-h-[330px] md:min-h-[360px] rounded-[32px] border border-white/10 bg-[#0a0a0a] overflow-hidden transition-all duration-500 hover:-translate-y-2 hover:shadow-2xl ${item.theme.bg} ${item.theme.border}
+                group relative min-h-[330px] md:min-h-[360px] rounded-[18px] border border-white/10 bg-[#0d0916] overflow-hidden transition-all duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 ${item.theme.border}
             `}
           >
             {/* 1. IMAGEN DE FONDO (Full Cover con Overlay) */}
@@ -106,12 +95,12 @@ const ADVANTAGES = [
               {/* Header Card */}
               <div class="flex items-start justify-between mb-auto">
                 <div
-                  class={`p-4 rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 ${item.theme.text}`}
+                  class={`p-4 rounded-xl bg-white/[0.04] border border-white/10 ${item.theme.text}`}
                 >
                   <item.icon class="size-8 md:size-10" />
                 </div>
                 {/* Badge Pill */}
-                <div class="px-3 py-1 rounded-full bg-white/5 border border-white/10 backdrop-blur-md flex items-center gap-2 text-xs font-bold text-white/70 uppercase tracking-widest">
+                <div class="px-3 py-1 rounded-full bg-[#120b1f] border border-white/10 flex items-center gap-2 text-xs font-bold text-white/70 uppercase tracking-widest">
                   {item.id === "discord" ? (
                     <LucideUsers size={12} />
                   ) : (

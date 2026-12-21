@@ -97,7 +97,7 @@ const getBadgeStyles = (label: string, colorClassName?: string) => {
       <div class="site-tools">
         <div class="desktop-discord"><DiscordPresenceCount client:idle transition:persist transition:name="discord-widget-count" /></div>
         {session?.user && <div class="site-notifications"><Notifications client:load transition:persist transition:name="notifications" /></div>}
-        <div class="site-account"><CurrentUser user={session?.user || null} isPrerenderedPath={isPrerenderedPath} client:only="preact" transition:persist transition:name="current-user" /></div>
+        <div class="site-account"><CurrentUser user={session?.user || null} isPrerenderedPath={isPrerenderedPath} client:load transition:persist transition:name="current-user" /></div>
         <button id="mobile-menu-btn" type="button" aria-label="Abrir menú de navegación" aria-expanded="false" aria-controls="mobile-drawer"><MenuIcon class="size-5" /></button>
       </div>
     </div>
@@ -119,7 +119,7 @@ const getBadgeStyles = (label: string, colorClassName?: string) => {
 <style>
   #site-header { --nav-accent:#d8b4fe; --nav-tint:#a855f71a; --nav-border:#c084fc40; position:fixed; inset:0 0 auto; width:100%; z-index:50; padding:24px 0; transition:padding .5s; }
   #site-header[data-season='halloween'] { --nav-accent:#fdba74; --nav-tint:#f973161a; --nav-border:#f9731640; }
-  #site-header[data-season='christmas'] { --nav-accent:#fca5a5; --nav-tint:#dc26261a; --nav-border:#ef444440; }
+  #site-header[data-season='christmas'] { --nav-accent:#fcd34d; --nav-tint:#f59e0b12; --nav-border:#f59e0b33; }
   #nav-island { position:relative; display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:18px; width:95%; max-width:80rem; margin:auto; padding:10px 22px; border:1px solid transparent; border-radius:999px; transition:max-width .5s,padding .5s,background .5s,border-color .5s,box-shadow .5s; }
   .site-brand { display:flex; align-items:center; gap:10px; position:relative; min-width:0; }
   .site-logo { position:relative; display:block; flex-shrink:0; }
@@ -167,7 +167,7 @@ const getBadgeStyles = (label: string, colorClassName?: string) => {
   .drawer-footer { display:flex; flex-direction:column; align-items:start; gap:22px; margin-top:auto; padding:28px 12px 0; }
   .drawer-footer > a { display:flex; align-items:center; gap:8px; color:#c4b5fd; font-family:var(--font-rubik); font-size:11px; }
   a:focus-visible,button:focus-visible { outline:2px solid #d8b4fe; outline-offset:4px; }
-  .christmas-logo-nav::before { content:'🎅'; position:absolute; top:-14px; left:-6px; font-size:22px; z-index:1; transform:rotate(-15deg); pointer-events:none; }
+  .christmas-logo-nav::before { content:'🎅'; position:absolute; top:-9px; left:-4px; font-size:15px; opacity:0.85; z-index:1; transform:rotate(-15deg); pointer-events:none; }
   @media(max-width:1270px) { .site-brand-name { display:none; } .desktop-discord { display:none; } #nav-island { gap:12px; } }
   @media(max-width:1000px) { #nav-island { display:flex; justify-content:space-between; padding-inline:16px; } .desktop-navigation { display:none; } #mobile-menu-btn { display:flex; } .site-logo img { width:44px; height:44px; } .site-brand-name { display:block; } }
   @media(max-width:540px) { #site-header { padding:16px 0; } #nav-island { gap:8px; padding-inline:12px; } .site-brand-name { display:none; } .site-tools { gap:7px; } }

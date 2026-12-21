@@ -1,22 +1,23 @@
 
 .featured-stories { width:100%; min-width:0; font-family:var(--font-rubik); color:#fff; }
 .featured-stories .stories-heading { text-align:center; margin-bottom:30px; }
-.featured-stories .stories-badge { display:inline-flex; align-items:center; gap:8px; padding:5px 12px; border-radius:999px; border:1px solid #a855f733; background:#a855f71a; color:#d8b4fe; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.08em; }
+.featured-stories .stories-badge { display:inline-flex; align-items:center; gap:8px; padding:6px 14px; border-radius:999px; border:1px solid #ffffff14; background:#120b1f; color:#d8b4fe; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.08em; }
 .featured-stories .stories-heading h2 { margin-top:16px; font-family:var(--font-anton); font-size:clamp(32px,4vw,52px); font-weight:400; line-height:1.1; text-transform:uppercase; letter-spacing:-.02em; }
-.featured-stories .stories-heading h2 span { color:transparent; background:linear-gradient(90deg,#c084fc,#ec4899); background-clip:text; }
+.featured-stories .stories-heading h2 span { color:#b085ff; }
 .featured-stories .stories-heading > p { margin-top:12px; color:#ffffff80; font-size:13px; line-height:1.7; }
-.featured-stories .stories-frame { border:1px solid #c084fc33; border-radius:24px; overflow:hidden; background:#0c0912; }
+.featured-stories .stories-frame { border:1px solid #ffffff14; border-radius:18px; overflow:hidden; background:#0d0916; }
 .featured-stories .story-feature { display:grid; grid-template-columns:1.35fr 1fr; min-height:400px; }
 .featured-stories .story-visual { position:relative; min-width:0; overflow:hidden; background:#16101f; }
 .featured-stories .story-visual img { display:block; position:absolute; inset:0; width:100%; height:100%; object-fit:cover; animation:story-image-reveal .3s ease-out; }
 .featured-stories .story-visual::after { content:''; position:absolute; inset:0; pointer-events:none; background:linear-gradient(90deg,transparent 75%,#0c0912); }
-.featured-stories .story-copy { display:flex; flex-direction:column; align-items:start; justify-content:center; padding:40px; background:radial-gradient(ellipse at top right,#9333ea18,transparent 75%); min-width:0; }
+.featured-stories .story-copy { display:flex; flex-direction:column; align-items:start; justify-content:center; padding:40px; min-width:0; }
 .featured-stories .story-tags { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:18px; }
 .featured-stories .story-tags span { font-size:10px; text-transform:uppercase; letter-spacing:.07em; font-weight:600; color:#d8b4fe; border:1px solid #c084fc33; border-radius:999px; background:#a855f712; padding:4px 10px; }
 .featured-stories .story-copy h3 { font-family:var(--font-anton); font-weight:400; font-size:clamp(30px,3.5vw,48px); line-height:1.1; text-transform:uppercase; overflow-wrap:anywhere; }
 .featured-stories .story-copy > p { font-size:13px; line-height:1.9; color:#ffffff99; margin-top:18px; max-width:38ch; }
-.featured-stories .story-link { display:inline-flex; align-items:center; gap:12px; padding:11px 18px; color:#f3e8ff; background:#a855f71f; border:1px solid #c084fc70; border-radius:999px; font-size:12px; font-weight:500; margin-top:28px; }
-.featured-stories .story-link:hover { background:#a855f738; border-color:#d8b4fe; }
+.featured-stories .story-link { display:inline-flex; align-items:center; gap:10px; padding:12px 22px; color:#fff; background:#9146ff; border:1px solid transparent; border-radius:999px; font-size:13px; font-weight:600; margin-top:28px; transition:background-color .2s ease,transform .35s cubic-bezier(0.34,1.56,0.64,1); }
+.featured-stories .story-link:hover { background:#7f1ee3; }
+.featured-stories .story-link:active { transform:scale(.97); }
 .featured-stories .stories-bottom { display:flex; align-items:center; gap:20px; padding:18px; border-top:1px solid #ffffff12; background:#ffffff02; }
 .featured-stories .story-selector { flex:1; min-width:0; }
 .featured-stories .story-selector ol { display:flex; gap:10px; list-style:none; overflow-x:auto; padding:4px; margin:-4px; }

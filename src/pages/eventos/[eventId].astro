@@ -4,6 +4,8 @@ import Layout from "@/layouts/Layout.astro";
 import { getEventAssistants, getEventById } from "@/lib/events";
 import { getSession } from "auth-astro/server";
 import { ParticipeOnEvent } from "@/components/events/ParticipeOnEvent.tsx";
+import EventClips from "@/components/events/EventClips.astro";
+import { getEventClips } from "@/utils/twitch-event-clips";
 import {
   LucideCalendar,
   LucideClock,
@@ -24,6 +26,7 @@ if (!event) {
 }
 
 const assistants = await getEventAssistants(event.id);
+const clips = await getEventClips(event.id, event.startDate);
 
 // Formateo de fechas para que se vea elegante
 const startDate = DateTime.fromISO(event.startDate.toISOString()).setLocale(
@@ -126,11 +129,14 @@ const glassCard =
             <p>{event.description}</p>
           </div>
         </div>
+
+        {/* CLIPS DEL EVENTO */}
+        <EventClips clips={clips} eventStartDate={event.startDate} />
       </div>
 
       {/* COLUMNA DERECHA: SIDEBAR DE ACCIÓN (HUD) */}
       <aside class="flex flex-col gap-6 lg:sticky lg:top-28">
-        {/* TARJETA DE ACCIÓN (Participar) */}
+        {/* TARJETA DE ACCIÓN (Asistencia) */}
         <div
           class="relative overflow-hidden rounded-2xl bg-linear-to-b from-[#1a1a1a] to-black border border-yellow-500/30 p-6 shadow-[0_0_30px_rgba(234,179,8,0.1)]"
         >
@@ -141,7 +147,7 @@ const glassCard =
           <h3
             class="relative z-10 text-xl font-anton text-white uppercase mb-4"
           >
-            Panel de Inscripción
+            Asistencia al evento
           </h3>
 
           <div class="relative z-10">
@@ -151,13 +157,24 @@ const glassCard =
               session={session}
               client:load
             />
+            <p class="mt-4 text-white/60 text-sm leading-relaxed">
+              Confirmar asistencia solo indica que vas a estar presente. <strong class="text-white/85">No te inscribe
+              para participar</strong>: si el evento requiere inscripción, se hace en{" "}
+              <a
+                href="https://inscripciones.saltouruguayserver.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="text-amber-300 underline underline-offset-2 hover:text-amber-200"
+                >inscripciones.saltouruguayserver.com</a
+              >.
+            </p>
           </div>
 
           <div
             class="mt-4 pt-4 border-t border-white/10 flex justify-between items-center text-sm text-white/50"
           >
-            <span>Cupos disponibles</span>
-            <span class="text-green-400 font-bold">Abierto</span>
+            <span>Asistencia</span>
+            <span class="text-green-400 font-bold">Abierta</span>
           </div>
         </div>
 
@@ -234,7 +251,7 @@ const glassCard =
             <div class="flex items-center justify-between">
               <div class="flex items-center gap-2 text-white/70">
                 <LucideUsers size={18} />
-                <span class="font-rubik">Participantes</span>
+                <span class="font-rubik">Asistentes confirmados</span>
               </div>
               <span class="text-2xl font-anton text-white"
                 >{assistants.length}</span

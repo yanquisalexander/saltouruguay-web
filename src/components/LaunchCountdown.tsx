@@ -23,11 +23,11 @@ interface CountdownProps {
 }
 
 const TimeDisplay = ({ value, label, timeStyles, blockStyles, labelStyles }: { value: number, label: string, timeStyles?: string, blockStyles?: string, labelStyles?: string }) => (
-    <div className={`text-center flex flex-col items-center justify-center ${blockStyles || 'space-y-2 aspect-square'}`}>
-        <div className={`text-4xl font-medium italic font-anton text-yellow-500 tabular-nums ${timeStyles}`}>
+    <div className={`text-center flex flex-col items-center justify-center ${blockStyles || 'space-y-1.5 aspect-square'}`}>
+        <div className={`text-5xl sm:text-6xl font-anton text-amber-400 tabular-nums leading-none ${timeStyles}`}>
             {value.toString().padStart(2, "0")}
         </div>
-        <div className={`text-gray-400 ${labelStyles || ''}`}>{label}</div>
+        <div className={`text-[10px] font-bold uppercase tracking-[0.18em] text-white/40 ${labelStyles || ''}`}>{label}</div>
     </div>
 );
 
@@ -100,7 +100,7 @@ const LaunchCountdown = ({
             {...props}
             data-launch-timestamp={timestamp}
         >
-            <div className={`flex space-x-6 justify-center ${classNames?.container || ''}`}>
+            <div className={`flex gap-3 sm:gap-4 justify-center ${classNames?.container || ''}`}>
                 <TimeDisplay value={timeLeft.days} label="Días" timeStyles={classNames?.timeDisplay} blockStyles={classNames?.block} labelStyles={classNames?.label} />
                 <TimeDisplay value={timeLeft.hours} label="Horas" timeStyles={classNames?.timeDisplay} blockStyles={classNames?.block} labelStyles={classNames?.label} />
                 <TimeDisplay value={timeLeft.minutes} label="Minutos" timeStyles={classNames?.timeDisplay} blockStyles={classNames?.block} labelStyles={classNames?.label} />
@@ -112,9 +112,9 @@ const LaunchCountdown = ({
 
                     <button
                         className={`
-                    px-4 py-2 mt-4 flex items-center transition font-rubik 
-                    hover:scale-110 duration-300 hover:bg-white/10 
-                    text-neutral-100 rounded-md shadow
+                    px-4 py-2 mt-4 flex items-center font-rubik spring-press
+                    border border-white/15 bg-white/[0.04] hover:bg-white/10
+                    text-neutral-100 rounded-full text-sm
                     ${classNames?.calendarButton || ''}
                 `}
                         aria-label="Agregar al calendario"

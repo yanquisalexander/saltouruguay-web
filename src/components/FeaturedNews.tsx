@@ -4,12 +4,12 @@ import "./styles/featured-news.css";
 
 const NEWS = [
     {
-        title: "#SaltoAwards 2025",
-        description: `Se realizaron las votaciones para elegir a los mejores miembros de la comunidad del año.`,
+        title: "#SaltoAwards 2026",
+        description: `Las votaciones abren el 1 de enero de 2027. Elegí a los mejores miembros de la comunidad del año.`,
         tags: ["Awards"],
         background: { img: "/images/ads/awards.webp" },
         navImage: "/images/ads/awards.webp",
-        ctaLink: { text: "¡Revive la gala!", url: "/awards", newTab: false }
+        ctaLink: { text: "Ver los premios", url: "/awards", newTab: false }
     },
     {
         title: "Nueva Web Oficial",
