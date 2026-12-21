@@ -38,6 +38,7 @@ const useCarousel = clips.length > 2;
         <div class="flex items-center gap-2">
           <button
             type="button"
+            id="event-clips-prev"
             data-glide-dir="<"
             aria-label="Clip anterior"
             class="p-2 rounded-full border border-white/15 text-white/70 hover:text-white hover:border-purple-500/60 hover:bg-white/5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
@@ -46,6 +47,7 @@ const useCarousel = clips.length > 2;
           </button>
           <button
             type="button"
+            id="event-clips-next"
             data-glide-dir=">"
             aria-label="Clip siguiente"
             class="p-2 rounded-full border border-white/15 text-white/70 hover:text-white hover:border-purple-500/60 hover:bg-white/5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
@@ -64,7 +66,7 @@ const useCarousel = clips.length > 2;
       </p>
 
       {useCarousel ? (
-        <div id="event-clips-carousel" class="glide cursor-grab active:cursor-grabbing">
+        <div id="event-clips-carousel" class="glide cursor-grab active:cursor-grabbing min-w-0">
           <div class="glide__track" data-glide-el="track">
             <ul class="glide__slides items-stretch">
               {clips.map((clip) => (
@@ -146,8 +148,13 @@ const useCarousel = clips.length > 2;
   /* Anchos pre-JS que espejan el perView de Glide (mismo patrón que el
      carrusel de streamers: el contenido ya tiene tamaño antes de montar).
      Al montar, Glide pone el ancho inline y reemplaza esta regla. */
+  #event-clips-carousel {
+    min-width: 0;
+  }
+
   #event-clips-carousel .glide__slide {
     height: auto;
+    min-width: 0;
     width: calc((100% - 32px) / 3);
   }
 
@@ -254,6 +261,17 @@ const useCarousel = clips.length > 2;
 
     if (event.target.closest("#event-clips-close")) {
       closeDialog();
+      return;
+    }
+
+    // Las flechas viven fuera de la raíz de Glide, así que las conectamos
+    // manualmente (Glide solo bindea controles dentro de su raíz).
+    if (event.target.closest("#event-clips-prev")) {
+      glideInstance?.go("<");
+      return;
+    }
+    if (event.target.closest("#event-clips-next")) {
+      glideInstance?.go(">");
       return;
     }
 
