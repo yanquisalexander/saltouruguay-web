@@ -4,18 +4,24 @@ import { NOMINEES } from "./Nominees";
 export const HISTORICAL_CATEGORIES_NAMES: Record<string, string> = {
     "mas-generoso": "Más generoso",
     "mas-censurado": "Más censurado",
-    "mas-activos": "Más activos",
-    "streamer-destacado": "Streamer destacado",
-    "mejor-moderador": "Mejor moderador",
-    "joven-promesa": "Joven promesa",
+    "mas-activos": "Más activo",
     "mas-alegre-del-chat": "Más alegre del chat",
     "mas-creativo": "Más creativo",
     "mas-fachero": "Más fachero",
     "mas-companero": "Más compañero",
     "mas-querido": "Más querido",
-    "mas-tryhard": "Más Tryhard",
+    "mas-tryhard": "Más tryhard",
     "mas-dispuesto": "Más dispuesto",
+    "mas-hater": "Más hater",
+    "mas-suertudo": "Más suertudo",
+    "mas-fieles": "Más fieles",
+    "mas-divertido": "Más divertido",
+    "mas-apasionado": "Más apasionado",
+    "joven-promesa": "Joven promesa",
+    "streamer-destacado": "Streamer destacado",
+    "mejor-moderador": "Mejor moderador",
     "mejor-evento": "Mejor evento",
+    "reconocimientos": "Reconocimientos",
 };
 
 export const CATEGORIES: Category[] = [
@@ -23,393 +29,157 @@ export const CATEGORIES: Category[] = [
         id: "mas-generoso",
         name: "Más generoso",
         nominees: [
-            {
-                id: NOMINEES.sakkarot.username,
-            },
-            {
-                id: NOMINEES.titoleproso.username,
-            },
-            {
-                id: NOMINEES.nzerrikuy.username,
-            },
-            {
-                id: NOMINEES.shadowmaxuy.username,
-            },
-            {
-                id: NOMINEES.javimei_.username,
-            },
-            {
-                id: NOMINEES.facutoloza_.username,
-            },
-            {
-                id: NOMINEES.the_darkmoon.username,
-            },
-            {
-                id: NOMINEES.omeguinhagg.username,
-            },
-            {
-                id: NOMINEES.el_almacenero.username,
-            },
+            { id: NOMINEES["vitocorleonejr33"].username },
+            { id: NOMINEES["mfernandap18"].username },
+            { id: NOMINEES["terfasde28"].username },
+            { id: NOMINEES["gonzaag3"].username },
+            { id: NOMINEES["alvin_a_secas"].username },
+            { id: NOMINEES["mativa_12"].username },
+            { id: NOMINEES["1_cae_1"].username },
         ]
     },
     {
         id: "mas-censurado",
         name: "Más censurado",
         nominees: [
-            {
-                id: NOMINEES.iiiiiiikingiiiiiii.username,
-            },
-            {
-                id: NOMINEES.vitocorleone.username,
-            },
-            {
-                id: NOMINEES.elderoscuro_8.username,
-            },
-            {
-                id: NOMINEES.pena_juan.username,
-            },
-            {
-                id: NOMINEES.juniordxzx.username,
-            },
-            {
-                id: NOMINEES.little_muside18.username,
-            },
-            {
-                id: NOMINEES.Dexter_Quan.username,
-            }
+            { id: NOMINEES["rossjtvok"].username },
+            { id: NOMINEES["lucky_seven_7s"].username },
+            { id: NOMINEES["juniordexzx"].username },
+            { id: NOMINEES["lil1uukz"].username },
+            { id: NOMINEES["omeguinhagg"].username },
+            { id: NOMINEES["the_darkmoon"].username },
+            { id: NOMINEES["luixislax"].username },
         ]
     },
     {
         id: "mas-activos",
-        name: "Más activos",
+        name: "Más activo",
         nominees: [
-            {
-                id: NOMINEES.claudio25uru.username,
-            },
-            {
-                id: NOMINEES.syscrak10.username,
-            },
-            {
-                id: NOMINEES.little_muside18.username,
-            },
-            {
-                id: NOMINEES.mfernandap18.username,
-            },
-            {
-                id: NOMINEES.vitocorleone.username,
-            },
-            {
-                id: NOMINEES.Ville064.username,
-            },
-            {
-                id: NOMINEES.vewiittv.username,
-            },
-            {
-                id: NOMINEES.hayafoxuy.username,
-            },
-            {
-                id: NOMINEES.lockoco.username,
-            },
-            {
-                id: NOMINEES.omeguinhagg.username,
-            },
+            { id: NOMINEES["eligil32"].username },
+            { id: NOMINEES["mfernandap18"].username },
+            { id: NOMINEES["lockoco"].username },
+            { id: NOMINEES["iiiiiiikingiiiiiii"].username },
+            { id: NOMINEES["musidemod"].username },
+            { id: NOMINEES["soypipuu"].username },
+            { id: NOMINEES["andruxnorris_"].username },
         ]
     },
     {
         id: "streamer-destacado",
         name: "Streamer destacado",
         nominees: [
-            {
-                id: NOMINEES.yonivoy.username,
-            },
-            {
-                id: NOMINEES.julianmartinr.username,
-            },
-            {
-                id: NOMINEES.guadatostado.username,
-            },
-            {
-                id: NOMINEES["4lexin"].username,
-            },
-            {
-                id: NOMINEES.ChibitacanTV.username,
-            },
-            {
-                id: NOMINEES.AgustinaUy.username,
-            },
-            {
-                id: NOMINEES.Valeriamjj.username,
-            },
+            { id: NOMINEES["shadowmax"].username },
+            { id: NOMINEES["donmostacho"].username },
+            { id: NOMINEES["alexbritos47"].username },
+            { id: NOMINEES["valeriamjj"].username },
+            { id: NOMINEES["omeguinhagg"].username },
+            { id: NOMINEES["4lexinn"].username },
+            { id: NOMINEES["pipowari"].username },
         ]
     },
     {
         id: "mejor-moderador",
         name: "Mejor moderador",
         nominees: [
-            {
-                id: NOMINEES.bradterra.username,
-            },
-            {
-                id: NOMINEES.charly7.username,
-            },
-            {
-                id: NOMINEES.titoleproso.username,
-            },
-            {
-                id: NOMINEES.xdiegouy.username,
-            },
-            {
-                id: NOMINEES.queen_judith.username,
-            },
-            {
-                id: NOMINEES.alexitoo_uy.username,
-            },
-        ]
-    },
-    {
-        id: "joven-promesa",
-        name: "Joven promesa",
-        nominees: [
-            {
-                id: NOMINEES.alexbritos47.username,
-            },
-            {
-                id: NOMINEES.neo_emanuel.username,
-            },
-            {
-                id: NOMINEES.little_muside18.username,
-            },
-            {
-                id: NOMINEES.csilveira10.username,
-            },
-            {
-                id: NOMINEES.alexdevargas777.username,
-            },
-            {
-                id: NOMINEES.TOTCamper.username,
-            },
-        ]
-    },
-    {
-        id: "mas-alegre-del-chat",
-        name: "Más alegre del chat",
-        nominees: [
-            {
-                id: NOMINEES.turbanteuy.username,
-            },
-            {
-                id: NOMINEES.Don_mostacho.username,
-            },
-            {
-                id: NOMINEES.Alfita_uwu.username,
-            },
-            {
-                id: NOMINEES.Chavaza.username,
-            },
-            {
-                id: NOMINEES.queen_judith.username,
-            },
-            {
-                id: NOMINEES.Capibaramaster01.username,
-            },
-            {
-                id: NOMINEES.charruabudico.username,
-            },
-            {
-                id: NOMINEES.TheGonzuuS.username,
-            },
-            {
-                id: NOMINEES.LeilaN11.username,
-            },
-            {
-                id: NOMINEES.vitocorleonejr33.username,
-            },
-            {
-                id: NOMINEES.yosoysecond.username,
-            },
-        ]
-    },
-    {
-        id: "mas-creativo",
-        name: "Más creativo",
-        nominees: [
-            {
-                id: NOMINEES.girl_gamer.username,
-            },
-            {
-                id: NOMINEES.labarista_.username,
-            },
-            {
-                id: NOMINEES.alexitoo_uy.username,
-            },
-            {
-                id: NOMINEES.xqt_rodri.username,
-            },
-            {
-                id: NOMINEES.dimanacho.username,
-            },
-            {
-                id: NOMINEES.denver17.username,
-            },
-            {
-                id: NOMINEES.gowak.username,
-            },
+            { id: NOMINEES["h0ru5_"].username },
+            { id: NOMINEES["facutoloza_"].username },
+            { id: NOMINEES["girl_gamer0__"].username },
+            { id: NOMINEES["charly7"].username },
+            { id: NOMINEES["alexitoo_uy"].username },
+            { id: NOMINEES["brad"].username },
+            { id: NOMINEES["queen"].username },
         ]
     },
     {
         id: "mas-fachero",
         name: "Más fachero",
         nominees: [
-            {
-                id: NOMINEES.maarizzz.username,
-            },
-            {
-                id: NOMINEES.solbela__.username,
-            },
-            {
-                id: NOMINEES.labarista_.username,
-            },
-            {
-                id: NOMINEES.everexpro.username,
-            },
-            {
-                id: NOMINEES.guadatostado.username,
-            },
-            {
-                id: NOMINEES.romisdraws.username,
-            },
-            {
-                id: NOMINEES.AgustinaUy.username,
-            },
-            {
-                id: NOMINEES.Valeriamjj.username,
-            },
-            {
-                id: NOMINEES.Airinsita.username,
-            },
+            { id: NOMINEES["lettodina"].username },
+            { id: NOMINEES["midori"].username },
+            { id: NOMINEES["yosoysecond"].username },
+            { id: NOMINEES["lachunni"].username },
+            { id: NOMINEES["lizfix94"].username },
+            { id: NOMINEES["airinsitaa"].username },
+            { id: NOMINEES["cuervoking"].username },
         ]
     },
     {
         id: "mas-companero",
         name: "Más compañero",
         nominees: [
-            {
-                id: NOMINEES.pazalvarez33.username,
-            },
-            {
-                id: NOMINEES["21diagog"].username,
-            },
-            {
-                id: NOMINEES.vegakko.username,
-            },
-            {
-                id: NOMINEES.elbarre_.username,
-            },
-            {
-                id: NOMINEES.KhalikUY.username,
-            },
-            {
-                id: NOMINEES.titertv.username,
-            },
-            {
-                id: NOMINEES.Drea2819.username,
-            },
-            {
-                id: NOMINEES.Frutillosa_.username,
-            },
-            {
-                id: NOMINEES.mativa_12.username,
-            },
+            { id: NOMINEES["csilveira10"].username },
+            { id: NOMINEES["romisdraws"].username },
+            { id: NOMINEES["gonzalo125823"].username },
+            { id: NOMINEES["1891monky"].username },
+            { id: NOMINEES["yeniialonso"].username },
+            { id: NOMINEES["robertito_"].username },
+            { id: NOMINEES["73nsh1"].username },
+        ]
+    },
+    {
+        id: "mas-tryhard",
+        name: "Más tryhard",
+        nominees: [
+            { id: NOMINEES["thiagcd_modific"].username },
+            { id: NOMINEES["zfredezdexgame"].username },
+            { id: NOMINEES["garl1x"].username },
+            { id: NOMINEES["itzherlan"].username },
+            { id: NOMINEES["kunitas08"].username },
+            { id: NOMINEES["itzcelk"].username },
+            { id: NOMINEES["maurimax96"].username },
+            { id: NOMINEES["tommysl18"].username },
         ]
     },
     {
         id: "mas-querido",
         name: "Más querido",
         nominees: [
-            {
-                id: NOMINEES.eldeadpool_uruguayo.username,
-            },
-            {
-                id: NOMINEES.mundounouy.username,
-            },
-            {
-                id: NOMINEES.raika_frost.username,
-            },
-            {
-                id: NOMINEES.unicorniio25.username,
-            },
-            {
-                id: NOMINEES.DiCajes.username,
-            },
-            {
-                id: NOMINEES.t4kima.username,
-            },
-            {
-                id: NOMINEES.elbrillanteca.username,
-            },
+            { id: NOMINEES["tinoenvivo"].username },
+            { id: NOMINEES["syscrak10"].username },
+            { id: NOMINEES["eldeadpool__uruguayo"].username },
+            { id: NOMINEES["agustinauy"].username },
+            { id: NOMINEES["faku_zarate"].username },
+            { id: NOMINEES["khalikuy"].username },
+            { id: NOMINEES["chibitacantv"].username },
         ]
     },
     {
-        id: "mas-tryhard",
-        name: "Más Tryhard",
+        id: "joven-promesa",
+        name: "Joven promesa",
         nominees: [
-            {
-                id: NOMINEES.itzherlan.username,
-            },
-            {
-                id: NOMINEES.tommysl18.username,
-            },
-            {
-                id: NOMINEES.mun1one.username,
-            },
-            {
-                id: NOMINEES.goldenplayyt1.username,
-            },
-            {
-                id: NOMINEES.Magarrita.username,
-            },
-            {
-                id: NOMINEES.Manijarastas.username,
-            },
-            {
-                id: NOMINEES.Anditwm.username,
-            },
-            {
-                id: NOMINEES.fedegimenezOC.username,
-            },
+            { id: NOMINEES["mochescv"].username },
+            { id: NOMINEES["yunsker"].username },
+            { id: NOMINEES["juliantoloza7"].username },
+            { id: NOMINEES["boyfriendarg2004"].username },
+            { id: NOMINEES["leuhanwav"].username },
+            { id: NOMINEES["plaxs331"].username },
+            { id: NOMINEES["nawuel_gd"].username },
         ]
     },
     {
-        id: "mas-dispuesto",
-        name: "Más dispuesto",
+        id: "mas-apasionado",
+        name: "Más apasionado",
         nominees: [
-            {
-                id: NOMINEES.SrDresh.username,
-            },
-            {
-                id: NOMINEES.ItsVortexUY.username,
-            },
-            {
-                id: NOMINEES.fakkita2m.username,
-            },
-            {
-                id: NOMINEES.JotaN8.username,
-            },
-            {
-                id: NOMINEES.tellier50.username,
-            },
-            {
-                id: NOMINEES.TinchoXP22.username,
-            },
-            {
-                id: NOMINEES.tuflakito77.username,
-            },
-            {
-                id: NOMINEES.iKombak.username,
-            },
-            {
-                id: NOMINEES.h0ru5_.username,
-            },
+            { id: NOMINEES["drea2819tw"].username },
+            { id: NOMINEES["tuflakito77"].username },
+            { id: NOMINEES["capibaramaster01"].username },
+            { id: NOMINEES["chavaza"].username },
+            { id: NOMINEES["anditwm"].username },
+            { id: NOMINEES["blackyl0l"].username },
+            { id: NOMINEES["sprints_0"].username },
+            { id: NOMINEES["hondaauy"].username },
+        ]
+    },
+    {
+        id: "mas-creativo",
+        name: "Más creativo",
+        nominees: [
+            { id: NOMINEES["ravioldev"].username },
+            { id: NOMINEES["vegakko"].username },
+            { id: NOMINEES["fakugamer"].username },
+            { id: NOMINEES["ssl4y"].username },
+            { id: NOMINEES["slaven_rip_leon_leolee"].username },
+            { id: NOMINEES["nenemalo2509"].username },
         ]
     },
     {
@@ -417,43 +187,22 @@ export const CATEGORIES: Category[] = [
         name: "Mejor evento",
         isEventsCategory: true,
         nominees: [
-            {
-                id: NOMINEES["100_saltanos_dicen"].username,
-            },
-            {
-                id: NOMINEES.liga_fortnite.username,
-            },
-            {
-                id: NOMINEES.saltocraft_iii.username,
-            },
-            {
-                id: NOMINEES.tongoark.username,
-            },
-            {
-                id: NOMINEES.saltocraft_extremo_3.username,
-            },
-            {
-                id: NOMINEES.rustico_6.username,
-            },
-            {
-                id: NOMINEES.vuelta_al_ark_2.username,
-            },
-            {
-                id: NOMINEES.guerra_de_streamers.username,
-            },
-            {
-                id: NOMINEES.ark_of_armor.username,
-            },
+            { id: NOMINEES["saltocraft_extremo_4"].username },
+            { id: NOMINEES["innovation_8"].username },
+            { id: NOMINEES["rustico_7"].username },
+            { id: NOMINEES["torneo_rocket_league"].username },
+            { id: NOMINEES["hytale_saltano"].username },
+            { id: NOMINEES["saltocraft_extremo_express_2"].username },
         ]
-    },
-    {
-        id: "mas-apasionado",
-        name: "Más apasionado",
-        nominees: []
     },
     {
         id: "reconocimientos",
         name: "Reconocimientos",
-        nominees: []
+        nominees: [
+            { id: NOMINEES["bypolaquito"].username },
+            { id: NOMINEES["julianmartinr"].username },
+            { id: NOMINEES["denver17_"].username },
+            { id: NOMINEES["nzerrikuy"].username },
+        ]
     },
 ];

@@ -175,8 +175,8 @@ export const NOMINEES = {
         username: "alexdevargas777",
         displayName: "Alex de Vargas"
     },
-    Chavaza: {
-        username: "Chavaza",
+    chavaza: {
+        username: "chavaza",
         displayName: "Chavaza"
     },
     xqt_rodri: {
@@ -187,8 +187,8 @@ export const NOMINEES = {
         username: "everexpro",
         displayName: "everexpro"
     },
-    KhalikUY: {
-        username: "KhalikUY",
+    khalikuy: {
+        username: "khalikuy",
         displayName: "KhalikUY"
     },
     unicorniio25: {
@@ -219,8 +219,8 @@ export const NOMINEES = {
         username: "Ville064",
         displayName: "Ville064"
     },
-    ChibitacanTV: {
-        username: "ChibitacanTV",
+    chibitacantv: {
+        username: "chibitacantv",
         displayName: "ChibitacanTV"
     },
     queen_judith: {
@@ -263,12 +263,12 @@ export const NOMINEES = {
         username: "vewiittv",
         displayName: "vewiittv"
     },
-    AgustinaUy: {
-        username: "AgustinaUy",
+    agustinauy: {
+        username: "agustinauy",
         displayName: "Agustina UY"
     },
-    Capibaramaster01: {
-        username: "Capibaramaster01",
+    capibaramaster01: {
+        username: "capibaramaster01",
         displayName: "Capibara Master"
     },
     denver17: {
@@ -307,8 +307,8 @@ export const NOMINEES = {
         username: "hayafoxuy",
         displayName: "HayaFoxUY"
     },
-    Valeriamjj: {
-        username: "Valeriamjj",
+    valeriamjj: {
+        username: "valeriamjj",
         displayName: "Valeria"
     },
     charruabudico: {
@@ -327,8 +327,8 @@ export const NOMINEES = {
         username: "elbrillanteca",
         displayName: "El Brillanteca"
     },
-    Anditwm: {
-        username: "Anditwm",
+    anditwm: {
+        username: "anditwm",
         displayName: "Anditwm"
     },
     iKombak: {
