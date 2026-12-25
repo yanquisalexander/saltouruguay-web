@@ -410,5 +410,261 @@ export const NOMINEES = {
     vegakko: {
         username: "vegakko",
         displayName: "Vegakko"
-    }
+    },
+    terfasde28: {
+        username: "terfasde28",
+        displayName: "Terfasde28"
+    },
+    gonzaag3: {
+        username: "gonzaag3",
+        displayName: "gonzaag3"
+    },
+    alvin_a_secas: {
+        username: "alvin_a_secas",
+        displayName: "alvin_a_secas"
+    },
+    "1_cae_1": {
+        username: "1_cae_1",
+        displayName: "1_cae_1"
+    },
+    rossjtvok: {
+        username: "rossjtvok",
+        displayName: "rossjtvok"
+    },
+    lucky_seven_7s: {
+        username: "lucky_seven_7s",
+        displayName: "lucky_seven_7s"
+    },
+    juniordexzx: {
+        username: "juniordexzx",
+        displayName: "juniordexzx"
+    },
+    lil1uukz: {
+        username: "lil1uukz",
+        displayName: "lil1uukz"
+    },
+    luixislax: {
+        username: "luixislax",
+        displayName: "luixislax"
+    },
+    eligil32: {
+        username: "eligil32",
+        displayName: "eligil32"
+    },
+    musidemod: {
+        username: "musidemod",
+        displayName: "musidemod"
+    },
+    soypipuu: {
+        username: "soypipuu",
+        displayName: "soypipuu"
+    },
+    andruxnorris_: {
+        username: "andruxnorris_",
+        displayName: "andruxnorris_"
+    },
+    shadowmax: {
+        username: "shadowmax",
+        displayName: "shadowmax"
+    },
+    donmostacho: {
+        username: "donmostacho",
+        displayName: "DonMostacho"
+    },
+    "4lexinn": {
+        username: "4lexinn",
+        displayName: "4lexinn"
+    },
+    pipowari: {
+        username: "pipowari",
+        displayName: "PIPOWARI"
+    },
+    girl_gamer0__: {
+        username: "girl_gamer0__",
+        displayName: "girl_gamer0__"
+    },
+    brad: {
+        username: "brad",
+        displayName: "brad"
+    },
+    queen: {
+        username: "queen",
+        displayName: "Queen"
+    },
+    lettodina: {
+        username: "lettodina",
+        displayName: "lettodina"
+    },
+    midori: {
+        username: "midori",
+        displayName: "Midori"
+    },
+    lachunni: {
+        username: "lachunni",
+        displayName: "lachunni"
+    },
+    lizfix94: {
+        username: "lizfix94",
+        displayName: "lizfix94"
+    },
+    airinsitaa: {
+        username: "airinsitaa",
+        displayName: "airinsitaa"
+    },
+    cuervoking: {
+        username: "cuervoking",
+        displayName: "cuervoking"
+    },
+    gonzalo125823: {
+        username: "gonzalo125823",
+        displayName: "gonzalo125823"
+    },
+    "1891monky": {
+        username: "1891monky",
+        displayName: "1891Monky"
+    },
+    yeniialonso: {
+        username: "yeniialonso",
+        displayName: "yeniialonso"
+    },
+    robertito_: {
+        username: "robertito_",
+        displayName: "robertito_"
+    },
+    "73nsh1": {
+        username: "73nsh1",
+        displayName: "73nsh1"
+    },
+    thiagcd_modific: {
+        username: "thiagcd_modific",
+        displayName: "thiagcd (modific)"
+    },
+    zfredezdexgame: {
+        username: "zfredezdexgame",
+        displayName: "zfredezdexgame"
+    },
+    garl1x: {
+        username: "garl1x",
+        displayName: "garl1x"
+    },
+    kunitas08: {
+        username: "kunitas08",
+        displayName: "kunitas08"
+    },
+    itzcelk: {
+        username: "itzcelk",
+        displayName: "itzcelk"
+    },
+    maurimax96: {
+        username: "maurimax96",
+        displayName: "maurimax96"
+    },
+    tinoenvivo: {
+        username: "tinoenvivo",
+        displayName: "tinoenvivo"
+    },
+    eldeadpool__uruguayo: {
+        username: "eldeadpool__uruguayo",
+        displayName: "eldeadpool__uruguayo"
+    },
+    faku_zarate: {
+        username: "faku_zarate",
+        displayName: "Faku_Zarate"
+    },
+    mochescv: {
+        username: "mochescv",
+        displayName: "mochescv"
+    },
+    yunsker: {
+        username: "yunsker",
+        displayName: "yunsker"
+    },
+    juliantoloza7: {
+        username: "juliantoloza7",
+        displayName: "juliantoloza7"
+    },
+    boyfriendarg2004: {
+        username: "boyfriendarg2004",
+        displayName: "boyfriendarg2004"
+    },
+    leuhanwav: {
+        username: "leuhanwav",
+        displayName: "LeuhanWAV"
+    },
+    plaxs331: {
+        username: "plaxs331",
+        displayName: "plaxs331"
+    },
+    nawuel_gd: {
+        username: "nawuel_gd",
+        displayName: "nawuel_gd"
+    },
+    drea2819tw: {
+        username: "drea2819tw",
+        displayName: "drea2819tw"
+    },
+    blackyl0l: {
+        username: "blackyl0l",
+        displayName: "blackyl0l"
+    },
+    sprints_0: {
+        username: "sprints_0",
+        displayName: "Sprints_0"
+    },
+    hondaauy: {
+        username: "hondaauy",
+        displayName: "hondaauy"
+    },
+    ravioldev: {
+        username: "ravioldev",
+        displayName: "ravioldev"
+    },
+    fakugamer: {
+        username: "fakugamer",
+        displayName: "FakuGamer"
+    },
+    ssl4y: {
+        username: "ssl4y",
+        displayName: "ssl4y"
+    },
+    slaven_rip_leon_leolee: {
+        username: "slaven_rip_leon_leolee",
+        displayName: "slaven_rip_leon_leolee"
+    },
+    nenemalo2509: {
+        username: "nenemalo2509",
+        displayName: "nenemalo2509"
+    },
+    saltocraft_extremo_4: {
+        username: "saltocraft_extremo_4",
+        displayName: "SaltoCraft EXTREMO 4"
+    },
+    innovation_8: {
+        username: "innovation_8",
+        displayName: "INNOVATION 8"
+    },
+    rustico_7: {
+        username: "rustico_7",
+        displayName: "RUSTICO 7"
+    },
+    torneo_rocket_league: {
+        username: "torneo_rocket_league",
+        displayName: "Torneo ROCKET LEAGUE"
+    },
+    hytale_saltano: {
+        username: "hytale_saltano",
+        displayName: "HYTALE SALTANO"
+    },
+    saltocraft_extremo_express_2: {
+        username: "saltocraft_extremo_express_2",
+        displayName: "SaltoCraft EXTREMO EXPRESS 2"
+    },
+    bypolaquito: {
+        username: "bypolaquito",
+        displayName: "ByPolaquito"
+    },
+    denver17_: {
+        username: "denver17_",
+        displayName: "denver17_"
+    },
 };

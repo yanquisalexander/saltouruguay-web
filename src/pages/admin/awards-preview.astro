@@ -1,0 +1,35 @@
+---
+import { checkAdmin } from "@/lib/checkAdmin";
+import { getSession } from "auth-astro/server";
+import AdminLayout from "@/layouts/AdminLayout.astro";
+import { AWARDS_2026_DRAFT } from "@/data/awards-2026-draft";
+
+const session = await getSession(Astro.request);
+const checkResult = await checkAdmin(session);
+if (checkResult) return checkResult;
+---
+
+<AdminLayout title="Awards Preview 2026" session={session}>
+  <div class="space-y-6">
+    <h1 class="text-2xl font-anton uppercase text-white">Preview SaltoAwards 2026 (draft)</h1>
+    <p class="text-sm text-white/50">Datos desde <code>src/data/awards-2026-draft.ts</code>. No publicado.</p>
+    {AWARDS_2026_DRAFT.map((cat) => (
+      <section class="rounded-2xl bg-[#0f0f16] border border-white/10 p-5">
+        <h2 class="font-anton text-lg uppercase text-yellow-400 mb-3">
+          {cat.categoryName} {cat.isNew && <span class="text-xs text-red-400">(NUEVA)</span>}
+        </h2>
+        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+          {cat.nominees.map((n) => (
+            <div class="flex items-center gap-2 p-2 rounded-lg bg-white/5">
+              <img src={`/images/nominees/${n.slug}.webp`} alt={n.displayName} class="size-10 rounded-full object-cover" onerror="this.style.display='none'" />
+              <div class="min-w-0">
+                <div class="text-sm text-white truncate">{n.displayName}</div>
+                <div class="text-[10px] text-white/40 truncate">{n.slug}{n.twitchSkipped ? " ⚠" : ""}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+    ))}
+  </div>
+</AdminLayout>

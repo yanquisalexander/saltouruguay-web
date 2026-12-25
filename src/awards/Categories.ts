@@ -446,4 +446,14 @@ export const CATEGORIES: Category[] = [
             },
         ]
     },
+    {
+        id: "mas-apasionado",
+        name: "Más apasionado",
+        nominees: []
+    },
+    {
+        id: "reconocimientos",
+        name: "Reconocimientos",
+        nominees: []
+    },
 ];

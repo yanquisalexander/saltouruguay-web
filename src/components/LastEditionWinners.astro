@@ -1,6 +1,6 @@
 ---
 import { AWARDS_VOTES_RESULT } from "@/data/awards-winners";
-import { CATEGORIES } from "@/awards/Categories";
+import { AWARDS_CATEGORY_NAMES } from "@/data/awards-category-names";
 import { LucideTrophy, LucideMedal, LucideCrown } from "lucide-preact";
 
 interface Props {
@@ -60,7 +60,7 @@ if (!votesForYear) return null;
             <div class="p-6 border-b border-white/5 bg-white/5">
               <h3 class="font-anton text-2xl text-white uppercase tracking-wider flex items-center gap-2">
                 <LucideTrophy class="text-yellow-500" size={20} />
-                {categoryInfo?.name || category}
+                {categoryInfo?.name || AWARDS_CATEGORY_NAMES[category] || category}
               </h3>
             </div>
 
