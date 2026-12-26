@@ -17,7 +17,9 @@ import rubik from "@fontsource-variable/rubik/files/rubik-latin-wght-normal.woff
 
 import SiteFooter from "@/components/SiteFooter.astro";
 import SiteHeader from "@/components/SiteHeader.astro";
+import SnowOverlay from "@/components/SnowOverlay.astro";
 import SignInModal from "@/components/SignInModal.astro";
+import { CHRISTMAS_MODE } from "@/config";
 import KonamiCode from "@/components/KonamiCode.astro";
 import { DebugInfo } from "@/components/DebugInfo";
 import { ClientRouter } from "astro:transitions";
@@ -121,7 +123,15 @@ const shouldShowAds = !isAdFreeFlow;
         crossorigin="anonymous"></script>
     )}
     <script is:inline type="application/json" id="preloaded-session" data-preload-session={JSON.stringify(session?.user || null)} />
-     
+    <script is:inline>
+      (() => {
+        try {
+          if (localStorage.getItem("salto:snow") === "off") {
+            document.documentElement.dataset.snow = "off";
+          }
+        } catch {}
+      })();
+    </script>
   </head>
   <body
     {...customId ? { id: customId } : {}}
@@ -135,6 +145,7 @@ const shouldShowAds = !isAdFreeFlow;
     </a>
 
     {!hideHeader && <SiteHeader session={session} />}
+    {CHRISTMAS_MODE && <SnowOverlay />}
 
     <main id="contenido" class={mainClassname}>
       <StingerGsap client:only="preact" transition:persist="stinger-su" />

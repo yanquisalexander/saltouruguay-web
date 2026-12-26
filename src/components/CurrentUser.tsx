@@ -165,7 +165,22 @@ export const CurrentUser = ({ user: initialUser, isPrerenderedPath }: { user: Se
                     requestAnimationFrame(() => panelRef.current?.querySelector<HTMLElement>('a,button')?.focus());
                 }
             }}>
-            <span class="account-avatar" data-nominated={nominated}><img src={avatar} alt="" width="32" height="32" />{season !== 'regular' && <span class="account-season-accessory" aria-hidden="true">{season === 'halloween' ? '🎃' : '🎅'}</span>}</span>
+            <span class="account-avatar" data-nominated={nominated}>
+                <img src={avatar} alt="" width="32" height="32" />
+                {season === 'halloween' && <span class="account-season-accessory" aria-hidden="true">🎃</span>}
+                {season === 'christmas' && (
+                    <svg class="account-santa-hat" viewBox="0 0 48 48" aria-hidden="true">
+                        <g transform="rotate(-9 24 24)">
+                            <path d="M9 30C10.5 19 18 8.5 30 7c4.5-.5 8.5 1.5 10.5 6-3.5-1.4-7 .3-8.7 4.3-1.4 3.3-1.2 7.2.1 11.7L9 30Z" fill="#c81e3a" />
+                            <path d="M13 28c1.5-8.2 7.4-15.2 16-17-6.6 2.8-10.1 8.2-10.5 14.7L13 28Z" fill="#ef2d4f" opacity=".85" />
+                            <circle cx="41" cy="12.5" r="4.6" fill="#fff5f5" />
+                            <circle cx="39.8" cy="11.4" r="1.8" fill="#fff" opacity=".9" />
+                            <rect x="4" y="26.5" width="33" height="9.5" rx="4.75" fill="#f8fafc" />
+                            <rect x="4" y="26.5" width="33" height="4" rx="2" fill="#fff" opacity=".8" />
+                        </g>
+                    </svg>
+                )}
+            </span>
             <span class="account-trigger-name">{name}</span><LucideChevronDown size={13} class="account-chevron" />
         </button>
         {dropdownOpen && <div class="account-panel" id={panelId} ref={panelRef}>
