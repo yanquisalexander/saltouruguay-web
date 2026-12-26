@@ -24,19 +24,19 @@ const redirectParam = url.searchParams.get("redirect");
 const subtitleGradient = HALLOWEEN_MODE
   ? "from-orange-400 via-amber-300 to-purple-400 bg-size-[200%_auto] animate-shine"
   : CHRISTMAS_MODE
-  ? "from-amber-200 via-amber-300 to-yellow-500"
+  ? "from-violet-200 via-sky-200 to-white"
   : "from-purple-400 to-pink-500";
 
 const titleShadow = HALLOWEEN_MODE
   ? "drop-shadow-[0_0_30px_rgba(249,115,22,0.5)]"
   : CHRISTMAS_MODE
-  ? ""
+  ? "drop-shadow-[0_0_36px_rgba(139,92,246,0.24)]"
   : "";
 
 const heroGlow = HALLOWEEN_MODE
   ? "bg-[radial-gradient(circle_at_center,rgba(249,115,22,0.18)_0%,rgba(168,85,247,0.12)_45%,transparent_70%)]"
   : CHRISTMAS_MODE
-  ? "bg-[radial-gradient(ellipse_55%_45%_at_50%_38%,rgba(251,191,36,0.07)_0%,transparent_70%)]"
+  ? "bg-[radial-gradient(ellipse_58%_48%_at_50%_38%,rgba(139,92,246,0.16)_0%,rgba(125,211,252,0.08)_42%,transparent_72%)]"
   : "bg-[radial-gradient(ellipse_55%_45%_at_50%_38%,rgba(145,70,255,0.09)_0%,transparent_70%)]";
 ---
 
@@ -98,6 +98,12 @@ const heroGlow = HALLOWEEN_MODE
         )
       }
 
+      {/* Fondo decorativo: aurora + grilla de puntos enmascarada */}
+      <div class="hero-backdrop" aria-hidden="true">
+        <div class:list={["hero-aurora", { "is-frost": CHRISTMAS_MODE }]}></div>
+        <div class="hero-grid"></div>
+      </div>
+
       {/* Efecto de iluminación atmosférica de fondo (-z-10 para no tapar nada) */}
       <div
         class={`pointer-events-none absolute inset-0 -z-10 transition-all duration-1000 ${heroGlow}`}
@@ -136,7 +142,22 @@ const heroGlow = HALLOWEEN_MODE
 
         <header class="home-welcome">
           <div class="hero-in" style="--hero-delay:0ms; margin-bottom:22px"><VoteCallToAction server:defer /></div>
-          <img src="/favicon.svg" alt="SaltoUruguayServer" width="100" height="100" fetchpriority="high" class="home-logo hero-in" style="--hero-delay:90ms" />
+          <span class="home-logo-wrap hero-in" style="--hero-delay:90ms">
+            <span class="home-logo-glow" aria-hidden="true"></span>
+            <img src="/favicon.svg" alt="SaltoUruguayServer" width="100" height="100" fetchpriority="high" class="home-logo" />
+            {CHRISTMAS_MODE && (
+              <svg class="home-logo-hat" viewBox="0 0 48 48" aria-hidden="true">
+                <g transform="rotate(-9 24 24)">
+                  <path d="M9 30C10.5 19 18 8.5 30 7c4.5-.5 8.5 1.5 10.5 6-3.5-1.4-7 .3-8.7 4.3-1.4 3.3-1.2 7.2.1 11.7L9 30Z" fill="#c81e3a" />
+                  <path d="M13 28c1.5-8.2 7.4-15.2 16-17-6.6 2.8-10.1 8.2-10.5 14.7L13 28Z" fill="#ef2d4f" opacity=".85" />
+                  <circle cx="41" cy="12.5" r="4.6" fill="#fff5f5" />
+                  <circle cx="39.8" cy="11.4" r="1.8" fill="#fff" opacity=".9" />
+                  <rect x="4" y="26.5" width="33" height="9.5" rx="4.75" fill="#f8fafc" />
+                  <rect x="4" y="26.5" width="33" height="4" rx="2" fill="#fff" opacity=".8" />
+                </g>
+              </svg>
+            )}
+          </span>
           <div class="home-badge hero-in" style="--hero-delay:180ms"><LucideUsers size={14} /><span>Comunidad saltana</span></div>
           <h1 class:list={['font-anton text-white uppercase tracking-tight hero-in', titleShadow]} style="--hero-delay:270ms">Salto Uruguay<br /><span class:list={['text-transparent bg-clip-text bg-linear-to-r', subtitleGradient]}>Server Community</span></h1>
           <p class="hero-in" style="--hero-delay:370ms">De Salto, Uruguay, para cualquiera que quiera ser parte.<br class="hidden sm:block" /> Directos, juegos y momentos para compartir.</p>
@@ -145,13 +166,9 @@ const heroGlow = HALLOWEEN_MODE
         </header>
       </div>
 
-      {/* Scroll indicator - Estilo más técnico/gaming */}
-      <a
-        href="#explore-title"
-        class="absolute bottom-6 text-white/30 transition-all hover:-translate-y-1 hover:text-white/80 animate-bounce cursor-pointer"
-        aria-label="Ir al contenido"
-      >
-        <LucideChevronsDown size={28} stroke-width="2" />
+      {/* Scroll indicator */}
+      <a href="#explore-title" class="home-scroll-cue" aria-label="Ir al contenido">
+        <LucideChevronsDown size={22} stroke-width={2} />
       </a>
     </section>
 
@@ -194,19 +211,33 @@ const heroGlow = HALLOWEEN_MODE
 </Layout>
 
 <style>
-  .home-welcome { display:flex; flex-direction:column; align-items:center; }
-  .home-logo { width:88px; height:88px; margin-bottom:22px; object-fit:contain; }
-  .home-badge { display:inline-flex; align-items:center; gap:8px; padding:6px 14px; border-radius:999px; border:1px solid #ffffff14; background:#120b1f; color:#d8b4fe; font:700 11px var(--font-rubik); text-transform:uppercase; letter-spacing:.08em; }
-  .home-welcome h1 { margin-top:18px; font-size:clamp(2.7rem,6.5vw,5.5rem); line-height:1.05; }
+  /* ── Hero ── */
+  .hero-backdrop { position:absolute; inset:0; z-index:0; overflow:hidden; pointer-events:none; }
+  .hero-aurora { position:absolute; top:-24%; left:50%; width:min(1100px,150vw); height:min(720px,88vh); border-radius:999px; transform:translateX(-50%); background:radial-gradient(ellipse at center,rgba(139,92,246,.26) 0%,rgba(124,58,237,.08) 44%,transparent 72%); filter:blur(42px); opacity:.85; animation:heroAurora 8s ease-in-out infinite; }
+  .hero-aurora.is-frost { background:radial-gradient(ellipse at center,rgba(139,92,246,.3) 0%,rgba(125,211,252,.12) 44%,transparent 72%); }
+  .hero-grid { position:absolute; inset:0 -8vw; background-image:radial-gradient(rgba(196,181,253,.24) 1px,transparent 1px); background-size:26px 26px; opacity:.46; -webkit-mask-image:radial-gradient(ellipse 62% 64% at 50% 38%,black,transparent 72%); mask-image:radial-gradient(ellipse 62% 64% at 50% 38%,black,transparent 72%); }
+  .home-welcome { position:relative; display:flex; flex-direction:column; align-items:center; }
+  .home-logo-wrap { --logo-size:88px; position:relative; display:grid; place-items:center; margin-bottom:22px; }
+  .home-logo-glow { position:absolute; width:calc(var(--logo-size) * 1.85); height:calc(var(--logo-size) * 1.85); border-radius:999px; background:radial-gradient(circle,rgba(139,92,246,.4) 0%,rgba(125,211,252,.12) 42%,transparent 68%); filter:blur(18px); pointer-events:none; }
+  .home-logo { position:relative; z-index:1; width:var(--logo-size); height:var(--logo-size); object-fit:contain; filter:drop-shadow(0 16px 30px rgba(139,92,246,.34)); animation:homeLogoFloat 6s ease-in-out infinite; }
+  .home-logo-hat { position:absolute; z-index:2; top:calc(var(--logo-size) * -0.23); left:calc(var(--logo-size) * 0.39); width:calc(var(--logo-size) * 0.55); height:calc(var(--logo-size) * 0.55); overflow:visible; pointer-events:none; transform-origin:42% 85%; filter:drop-shadow(0 5px 8px rgba(0,0,0,.42)); animation:homeHatSway 4.6s ease-in-out infinite; }
+  .home-badge { display:inline-flex; align-items:center; gap:8px; padding:6px 14px; border-radius:999px; border:1px solid #ffffff14; background:#120b1f; color:#d8b4fe; font:700 11px var(--font-rubik); text-transform:uppercase; letter-spacing:.08em; box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 12px 30px -20px rgba(139,92,246,.8); }
+  .home-welcome h1 { margin-top:18px; font-size:clamp(2.7rem,6.5vw,5.5rem); line-height:1.05; letter-spacing:-.01em; text-wrap:balance; }
   .home-welcome h1 span { display:inline-block; }
-  .home-welcome > p { margin-top:20px; font-family:var(--font-rubik); color:#ffffffa6; font-size:16px; line-height:1.75; max-width:52ch; }
+  .home-welcome > p { margin-top:20px; font-family:var(--font-rubik); font-weight:350; color:#ffffffa6; font-size:16px; line-height:1.75; max-width:50ch; }
   .home-hero-actions { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:14px; margin-top:30px; }
-  .home-primary { display:inline-flex; align-items:center; gap:12px; border-radius:999px; padding:13px 22px; font:500 13px var(--font-rubik); background:#a855f71f; color:#f3e8ff; border:1px solid #c084fc70; transition:background .15s,border-color .15s,transform .35s var(--ease-spring); }
-  .home-primary:hover { background:#a855f738; border-color:#d8b4fe; }
-  .home-primary svg { transition:transform .35s var(--ease-spring); }
+  .home-primary { position:relative; overflow:hidden; display:inline-flex; align-items:center; gap:12px; border-radius:999px; padding:13px 22px; font:500 13px var(--font-rubik); background:linear-gradient(135deg,rgba(139,92,246,.36),rgba(168,85,247,.18)); color:#f6f0ff; border:1px solid #c084fc8a; box-shadow:0 14px 36px -16px rgba(139,92,246,.85),inset 0 1px 0 rgba(255,255,255,.18); transition:background .25s,border-color .25s,transform .35s var(--ease-spring),box-shadow .3s; }
+  .home-primary::after { content:""; position:absolute; inset:0; transform:translateX(-130%) skewX(-18deg); background:linear-gradient(90deg,transparent,rgba(255,255,255,.32),transparent); transition:transform .7s var(--ease-out-expo); pointer-events:none; }
+  .home-primary:hover { transform:translateY(-2px); background:linear-gradient(135deg,rgba(168,85,247,.44),rgba(139,92,246,.26)); border-color:#d8b4fe; box-shadow:0 20px 44px -16px rgba(139,92,246,.95),inset 0 1px 0 rgba(255,255,255,.24); }
+  .home-primary:hover::after { transform:translateX(130%) skewX(-18deg); }
+  .home-primary:active { transform:scale(.97); }
+  .home-primary svg { position:relative; z-index:1; transition:transform .35s var(--ease-spring); }
   .home-primary:hover svg { transform:translateX(3px); }
-  .home-first-visit { font:400 13px var(--font-rubik); color:#ffffff80; margin-top:20px; text-decoration:underline; text-underline-offset:4px; transition:color .2s; }
-  .home-first-visit:hover { color:#fff; }
+  .home-first-visit { font:400 13px var(--font-rubik); color:#ffffff80; margin-top:20px; text-decoration:underline; text-decoration-color:rgba(196,181,253,.35); text-underline-offset:4px; transition:color .2s,text-decoration-color .2s; }
+  .home-first-visit:hover { color:#fff; text-decoration-color:#d8b4fe; }
+  .home-scroll-cue { position:absolute; bottom:22px; z-index:10; display:grid; place-items:center; width:42px; height:42px; border-radius:999px; border:1px solid rgba(196,181,253,.18); background:rgba(10,7,20,.42); color:rgba(237,233,254,.55); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); text-decoration:none; transition:color .25s,border-color .25s,background .25s,transform .35s var(--ease-spring); }
+  .home-scroll-cue:hover { color:#fff; border-color:rgba(196,181,253,.5); background:rgba(168,85,247,.16); transform:translateY(-3px); }
+  .home-scroll-cue svg { animation:homeCueBounce 2.6s ease-in-out infinite; }
   .home-section-header { text-align:center; margin-bottom:30px; }
   .home-section-header h2 { margin-top:16px; font-size:clamp(32px,4vw,52px); line-height:1.1; text-transform:uppercase; letter-spacing:-.02em; }
   .home-section-header h2 span { color:#b085ff; }
@@ -244,7 +275,7 @@ const heroGlow = HALLOWEEN_MODE
   .awards-countdown .awards-calendar-btn:hover { background:transparent; color:#fff; }
 
   @media(max-width:800px) { .home-explore-grid { grid-template-columns:1fr; gap:16px; } .home-destination { min-height:270px; } .home-destination > img { object-position:center 35%; } .destination-icon { margin-bottom:20px; } }
-  @media(max-width:540px) { .home-welcome h1 { font-size:clamp(2.1rem,9vw,3rem); } .home-welcome > p { font-size:12px; } .home-logo { width:72px; height:72px; } .home-primary { padding:12px 16px; font-size:11px; } .home-destination-copy { padding:22px; } }
+  @media(max-width:540px) { .home-welcome h1 { font-size:clamp(2.1rem,9vw,3rem); } .home-welcome > p { font-size:12px; } .home-logo-wrap { --logo-size:72px; } .home-primary { padding:12px 16px; font-size:11px; } .home-destination-copy { padding:22px; } .home-scroll-cue { bottom:16px; width:38px; height:38px; } }
   @media(prefers-reduced-motion:reduce) { .home-page *, .home-page *::before, .home-page *::after { animation:none !important; transition:none !important; scroll-behavior:auto !important; } .animate-fade-in-up { opacity:1 !important; } }
 
   /* Animaciones CSS Puras */
@@ -313,6 +344,23 @@ const heroGlow = HALLOWEEN_MODE
       opacity: 1;
       transform: translateY(0);
     }
+  }
+
+  @keyframes heroAurora {
+    0%, 100% { opacity: .75; transform: translateX(-50%) scale(1); }
+    50% { opacity: 1; transform: translateX(-50%) scale(1.07); }
+  }
+  @keyframes homeLogoFloat {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-6px); }
+  }
+  @keyframes homeHatSway {
+    0%, 100% { transform: rotate(5deg); }
+    50% { transform: rotate(0deg) translateY(-1px); }
+  }
+  @keyframes homeCueBounce {
+    0%, 100% { transform: translateY(-1px); opacity: .72; }
+    50% { transform: translateY(3px); opacity: 1; }
   }
 
   /* 🎃 ESTILOS DE HALLOWEEN */
