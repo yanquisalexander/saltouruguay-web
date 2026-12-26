@@ -12,6 +12,14 @@ interface Props {
   hideNav?: boolean;
 }
 
+interface NavLink {
+  label: string;
+  url: string;
+  soon?: boolean;
+  specialComment?: string;
+  colorClassName?: string;
+}
+
 const PRERENDERED_PATHS = [
   "/",
   "/privacidad",
@@ -29,15 +37,18 @@ const trueHideNav =
   hideNav ||
   new URLSearchParams(Astro.url.search).get("isInternalIframe") === "true";
 
-const links = [
+const links: NavLink[] = [
   { label: "Comunidad", url: "/comunidad" },
-  {
-    label: "Torneos",
-    url: "/torneos",
-  },
+  { label: "Torneos", url: "/torneos" },
   { label: "Eventos", url: "/eventos", soon: false },
   { label: "Awards", url: "/awards" },
 ];
+
+const season = HALLOWEEN_MODE
+  ? "halloween"
+  : CHRISTMAS_MODE
+    ? "christmas"
+    : "regular";
 
 const patternToRegex = (pattern: string) => {
   const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, "\\$&");
@@ -49,7 +60,7 @@ const patternToRegex = (pattern: string) => {
 const isPrerenderedPath = PRERENDERED_PATHS.some((pattern) => {
   try {
     return patternToRegex(pattern).test(currentPath);
-  } catch (e) {
+  } catch {
     return false;
   }
 });
@@ -65,7 +76,7 @@ const getBadgeStyles = (label: string, colorClassName?: string) => {
     return `${base} bg-green-600/20 text-green-300 border-green-500/30`;
   }
   if (label.includes("VOTA") || label.includes("VOTACIÓN")) {
-    return `${base} bg-yellow-500/15 text-yellow-300 border-yellow-500/30`;
+    return `${base} bg-violet-500/15 text-violet-200 border-violet-400/30`;
   }
   if (label.includes("NUEVO") || label.includes("ATENTOS")) {
     return `${base} bg-cyan-500/15 text-cyan-300 border-cyan-500/30`;
@@ -79,173 +90,933 @@ const getBadgeStyles = (label: string, colorClassName?: string) => {
 };
 ---
 
-{!trueHideNav && <>
-  <header id="site-header" data-season={HALLOWEEN_MODE ? 'halloween' : CHRISTMAS_MODE ? 'christmas' : 'regular'}>
-    <div id="nav-island">
-      <a href="/" id="home-button" class:list={['site-brand', { 'christmas-logo-nav': CHRISTMAS_MODE }]} aria-label="SaltoUruguayServer, inicio">
-        <span class="site-logo"><img src="/favicon.svg" alt="" width="52" height="52" loading="eager" /></span>
-        <span class="site-brand-name">SALTO URUGUAY<span>SERVER COMMUNITY</span></span>
-      </a>
-      <nav class="desktop-navigation" aria-label="Navegación principal">{links.map(link => link.soon ?
-        <span class="site-nav-link unavailable"><span>{link.label}</span><LucideLock size={12} /></span> :
-        <a href={link.url} class="site-nav-link" aria-current={currentPath === link.url || currentPath.startsWith(link.url + '/') ? 'page' : undefined}>
-          <span>{link.label}</span>{link.specialComment && <span class={getBadgeStyles(link.specialComment, link.colorClassName)}>{link.specialComment}</span>}<span class="nav-underline" aria-hidden="true" />
-        </a>
-      )}</nav>
-      <div class="site-tools">
-        <div class="desktop-discord"><DiscordPresenceCount client:idle transition:persist transition:name="discord-widget-count" /></div>
-        {session?.user && <div class="site-notifications"><Notifications client:load transition:persist transition:name="notifications" /></div>}
-        <div class="site-account"><CurrentUser user={session?.user || null} isPrerenderedPath={isPrerenderedPath} client:load transition:persist transition:name="current-user" /></div>
-        <button id="mobile-menu-btn" type="button" aria-label="Abrir menú de navegación" aria-expanded="false" aria-controls="mobile-drawer"><MenuIcon class="size-5" /></button>
-      </div>
-    </div>
-  </header>
+{
+  !trueHideNav && (
+    <>
+      <header
+        id="site-header"
+        data-season={season}
+      >
+        <div id="nav-island">
+          {/* Specular top edge & subtle scroll progress */}
+          <span class="nav-island-sheen" aria-hidden="true" />
+          <span class="nav-scroll-progress" id="nav-scroll-progress" aria-hidden="true" />
 
-  <div id="mobile-drawer" class="drawer-hidden" role="dialog" aria-modal="true" aria-labelledby="drawer-title" aria-hidden="true" inert>
-    <div id="drawer-bg" />
-    <nav id="drawer-panel" aria-label="Navegación móvil" tabindex="-1">
-      <div class="drawer-heading"><a href="/" class="drawer-brand" aria-label="Ir al inicio"><img src="/favicon.svg" alt="" width="44" height="44" /><span>COMUNIDAD<br /><strong>SALTANA</strong></span></a><button id="close-drawer" type="button" aria-label="Cerrar menú"><LucideX size={22} /></button></div>
-      <div class="drawer-section-label" id="drawer-title">Explorá Salto</div>
-      <div class="drawer-links"><a href="/" class="drawer-link" aria-current={currentPath === '/' ? 'page' : undefined}><span>Inicio</span><LucideArrowUpRight size={18} /></a>
-        {links.map(link => link.soon ? <span class="drawer-link unavailable">{link.label}<LucideLock size={15} /></span> : <a href={link.url} class="drawer-link" aria-current={currentPath === link.url || currentPath.startsWith(link.url + '/') ? 'page' : undefined}><span>{link.label}</span>{link.specialComment && <span class={getBadgeStyles(link.specialComment, link.colorClassName)}>{link.specialComment}</span>}<LucideArrowUpRight size={18} /></a>)}
+          {/* Brand */}
+          <a
+            href="/"
+            id="home-button"
+            class:list={["site-brand", { "christmas-logo-nav": CHRISTMAS_MODE }]}
+            aria-label="SaltoUruguayServer, inicio"
+          >
+            <span class="site-logo">
+              <span class="site-logo-glow" aria-hidden="true" />
+              <img src="/favicon.svg" alt="" width="48" height="48" loading="eager" />
+            </span>
+            <span class="site-brand-name">
+              SALTO URUGUAY
+              <span>SERVER COMMUNITY</span>
+            </span>
+          </a>
+
+          {/* Desktop nav with sliding spring pill */}
+          <nav class="desktop-navigation" aria-label="Navegación principal">
+            <div class="nav-track" id="nav-track">
+              <span class="nav-pill" id="nav-pill" aria-hidden="true" />
+              {links.map((link) =>
+                link.soon ? (
+                  <span class="site-nav-link unavailable">
+                    <span>{link.label}</span>
+                    <LucideLock size={12} />
+                  </span>
+                ) : (
+                  <a
+                    href={link.url}
+                    class="site-nav-link"
+                    aria-current={
+                      currentPath === link.url || currentPath.startsWith(link.url + "/")
+                        ? "page"
+                        : undefined
+                    }
+                  >
+                    <span>{link.label}</span>
+                    {link.specialComment && (
+                      <span class={getBadgeStyles(link.specialComment, link.colorClassName)}>
+                        {link.specialComment}
+                      </span>
+                    )}
+                  </a>
+                )
+              )}
+            </div>
+          </nav>
+
+          {/* Tools */}
+          <div class="site-tools">
+            <div class="desktop-discord">
+              <DiscordPresenceCount
+                client:idle
+                transition:persist
+                transition:name="discord-widget-count"
+              />
+            </div>
+            {session?.user && (
+              <div class="site-notifications">
+                <Notifications
+                  client:load
+                  transition:persist
+                  transition:name="notifications"
+                />
+              </div>
+            )}
+            <div class="site-account">
+              <CurrentUser
+                user={session?.user || null}
+                isPrerenderedPath={isPrerenderedPath}
+                client:load
+                transition:persist
+                transition:name="current-user"
+              />
+            </div>
+            <button
+              id="mobile-menu-btn"
+              type="button"
+              aria-label="Abrir menú de navegación"
+              aria-expanded="false"
+              aria-controls="mobile-drawer"
+            >
+              <MenuIcon class="size-5" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Mobile drawer */}
+      <div
+        id="mobile-drawer"
+        class="drawer-hidden"
+        data-season={season}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="drawer-title"
+        aria-hidden="true"
+        inert
+      >
+        <div id="drawer-bg" />
+        <nav id="drawer-panel" aria-label="Navegación móvil" tabindex="-1">
+          <div class="drawer-heading">
+            <a href="/" class="drawer-brand" aria-label="Ir al inicio">
+              <img src="/favicon.svg" alt="" width="44" height="44" />
+              <span>
+                COMUNIDAD
+                <br />
+                <strong>SALTANA</strong>
+              </span>
+            </a>
+            <button id="close-drawer" type="button" aria-label="Cerrar menú">
+              <LucideX size={20} />
+            </button>
+          </div>
+
+          <div class="drawer-section-label" id="drawer-title">
+            Explorá Salto
+          </div>
+
+          <div class="drawer-links">
+            <a
+              href="/"
+              class="drawer-link"
+              style="--drawer-i: 0"
+              aria-current={currentPath === "/" ? "page" : undefined}
+            >
+              <span class="drawer-link-label">Inicio</span>
+              <LucideArrowUpRight size={18} class="drawer-link-arrow" />
+            </a>
+            {links.map((link, idx) =>
+              link.soon ? (
+                <span class="drawer-link unavailable" style={`--drawer-i: ${idx + 1}`}>
+                  <span class="drawer-link-label">{link.label}</span>
+                  <LucideLock size={15} />
+                </span>
+              ) : (
+                <a
+                  href={link.url}
+                  class="drawer-link"
+                  style={`--drawer-i: ${idx + 1}`}
+                  aria-current={
+                    currentPath === link.url || currentPath.startsWith(link.url + "/")
+                      ? "page"
+                      : undefined
+                  }
+                >
+                  <span class="drawer-link-label">{link.label}</span>
+                  {link.specialComment && (
+                    <span class={getBadgeStyles(link.specialComment, link.colorClassName)}>
+                      {link.specialComment}
+                    </span>
+                  )}
+                  <LucideArrowUpRight size={18} class="drawer-link-arrow" />
+                </a>
+              )
+            )}
+          </div>
+
+          <div class="drawer-footer">
+            <DiscordPresenceCount client:visible />
+            <a href="/como-participar" class="drawer-help-link">
+              <span>¿Primera vez? Conocé la comunidad</span>
+              <LucideArrowUpRight size={14} />
+            </a>
+          </div>
+        </nav>
       </div>
-      <div class="drawer-footer"><DiscordPresenceCount client:visible /><a href="/como-participar">¿Primera vez? Conocé la comunidad <LucideArrowUpRight size={14} /></a></div>
-    </nav>
-  </div>
-</>}
+    </>
+  )
+}
 
 <style>
-  #site-header { --nav-accent:#d8b4fe; --nav-tint:#a855f71a; --nav-border:#c084fc40; position:fixed; inset:0 0 auto; width:100%; z-index:50; padding:24px 0; transition:padding .5s; }
-  #site-header[data-season='halloween'] { --nav-accent:#fdba74; --nav-tint:#f973161a; --nav-border:#f9731640; }
-  #site-header[data-season='christmas'] { --nav-accent:#fcd34d; --nav-tint:#f59e0b12; --nav-border:#f59e0b33; }
-  #nav-island { position:relative; display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:18px; width:95%; max-width:80rem; margin:auto; padding:10px 22px; border:1px solid transparent; border-radius:999px; transition:max-width .5s,padding .5s,background .5s,border-color .5s,box-shadow .5s; }
-  .site-brand { display:flex; align-items:center; gap:10px; position:relative; min-width:0; }
-  .site-logo { position:relative; display:block; flex-shrink:0; }
-  .site-logo img { display:block; width:52px; height:52px; object-fit:contain; filter:drop-shadow(0 4px 12px #0006); transition:transform .3s,width .5s,height .5s; }
-  .site-brand:hover img { transform:scale(1.08); }
-  .site-brand-name { display:block; font-family:var(--font-anton); font-size:16px; line-height:1.25; white-space:nowrap; max-width:150px; opacity:1; overflow:hidden; transition:max-width .5s,opacity .3s; }
-  .site-brand-name > span { display:block; font-family:var(--font-rubik); font-size:7px; letter-spacing:.17em; color:var(--nav-accent); margin-top:4px; }
-  .desktop-navigation { display:flex; align-items:center; justify-content:center; gap:6px; }
-  .site-nav-link { position:relative; display:flex; align-items:center; justify-content:center; gap:7px; padding:10px 12px; border-radius:10px; color:#ffffff99; transition:color .2s,background .3s; white-space:nowrap; }
-  .site-nav-link > span:first-child { font-family:var(--font-anton); font-size:16px; text-transform:uppercase; letter-spacing:.02em; }
-  .site-nav-link:hover { color:white; background:#ffffff06; }
-  .site-nav-link[aria-current='page'] { color:var(--nav-accent); background:var(--nav-tint); }
-  .nav-underline { position:absolute; bottom:3px; left:50%; height:2px; width:0; opacity:0; transform:translateX(-50%); background:linear-gradient(90deg,transparent,var(--nav-accent),transparent); border-radius:999px; transition:width .3s,opacity .3s; }
-  .site-nav-link:hover .nav-underline { width:55%; opacity:.6; }
-  .site-nav-link[aria-current='page'] .nav-underline { width:75%; opacity:1; }
-  .site-tools { display:flex; align-items:center; justify-content:end; gap:10px; min-width:0; }
-  .desktop-discord { padding-right:12px; border-right:1px solid #ffffff18; opacity:.75; transition:opacity .2s; }
-  .desktop-discord:hover { opacity:1; }
-  .site-account { position:relative; z-index:50; }
-  #mobile-menu-btn { display:none; padding:9px; border:1px solid #ffffff20; border-radius:50%; background:#ffffff05; color:#e9d5ff; cursor:pointer; }
-  .unavailable { opacity:.35; cursor:not-allowed; }
-  :global(#site-header.is-scrolled) { padding:8px 0; }
-  :global(#site-header.is-scrolled #nav-island) { background:linear-gradient(135deg,rgba(8,8,8,.9),rgba(14,14,14,.85)); backdrop-filter:blur(20px) saturate(180%); -webkit-backdrop-filter:blur(20px) saturate(180%); border-color:rgba(255,255,255,.07); box-shadow:0 0 0 1px rgba(255,255,255,.04) inset,0 8px 32px rgba(0,0,0,.6),0 2px 8px rgba(0,0,0,.4); max-width:64rem; padding-block:6px; }
-  :global(#site-header.is-scrolled #nav-island::before) { content:''; position:absolute; top:0; left:10%; right:10%; height:1px; background:linear-gradient(90deg,transparent,rgba(255,255,255,.08),transparent); border-radius:999px; pointer-events:none; }
-  :global(#site-header.is-scrolled .site-brand-name) { max-width:0; opacity:0; }
-  :global(#site-header.is-scrolled .site-logo img) { width:44px; height:44px; }
-  #mobile-drawer { position:fixed; inset:0; z-index:60; --nav-accent:#d8b4fe; --nav-tint:#a855f71a; }
-  #mobile-drawer.drawer-hidden { display:none; }
-  #drawer-bg { position:absolute; inset:0; background:#000b; backdrop-filter:blur(4px); opacity:0; transition:opacity .3s; }
-  #drawer-panel { position:absolute; inset:0 0 0 auto; width:min(88vw,380px); display:flex; flex-direction:column; background:radial-gradient(ellipse at 100% 0,#7c3aed24,transparent 60%),#09080e; border-left:1px solid #c084fc30; box-shadow:-20px 0 70px #0006; padding:28px 22px max(24px,env(safe-area-inset-bottom)); transform:translateX(100%); transition:transform .3s; overflow-y:auto; }
-  #mobile-drawer.drawer-open #drawer-bg { opacity:1; }
-  #mobile-drawer.drawer-open #drawer-panel { transform:translateX(0); }
-  .drawer-heading { display:flex; align-items:center; justify-content:space-between; gap:20px; margin-bottom:36px; }
-  .drawer-brand { display:flex; align-items:center; gap:12px; }
-  .drawer-brand > span { font-family:var(--font-anton); font-size:17px; line-height:1.2; color:white; }
-  .drawer-brand strong { color:#c084fc; font-weight:400; }
-  #close-drawer { display:flex; padding:8px; color:#ffffff99; border:1px solid #ffffff20; border-radius:50%; cursor:pointer; }
-  .drawer-section-label { font-family:var(--font-rubik); font-size:11px; color:#ffffff60; padding-left:12px; margin-bottom:12px; }
-  .drawer-links { display:flex; flex-direction:column; gap:8px; }
-  .drawer-link { display:flex; align-items:center; gap:10px; padding:14px 12px; color:#ffffff99; border:1px solid transparent; border-radius:12px; transition:background .2s,color .2s; }
-  .drawer-link > span:first-child { font-family:var(--font-anton); text-transform:uppercase; font-size:24px; }
-  .drawer-link > svg { margin-left:auto; opacity:.5; }
-  .drawer-link[aria-current='page'] { color:#d8b4fe; background:#a855f71a; border-color:#c084fc33; }
-  .drawer-link:hover { color:white; background:#ffffff08; }
-  .drawer-footer { display:flex; flex-direction:column; align-items:start; gap:22px; margin-top:auto; padding:28px 12px 0; }
-  .drawer-footer > a { display:flex; align-items:center; gap:8px; color:#c4b5fd; font-family:var(--font-rubik); font-size:11px; }
-  a:focus-visible,button:focus-visible { outline:2px solid #d8b4fe; outline-offset:4px; }
-  .christmas-logo-nav::before { content:'🎅'; position:absolute; top:-9px; left:-4px; font-size:15px; opacity:0.85; z-index:1; transform:rotate(-15deg); pointer-events:none; }
-  @media(max-width:1270px) { .site-brand-name { display:none; } .desktop-discord { display:none; } #nav-island { gap:12px; } }
-  @media(max-width:1000px) { #nav-island { display:flex; justify-content:space-between; padding-inline:16px; } .desktop-navigation { display:none; } #mobile-menu-btn { display:flex; } .site-logo img { width:44px; height:44px; } .site-brand-name { display:block; } }
-  @media(max-width:540px) { #site-header { padding:16px 0; } #nav-island { gap:8px; padding-inline:12px; } .site-brand-name { display:none; } .site-tools { gap:7px; } }
-  @media(prefers-reduced-motion:reduce) { #site-header,#nav-island,.site-brand-name,.site-logo img,.site-nav-link,.nav-underline,#drawer-bg,#drawer-panel { transition:none !important; } }
+  /* Tokens de acento dinámicos por temporada / sección */
+  #site-header,
+  #mobile-drawer {
+    --nav-accent: #d8b4fe;
+    --nav-accent-strong: #c084fc;
+    --nav-tint: rgba(168, 85, 247, 0.14);
+    --nav-border: rgba(192, 132, 252, 0.28);
+    --nav-glow: rgba(168, 85, 247, 0.24);
+    --nav-pill-bg: rgba(168, 85, 247, 0.14);
+  }
+
+  #site-header {
+    position: fixed;
+    inset: 0 0 auto;
+    width: 100%;
+    z-index: 50;
+    padding: 18px 0;
+    pointer-events: none;
+    transition: padding 0.55s var(--ease-out-expo);
+  }
+
+  #nav-island {
+    pointer-events: auto;
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 18px;
+    width: 95%;
+    max-width: 78rem;
+    margin: auto;
+    padding: 8px 18px;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 999px;
+    background: rgba(8, 7, 13, 0.38);
+    backdrop-filter: blur(12px) saturate(140%);
+    -webkit-backdrop-filter: blur(12px) saturate(140%);
+    overflow: visible;
+    transition:
+      max-width 0.55s var(--ease-out-expo),
+      padding 0.45s var(--ease-out-expo),
+      background 0.45s ease,
+      border-color 0.45s ease,
+      box-shadow 0.45s ease;
+  }
+
+  .nav-island-sheen {
+    position: absolute;
+    top: 0;
+    left: 12%;
+    right: 12%;
+    height: 1px;
+    border-radius: 999px;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgba(255, 255, 255, 0.18),
+      transparent
+    );
+    pointer-events: none;
+    opacity: 0.7;
+    transition: opacity 0.4s ease;
+  }
+
+  .nav-scroll-progress {
+    position: absolute;
+    bottom: -1px;
+    left: 24px;
+    right: 24px;
+    height: 1.5px;
+    border-radius: 999px;
+    transform-origin: left center;
+    transform: scaleX(var(--scroll-progress, 0));
+    background: linear-gradient(
+      90deg,
+      transparent,
+      var(--nav-accent-strong),
+      var(--nav-accent)
+    );
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.35s ease;
+  }
+
+  /* Estado scrolled */
+  :global(#site-header.is-scrolled) {
+    padding: 10px 0;
+  }
+  :global(#site-header.is-scrolled #nav-island) {
+    max-width: 66rem;
+    padding: 6px 14px;
+    background: linear-gradient(
+      145deg,
+      rgba(12, 9, 22, 0.87),
+      rgba(8, 6, 15, 0.94)
+    );
+    backdrop-filter: blur(22px) saturate(190%);
+    -webkit-backdrop-filter: blur(22px) saturate(190%);
+    border-color: var(--nav-border);
+    box-shadow:
+      0 0 0 1px rgba(255, 255, 255, 0.04) inset,
+      0 18px 46px -14px rgba(0, 0, 0, 0.78),
+      0 0 40px -22px var(--nav-glow);
+  }
+  :global(#site-header.is-scrolled .nav-island-sheen) {
+    opacity: 1;
+  }
+  :global(#site-header.is-scrolled .nav-scroll-progress) {
+    opacity: 0.85;
+  }
+  :global(#site-header.is-scrolled .site-brand-name) {
+    max-width: 0;
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+  :global(#site-header.is-scrolled .site-logo img) {
+    width: 38px;
+    height: 38px;
+  }
+
+  /* Brand */
+  .site-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    position: relative;
+    min-width: 0;
+    border-radius: 999px;
+    padding: 2px 4px 2px 2px;
+  }
+  .site-logo {
+    position: relative;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+  .site-logo-glow {
+    position: absolute;
+    inset: -6px;
+    border-radius: 999px;
+    background: radial-gradient(circle, var(--nav-glow), transparent 70%);
+    opacity: 0;
+    transform: scale(0.75);
+    transition: opacity 0.35s ease, transform 0.45s var(--ease-spring);
+    pointer-events: none;
+  }
+  .site-brand:hover .site-logo-glow {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+  .site-logo img {
+    position: relative;
+    display: block;
+    width: 44px;
+    height: 44px;
+    object-fit: contain;
+    filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.5));
+    transition:
+      transform 0.45s var(--ease-spring),
+      width 0.45s var(--ease-out-expo),
+      height 0.45s var(--ease-out-expo);
+  }
+  .site-brand:hover .site-logo img {
+    transform: scale(1.08) rotate(-3deg);
+  }
+  .site-brand-name {
+    display: block;
+    font-family: var(--font-anton);
+    font-size: 16px;
+    line-height: 1.05;
+    letter-spacing: 0.02em;
+    color: #fff;
+    white-space: nowrap;
+    max-width: 155px;
+    opacity: 1;
+    overflow: hidden;
+    transition:
+      max-width 0.5s var(--ease-out-expo),
+      opacity 0.25s ease,
+      transform 0.4s var(--ease-out-expo);
+  }
+  .site-brand-name > span {
+    display: block;
+    font-family: var(--font-rubik);
+    font-size: 7.5px;
+    font-weight: 500;
+    letter-spacing: 0.19em;
+    color: var(--nav-accent);
+    margin-top: 3px;
+  }
+
+  /* Navegación desktop con píldora deslizante */
+  .desktop-navigation {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .nav-track {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.025);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+  }
+  .nav-pill {
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: 0;
+    width: 0;
+    border-radius: 999px;
+    background: var(--nav-pill-bg);
+    border: 1px solid var(--nav-border);
+    box-shadow: 0 4px 16px -6px var(--nav-glow);
+    opacity: 0;
+    pointer-events: none;
+    transition:
+      transform 0.42s var(--ease-spring),
+      width 0.42s var(--ease-spring),
+      opacity 0.25s ease;
+  }
+  .site-nav-link {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 8px 16px;
+    border-radius: 999px;
+    color: rgba(255, 255, 255, 0.68);
+    transition: color 0.25s ease, transform 0.3s var(--ease-spring);
+    white-space: nowrap;
+  }
+  .site-nav-link > span:first-child {
+    font-family: var(--font-anton);
+    font-size: 14.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.045em;
+  }
+  .site-nav-link:hover {
+    color: #fff;
+  }
+  .site-nav-link:active {
+    transform: scale(0.96);
+  }
+  .site-nav-link[aria-current="page"] {
+    color: var(--nav-accent);
+  }
+
+  /* Herramientas */
+  .site-tools {
+    display: flex;
+    align-items: center;
+    justify-content: end;
+    gap: 10px;
+    min-width: 0;
+  }
+  .desktop-discord {
+    padding-right: 12px;
+    border-right: 1px solid rgba(255, 255, 255, 0.12);
+    opacity: 0.78;
+    transition: opacity 0.25s ease;
+  }
+  .desktop-discord:hover {
+    opacity: 1;
+  }
+  .site-account {
+    position: relative;
+    z-index: 50;
+  }
+
+  #mobile-menu-btn {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border: 1px solid var(--nav-border);
+    border-radius: 999px;
+    background: var(--nav-tint);
+    color: var(--nav-accent);
+    cursor: pointer;
+    transition:
+      transform 0.35s var(--ease-spring),
+      background 0.25s ease,
+      border-color 0.25s ease;
+  }
+  #mobile-menu-btn:hover {
+    transform: scale(1.06);
+    background: rgba(255, 255, 255, 0.08);
+  }
+  #mobile-menu-btn:active {
+    transform: scale(0.94);
+  }
+
+  .unavailable {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
+  /* Mobile Drawer */
+  #mobile-drawer {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+  }
+  #mobile-drawer.drawer-hidden {
+    display: none;
+  }
+  #drawer-bg {
+    position: absolute;
+    inset: 0;
+    background: rgba(4, 3, 8, 0.72);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    opacity: 0;
+    transition: opacity 0.35s var(--ease-out-expo);
+  }
+  #drawer-panel {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: min(88vw, 380px);
+    display: flex;
+    flex-direction: column;
+    background:
+      radial-gradient(ellipse at 100% 0%, var(--nav-glow), transparent 58%),
+      linear-gradient(180deg, rgba(14, 12, 20, 0.96), rgba(7, 6, 11, 0.98));
+    backdrop-filter: blur(24px);
+    border-left: 1px solid var(--nav-border);
+    box-shadow: -24px 0 80px rgba(0, 0, 0, 0.75);
+    padding: 26px 22px max(24px, env(safe-area-inset-bottom));
+    transform: translateX(100%);
+    transition: transform 0.48s var(--ease-out-expo);
+    overflow-y: auto;
+  }
+  #mobile-drawer.drawer-open #drawer-bg {
+    opacity: 1;
+  }
+  #mobile-drawer.drawer-open #drawer-panel {
+    transform: translateX(0);
+  }
+
+  .drawer-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    margin-bottom: 34px;
+  }
+  .drawer-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .drawer-brand > span {
+    font-family: var(--font-anton);
+    font-size: 17px;
+    line-height: 1.15;
+    color: #fff;
+  }
+  .drawer-brand strong {
+    color: var(--nav-accent);
+    font-weight: 400;
+  }
+  #close-drawer {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    color: rgba(255, 255, 255, 0.7);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.03);
+    cursor: pointer;
+    transition:
+      transform 0.35s var(--ease-spring),
+      color 0.2s ease,
+      border-color 0.2s ease;
+  }
+  #close-drawer:hover {
+    color: #fff;
+    border-color: var(--nav-border);
+    transform: rotate(90deg) scale(1.06);
+  }
+
+  .drawer-section-label {
+    font-family: var(--font-rubik);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.42);
+    padding-left: 14px;
+    margin-bottom: 12px;
+  }
+  .drawer-links {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .drawer-link {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 16px;
+    color: rgba(255, 255, 255, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.04);
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.02);
+    opacity: 0;
+    transform: translateX(22px);
+    transition:
+      opacity 0.4s var(--ease-out-expo) calc(var(--drawer-i, 0) * 55ms + 90ms),
+      transform 0.48s var(--ease-spring) calc(var(--drawer-i, 0) * 55ms + 90ms),
+      background 0.22s ease,
+      border-color 0.22s ease,
+      color 0.22s ease;
+  }
+  #mobile-drawer.drawer-open .drawer-link {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  .drawer-link-label {
+    font-family: var(--font-anton);
+    text-transform: uppercase;
+    font-size: 24px;
+    letter-spacing: 0.02em;
+  }
+  .drawer-link-arrow {
+    margin-left: auto;
+    opacity: 0.45;
+    transition: transform 0.35s var(--ease-spring), opacity 0.2s ease;
+  }
+  .drawer-link:hover {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.12);
+  }
+  .drawer-link:hover .drawer-link-arrow {
+    opacity: 1;
+    transform: translate(2px, -2px);
+  }
+  .drawer-link[aria-current="page"] {
+    color: var(--nav-accent);
+    background: var(--nav-tint);
+    border-color: var(--nav-border);
+  }
+  .drawer-link[aria-current="page"] .drawer-link-arrow {
+    opacity: 0.9;
+  }
+  .drawer-link.unavailable > svg {
+    margin-left: auto;
+    opacity: 0.4;
+  }
+
+  .drawer-footer {
+    display: flex;
+    flex-direction: column;
+    align-items: start;
+    gap: 18px;
+    margin-top: auto;
+    padding: 26px 14px 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+  }
+  .drawer-help-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--nav-accent);
+    font-family: var(--font-rubik);
+    font-size: 12px;
+    font-weight: 500;
+    opacity: 0.85;
+    transition: opacity 0.2s ease, gap 0.3s var(--ease-spring);
+  }
+  .drawer-help-link:hover {
+    opacity: 1;
+    gap: 10px;
+  }
+
+  a:focus-visible,
+  button:focus-visible {
+    outline: 2px solid var(--nav-accent);
+    outline-offset: 3px;
+  }
+
+  .christmas-logo-nav::before {
+    content: "🎅";
+    position: absolute;
+    top: -9px;
+    left: -2px;
+    font-size: 14px;
+    opacity: 0.9;
+    z-index: 2;
+    transform: rotate(-15deg);
+    pointer-events: none;
+  }
+
+  @media (max-width: 1270px) {
+    .site-brand-name {
+      display: none;
+    }
+    .desktop-discord {
+      display: none;
+    }
+    #nav-island {
+      gap: 12px;
+    }
+  }
+  @media (max-width: 1000px) {
+    #nav-island {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 14px;
+    }
+    .desktop-navigation {
+      display: none;
+    }
+    #mobile-menu-btn {
+      display: flex;
+    }
+    .site-logo img {
+      width: 40px;
+      height: 40px;
+    }
+    .site-brand-name {
+      display: block;
+    }
+  }
+  @media (max-width: 540px) {
+    #site-header {
+      padding: 12px 0;
+    }
+    #nav-island {
+      gap: 8px;
+      padding: 7px 11px;
+    }
+    .site-brand-name {
+      display: none;
+    }
+    .site-tools {
+      gap: 7px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #site-header,
+    #nav-island,
+    .site-brand-name,
+    .site-logo img,
+    .site-logo-glow,
+    .site-nav-link,
+    .nav-pill,
+    .nav-scroll-progress,
+    #drawer-bg,
+    #drawer-panel,
+    .drawer-link,
+    #mobile-menu-btn,
+    #close-drawer {
+      transition: none !important;
+    }
+  }
 </style>
 
 <script>
   let cleanup: (() => void) | undefined;
+
   function setupHeader() {
     cleanup?.();
-    const header = document.getElementById('site-header');
+    const header = document.getElementById("site-header");
     if (!header) return;
-    const button = document.getElementById('mobile-menu-btn');
-    const closeButton = document.getElementById('close-drawer');
-    const drawer = document.getElementById('mobile-drawer');
-    const background = document.getElementById('drawer-bg');
-    const panel = document.getElementById('drawer-panel');
+
+    const button = document.getElementById("mobile-menu-btn");
+    const closeButton = document.getElementById("close-drawer");
+    const drawer = document.getElementById("mobile-drawer");
+    const background = document.getElementById("drawer-bg");
+    const panel = document.getElementById("drawer-panel");
+    const navTrack = document.getElementById("nav-track");
+    const navPill = document.getElementById("nav-pill");
+    const progressEl = document.getElementById("nav-scroll-progress");
+
     if (!button || !drawer || !panel) return;
+
     const events = new AbortController();
     const options = { signal: events.signal };
     let closeTimer: ReturnType<typeof setTimeout> | undefined;
     let frame = 0;
     let open = false;
-    let previousOverflow = '';
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const desktop = window.matchMedia('(min-width: 1001px)');
-    const focusable = () => Array.from(panel.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),[tabindex="0"]'));
-    const scroll = () => header.classList.toggle('is-scrolled', window.scrollY > 20);
+    let previousOverflow = "";
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const desktop = window.matchMedia("(min-width: 1001px)");
+
+    const focusable = () =>
+      Array.from(
+        panel.querySelectorAll<HTMLElement>(
+          'a[href],button:not([disabled]),[tabindex="0"]'
+        )
+      );
+
+    // Píldora deslizante desktop
+    const movePillTo = (target: HTMLElement | null) => {
+      if (!navTrack || !navPill) return;
+      if (!target) {
+        navPill.style.opacity = "0";
+        return;
+      }
+      const trackRect = navTrack.getBoundingClientRect();
+      const targetRect = target.getBoundingClientRect();
+      if (targetRect.width === 0) {
+        navPill.style.opacity = "0";
+        return;
+      }
+      const left = targetRect.left - trackRect.left;
+      navPill.style.width = `${targetRect.width}px`;
+      navPill.style.transform = `translateX(${left}px)`;
+      navPill.style.opacity = "1";
+    };
+
+    const activeLink = () =>
+      navTrack?.querySelector<HTMLElement>('a.site-nav-link[aria-current="page"]') ??
+      null;
+
+    if (navTrack && navPill) {
+      const navLinks = navTrack.querySelectorAll<HTMLElement>("a.site-nav-link");
+      navLinks.forEach((link) => {
+        link.addEventListener("pointerenter", () => movePillTo(link), options);
+        link.addEventListener("focus", () => movePillTo(link), options);
+      });
+      navTrack.addEventListener("pointerleave", () => movePillTo(activeLink()), options);
+      navTrack.addEventListener("focusout", (e) => {
+        if (!navTrack.contains(e.relatedTarget as Node | null)) {
+          movePillTo(activeLink());
+        }
+      }, options);
+      window.addEventListener("resize", () => movePillTo(activeLink()), options);
+      // Posicionar inicialmente una vez que el layout se estabilice
+      requestAnimationFrame(() => movePillTo(activeLink()));
+      document.fonts?.ready?.then(() => movePillTo(activeLink()));
+    }
+
+    // Estado scroll + progreso sutil
+    const updateScroll = () => {
+      const y = window.scrollY;
+      header.classList.toggle("is-scrolled", y > 20);
+      if (progressEl) {
+        const docHeight =
+          document.documentElement.scrollHeight - window.innerHeight;
+        const pct = docHeight > 0 ? Math.min(1, Math.max(0, y / docHeight)) : 0;
+        progressEl.style.setProperty("--scroll-progress", pct.toFixed(4));
+      }
+    };
+
     const close = (restoreFocus = true) => {
       if (!open) return;
       open = false;
       cancelAnimationFrame(frame);
-      drawer.classList.remove('drawer-open');
-      button.setAttribute('aria-expanded', 'false');
+      drawer.classList.remove("drawer-open");
+      button.setAttribute("aria-expanded", "false");
       document.body.style.overflow = previousOverflow;
       if (restoreFocus) button.focus();
-      drawer.setAttribute('aria-hidden', 'true');
+      drawer.setAttribute("aria-hidden", "true");
       drawer.inert = true;
-      closeTimer = setTimeout(() => drawer.classList.add('drawer-hidden'), reducedMotion.matches ? 0 : 300);
+      closeTimer = setTimeout(
+        () => drawer.classList.add("drawer-hidden"),
+        reducedMotion.matches ? 0 : 420
+      );
     };
+
     const show = () => {
       if (open) return;
       clearTimeout(closeTimer);
       open = true;
       previousOverflow = document.body.style.overflow;
-      document.body.style.overflow = 'hidden';
-      drawer.classList.remove('drawer-hidden');
+      document.body.style.overflow = "hidden";
+      drawer.classList.remove("drawer-hidden");
       drawer.inert = false;
-      drawer.setAttribute('aria-hidden', 'false');
-      button.setAttribute('aria-expanded', 'true');
-      // Commit the off-screen state before starting the slide transition.
+      drawer.setAttribute("aria-hidden", "false");
+      button.setAttribute("aria-expanded", "true");
       void panel.offsetWidth;
       frame = requestAnimationFrame(() => {
         if (!open) return;
-        drawer.classList.add('drawer-open');
+        drawer.classList.add("drawer-open");
         (focusable()[0] ?? panel).focus();
       });
     };
-    window.addEventListener('scroll', scroll, { ...options, passive: true });
-    button.addEventListener('click', show, options);
-    closeButton?.addEventListener('click', () => close(), options);
-    background?.addEventListener('click', () => close(), options);
-    panel.addEventListener('click', event => {
-      if ((event.target as Element).closest('a[href]')) close();
-    }, options);
-    document.addEventListener('keydown', event => {
-      if (!open) return;
-      if (event.key === 'Escape') { event.preventDefault(); close(); }
-      if (event.key !== 'Tab') return;
-      const items = focusable();
-      const first = items[0];
-      const last = items[items.length - 1];
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
-    }, options);
-    document.addEventListener('focusin', event => {
-      if (open && !panel.contains(event.target as Node)) (focusable()[0] ?? panel).focus();
-    }, options);
-    desktop.addEventListener('change', event => { if (event.matches) close(); }, options);
-    scroll();
+
+    window.addEventListener("scroll", updateScroll, { ...options, passive: true });
+    button.addEventListener("click", show, options);
+    closeButton?.addEventListener("click", () => close(), options);
+    background?.addEventListener("click", () => close(), options);
+    panel.addEventListener(
+      "click",
+      (event) => {
+        if ((event.target as Element).closest("a[href]")) close();
+      },
+      options
+    );
+    document.addEventListener(
+      "keydown",
+      (event) => {
+        if (!open) return;
+        if (event.key === "Escape") {
+          event.preventDefault();
+          close();
+        }
+        if (event.key !== "Tab") return;
+        const items = focusable();
+        const first = items[0];
+        const last = items[items.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last?.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first?.focus();
+        }
+      },
+      options
+    );
+    document.addEventListener(
+      "focusin",
+      (event) => {
+        if (open && !panel.contains(event.target as Node)) {
+          (focusable()[0] ?? panel).focus();
+        }
+      },
+      options
+    );
+    desktop.addEventListener(
+      "change",
+      (event) => {
+        if (event.matches) close();
+      },
+      options
+    );
+
+    updateScroll();
+
     cleanup = () => {
       events.abort();
       clearTimeout(closeTimer);
@@ -254,7 +1025,8 @@ const getBadgeStyles = (label: string, colorClassName?: string) => {
       cleanup = undefined;
     };
   }
+
   setupHeader();
-  document.addEventListener('astro:page-load', setupHeader);
-  document.addEventListener('astro:before-swap', () => cleanup?.());
+  document.addEventListener("astro:page-load", setupHeader);
+  document.addEventListener("astro:before-swap", () => cleanup?.());
 </script>

@@ -157,7 +157,7 @@ export const CurrentUser = ({ user: initialUser, isPrerenderedPath }: { user: Se
     return <div class="account-control" data-season={season} ref={dropdownRef} onFocusOut={event => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropdownOpen(false);
     }}>
-        <button type="button" class="account-trigger" ref={triggerRef} aria-expanded={dropdownOpen} aria-controls={panelId} aria-label={'Opciones de cuenta de ' + name}
+        <button type="button" class="account-trigger" ref={triggerRef} aria-expanded={dropdownOpen} aria-haspopup="true" aria-controls={panelId} aria-label={'Opciones de cuenta de ' + name}
             onClick={() => setDropdownOpen(value => !value)} onKeyDown={event => {
                 if (event.key === 'ArrowDown') {
                     event.preventDefault();
@@ -170,7 +170,7 @@ export const CurrentUser = ({ user: initialUser, isPrerenderedPath }: { user: Se
         </button>
         {dropdownOpen && <div class="account-panel" id={panelId} ref={panelRef}>
             <div class="account-profile"><img class="account-profile-avatar" src={avatar} alt="" width="44" height="44" /><div class="account-profile-text"><span class="account-profile-name">{name}</span><span class="account-profile-email">{user.email || '@' + user.username}</span></div></div>
-            {nominated && <div class="account-nominee"><LucideTrophy size={12} />Nominado SaltoAwards 2025</div>}
+            {nominated && <div class="account-nominee"><LucideTrophy size={12} />Nominado SaltoAwards 2026</div>}
             <nav class="account-links" aria-label="Tu cuenta">{entries.map(({ href, label, icon: Icon }) => <a key={href} href={href} onClick={() => setDropdownOpen(false)}><span class="account-link-icon"><Icon size={17} /></span><span>{label}</span><LucideArrowUpRight size={13} class="account-link-arrow" /></a>)}</nav>
             <div class="account-settings">
                 {!user.linkedAccounts?.discord && <button type="button" class="account-discord" onClick={() => window.location.assign('/api/linked-accounts/discord/link')}><LucideMessageSquare size={17} /><span>Vincular Discord</span><span class="account-connect-tag">Conectar</span></button>}
