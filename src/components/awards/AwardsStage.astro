@@ -254,13 +254,15 @@ const goldParticles = [
 </style>
 
 <script>
+  import { $, $$ } from "@/lib/dom-selector";
+
   const initAwardsStage = () => {
     const reducedMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)"
     ).matches;
 
     // 1. Scroll reveal para secciones con .reveal
-    const reveals = document.querySelectorAll<HTMLElement>(".reveal");
+    const reveals = $$<HTMLElement>(".reveal");
     if (reducedMotion || !("IntersectionObserver" in window)) {
       reveals.forEach((el) => el.classList.add("is-visible"));
     } else {
@@ -281,7 +283,7 @@ const goldParticles = [
     }
 
     // 2. Spotlight que sigue al cursor en las tarjetas
-    const cards = document.querySelectorAll<HTMLElement>(".awards-spotlight-card");
+    const cards = $$<HTMLElement>(".awards-spotlight-card");
     cards.forEach((card) => {
       if (card.dataset.spotlightBound === "true") return;
       card.dataset.spotlightBound = "true";
@@ -297,9 +299,7 @@ const goldParticles = [
 
     // 3. Inclinación 3D sutil del trofeo con spring al volver
     if (!reducedMotion) {
-      document
-        .querySelectorAll<HTMLElement>("[data-trophy-tilt]")
-        .forEach((trophy) => {
+      $$<HTMLElement>("[data-trophy-tilt]").forEach((trophy) => {
           if (trophy.dataset.tiltBound === "true") return;
           trophy.dataset.tiltBound = "true";
 

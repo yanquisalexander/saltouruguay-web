@@ -844,21 +844,23 @@ const getBadgeStyles = (label: string, colorClassName?: string) => {
 </style>
 
 <script>
+  import { $, $$ } from "@/lib/dom-selector";
+
   let cleanup: (() => void) | undefined;
 
   function setupHeader() {
     cleanup?.();
-    const header = document.getElementById("site-header");
+    const header = $("#site-header");
     if (!header) return;
 
-    const button = document.getElementById("mobile-menu-btn");
-    const closeButton = document.getElementById("close-drawer");
-    const drawer = document.getElementById("mobile-drawer");
-    const background = document.getElementById("drawer-bg");
-    const panel = document.getElementById("drawer-panel");
-    const navTrack = document.getElementById("nav-track");
-    const navPill = document.getElementById("nav-pill");
-    const progressEl = document.getElementById("nav-scroll-progress");
+    const button = $<HTMLButtonElement>("#mobile-menu-btn");
+    const closeButton = $<HTMLButtonElement>("#close-drawer");
+    const drawer = $<HTMLDivElement>("#mobile-drawer");
+    const background = $<HTMLDivElement>("#drawer-bg");
+    const panel = $<HTMLElement>("#drawer-panel");
+    const navTrack = $<HTMLDivElement>("#nav-track");
+    const navPill = $<HTMLSpanElement>("#nav-pill");
+    const progressEl = $<HTMLSpanElement>("#nav-scroll-progress");
 
     if (!button || !drawer || !panel) return;
 
@@ -873,8 +875,9 @@ const getBadgeStyles = (label: string, colorClassName?: string) => {
 
     const focusable = () =>
       Array.from(
-        panel.querySelectorAll<HTMLElement>(
-          'a[href],button:not([disabled]),[tabindex="0"]'
+        $$<HTMLElement>(
+          'a[href],button:not([disabled]),[tabindex="0"]',
+          panel
         )
       );
 
@@ -898,11 +901,12 @@ const getBadgeStyles = (label: string, colorClassName?: string) => {
     };
 
     const activeLink = () =>
-      navTrack?.querySelector<HTMLElement>('a.site-nav-link[aria-current="page"]') ??
-      null;
+      navTrack
+        ? $<HTMLElement>('a.site-nav-link[aria-current="page"]', navTrack)
+        : null;
 
     if (navTrack && navPill) {
-      const navLinks = navTrack.querySelectorAll<HTMLElement>("a.site-nav-link");
+      const navLinks = $$<HTMLElement>("a.site-nav-link", navTrack);
       navLinks.forEach((link) => {
         link.addEventListener("pointerenter", () => movePillTo(link), options);
         link.addEventListener("focus", () => movePillTo(link), options);

@@ -16,7 +16,10 @@ import {
   LucideHeart,
   LucideImage,
   LucideSwords,
-  LucideExternalLink,
+  LucideArrowDown,
+  LucideArrowUpRight,
+  LucideLock,
+  LucideSparkles,
 } from "lucide-preact";
 
 const session = await getSession(Astro.request);
@@ -74,7 +77,7 @@ const APPS: CommunityItem[] = [
     title: "Nuevo server HYTALE",
     description: "Un nuevo juego se sumó a la comunidad Saltana.",
     image: "/images/hytale.webp",
-    icon: LucideExternalLink,
+    icon: LucideArrowUpRight,
     soon: false,
   },
   {
@@ -178,109 +181,1160 @@ if (totalOfMemberCards == null) {
     await cache.set("total-of-member-cards", totalOfMemberCards);
   }
 }
-const personal = [APPS.find(a => a.id === 'member-card')!, PROGRESSION[0], APPS.find(a => a.id === 'mascota')!, APPS.find(a => a.id === 'banco')!];
+const personal = [
+  APPS.find((a) => a.id === "member-card")!,
+  PROGRESSION[0],
+  APPS.find((a) => a.id === "mascota")!,
+  APPS.find((a) => a.id === "banco")!,
+];
 const events = APPS.slice(0, 4);
-const social = APPS.filter(a => a.id === 'saltogram' || a.id === 'server-hytale');
+const social = APPS.filter((a) => a.id === "saltogram" || a.id === "server-hytale");
 ---
 
-<Layout title="Comunidad" description="Tu lugar en Salto: juegos, historias y gente para compartirlas.">
-  <PageBackdrop tone="amber" />
-  <div class="community-portal max-w-6xl mx-auto mt-14 sm:mt-20 px-4 pb-24">
-    <PageBreadcrumb pathname="/comunidad" breadcrumbs={[{ text: 'Comunidad', href: '/comunidad' }]} />
+<Layout
+  title="Comunidad"
+  description="Tu lugar en Salto: juegos, historias y gente para compartirlas."
+>
+  <PageBackdrop tone="violet" />
+
+  <div
+    class="community-portal max-w-6xl mx-auto pt-24 sm:pt-28 px-4 pb-24"
+    data-logged-in={loggedIn ? "true" : "false"}
+  >
+    <PageBreadcrumb
+      pathname="/comunidad"
+      breadcrumbs={[{ text: "Comunidad", href: "/comunidad" }]}
+    />
+
+    {/* ── HERO ── */}
     <header class="community-hero">
-      <div class="hero-backdrop" aria-hidden="true"><img src="/images/SaltoCraft 4.webp" alt="" /><img src="/images/guerra.webp" alt="" /><img src="/images/arcade-bg.webp" alt="" /></div>
+      <div class="hero-grid" aria-hidden="true"></div>
+      <div class="hero-orbit" aria-hidden="true"></div>
+      <div class="hero-aura" aria-hidden="true"></div>
+
       <div class="hero-content">
-        <img class="hero-logo" src="/images/logo_salto.webp" alt="SaltoUruguayServer" width="120" height="120" fetchpriority="high" />
-        <h1>COMUNIDAD<br /><span>SALTANA</span></h1>
-        <p>Jugá, compartí y dejá tu marca.</p>
-        <div class="hero-actions"><a class="primary-action" href="#tu-espacio">EXPLORAR <LucideExternalLink size={18} /></a><a class="secondary-action" href="/como-participar">CÓMO PARTICIPAR</a></div>
-        {totalOfMemberCards !== null && totalOfMemberCards > 0 && <div class="member-proof"><LucideIdCard size={15} /><span><strong>{totalOfMemberCards.toLocaleString('es-UY')}</strong> tarjetas de miembro creadas</span></div>}
+        <span class="hero-eyebrow hero-in" style="--hero-delay: 0ms">
+          <img
+            class="hero-mark"
+            src="/images/logo_salto.webp"
+            alt=""
+            width="24"
+            height="24"
+            fetchpriority="high"
+          />
+          <span>Portal de la comunidad</span>
+        </span>
+
+        <h1 class="hero-in" style="--hero-delay: 70ms">
+          Comunidad <span>Saltana</span>
+        </h1>
+
+        <p class="hero-tagline hero-in" style="--hero-delay: 130ms">
+          Jugá, compartí y dejá tu marca.
+        </p>
+
+        <p class="hero-desc hero-in" style="--hero-delay: 190ms">
+          Tu identidad, tus juegos y tu gente en un solo lugar. Entrá a tu
+          espacio, sumate a los eventos y encontrate con la comunidad saltana.
+        </p>
+
+        <div class="hero-actions hero-in" style="--hero-delay: 250ms">
+          <a class="primary-action" href="#tu-espacio">
+            Explorar el portal <LucideArrowDown size={17} />
+          </a>
+          <a class="secondary-action" href="/como-participar">
+            Cómo participar <LucideArrowUpRight size={16} />
+          </a>
+        </div>
+
+        {
+          totalOfMemberCards !== null && totalOfMemberCards > 0 && (
+            <div class="member-proof hero-in" style="--hero-delay: 310ms">
+              <LucideIdCard size={15} />
+              <span>
+                <strong>{totalOfMemberCards.toLocaleString("es-UY")}</strong>{" "}
+                tarjetas de miembro creadas
+              </span>
+            </div>
+          )
+        }
       </div>
     </header>
 
-    <nav class="portal-nav" aria-label="Secciones de comunidad"><a href="#tu-espacio"><LucideIdCard size={17} />Tu espacio</a><a href="#juegos"><LucideGamepad2 size={17} />Juegos</a><a href="#conectar"><LucideHeart size={17} />La gente</a><a href="#eventos"><LucideTrophy size={17} />Eventos</a></nav>
+    {/* ── NAV STICKY ── */}
+    <nav
+      class="portal-nav hero-in"
+      style="--hero-delay: 420ms"
+      aria-label="Secciones de comunidad"
+    >
+      <a href="#tu-espacio" class="is-active">
+        <LucideIdCard size={16} /> Tu espacio
+      </a>
+      <a href="#juegos">
+        <LucideGamepad2 size={16} /> Juegos
+      </a>
+      <a href="#conectar">
+        <LucideHeart size={16} /> La gente
+      </a>
+      <a href="#eventos">
+        <LucideTrophy size={16} /> Eventos
+      </a>
+    </nav>
 
-    <section id="tu-espacio" class="portal-section personal-section" aria-labelledby="personal-title">
-      <div class="section-heading"><div><h2 id="personal-title">TU ESPACIO</h2><p>Tu identidad, tus compañeros y todo lo que vas consiguiendo.</p></div>{!loggedIn && <button type="button" class="session-button" data-community-login>INICIÁ SESIÓN <LucideExternalLink size={15} /></button>}</div>
-      <div class="personal-grid">{personal.map(item => <CommunityPortalCard item={item} loggedIn={loggedIn} />)}</div>
+    {/* ── TU ESPACIO ── */}
+    <section
+      id="tu-espacio"
+      class="portal-section personal-section"
+      aria-labelledby="personal-title"
+    >
+      <div class="section-heading reveal">
+        <div class="section-heading-copy">
+          <span class="section-eyebrow">
+            <LucideIdCard size={13} /> Tu identidad saltana
+          </span>
+          <h2 id="personal-title">Tu <span>Espacio</span></h2>
+          <p>Tu identidad, tus compañeros y todo lo que vas consiguiendo.</p>
+        </div>
+        {
+          !loggedIn && (
+            <button type="button" class="session-button" data-community-login>
+              <LucideLock size={14} /> Iniciá sesión
+            </button>
+          )
+        }
+      </div>
+
+      <div class="personal-grid">
+        {personal.map((item) => <CommunityPortalCard item={item} loggedIn={loggedIn} />)}
+      </div>
     </section>
 
-    <section id="juegos" class="portal-section games-section" aria-labelledby="games-title">
-      <div class="section-heading"><div><h2 id="games-title">ZONA DE JUEGOS</h2><p>Elegí el juego. El resto lo ponemos entre todos.</p></div><a href="/comunidad/juegos" class="section-link">ENTRAR AL ARCADE <LucideExternalLink size={15} /></a></div>
-      <div class="games-grid">{GAMES.map(item => <CommunityPortalCard item={item} loggedIn={loggedIn} variant="game" />)}</div>
+    {/* ── ZONA DE JUEGOS ── */}
+    <section
+      id="juegos"
+      class="portal-section games-section"
+      aria-labelledby="games-title"
+    >
+      <div class="section-heading reveal">
+        <div class="section-heading-copy">
+          <span class="section-eyebrow section-eyebrow--arcade">
+            <LucideGamepad2 size={13} /> Arcade saltano
+          </span>
+          <h2 id="games-title">Zona de <span>Juegos</span></h2>
+          <p>Elegí el juego. El resto lo ponemos entre todos.</p>
+        </div>
+        <a href="/comunidad/juegos" class="section-link">
+          Entrar al arcade <LucideArrowUpRight size={15} />
+        </a>
+      </div>
+
+      <div class="games-grid">
+        {GAMES.map((item) => <CommunityPortalCard item={item} loggedIn={loggedIn} variant="game" />)}
+      </div>
     </section>
 
-    <section id="conectar" class="portal-section social-section" aria-labelledby="social-title">
-      <div class="social-intro"><LucideHeart size={30} /><h2 id="social-title">LA COMUNIDAD<br />SIGUE ACÁ.</h2><p>Compartí en Saltogram o sumate al servidor de Hytale desde Discord.</p></div>
-      <div class="social-links">{social.map(item => <CommunityPortalCard item={item} loggedIn={loggedIn} />)}</div>
+    {/* ── LA GENTE ── */}
+    <section
+      id="conectar"
+      class="portal-section social-section"
+      aria-labelledby="social-title"
+    >
+      <div class="social-intro reveal">
+        <span class="social-icon"><LucideHeart size={26} /></span>
+        <span class="section-eyebrow">
+          <LucideSparkles size={13} /> Seguimos conectados
+        </span>
+        <h2 id="social-title">La comunidad <span>sigue acá.</span></h2>
+        <p>
+          Compartí en Saltogram o sumate al servidor de Hytale desde Discord.
+        </p>
+      </div>
+
+      <div class="social-links">
+        {social.map((item) => <CommunityPortalCard item={item} loggedIn={loggedIn} />)}
+      </div>
     </section>
 
-    <section id="eventos" class="portal-section events-section" aria-labelledby="events-title">
-      <div class="section-heading"><div><h2 id="events-title">EVENTOS SALTANOS</h2><p>Los mundos, los equipos y las partidas que reúnen a la comunidad.</p></div><span class="event-note">Explorá cada edición</span></div>
-      <div class="events-grid">{events.map(item => <CommunityPortalCard item={item} loggedIn={loggedIn} variant="event" />)}</div>
+    {/* ── EVENTOS ── */}
+    <section
+      id="eventos"
+      class="portal-section events-section"
+      aria-labelledby="events-title"
+    >
+      <div class="section-heading reveal">
+        <div class="section-heading-copy">
+          <span class="section-eyebrow">
+            <LucideTrophy size={13} /> Lo que nos reúne
+          </span>
+          <h2 id="events-title">Eventos <span>Saltanos</span></h2>
+          <p>Los mundos, los equipos y las partidas que reúnen a la comunidad.</p>
+        </div>
+        <span class="event-note">Explorá cada edición</span>
+      </div>
+
+      <div class="events-grid">
+        {events.map((item) => <CommunityPortalCard item={item} loggedIn={loggedIn} variant="event" />)}
+      </div>
     </section>
-    <footer class="community-footer"><img src="/images/logo_salto.webp" alt="" width="40" height="40" loading="lazy" /><p>Hecho por y para la comunidad saltana.</p><a href="/como-participar">Cómo participar</a></footer>
+
+    {/* ── FOOTER ── */}
+    <footer class="community-footer reveal">
+      <div class="footer-brand">
+        <img
+          src="/images/logo_salto.webp"
+          alt=""
+          width="38"
+          height="38"
+          loading="lazy"
+        />
+        <div>
+          <strong>Comunidad Saltana</strong>
+          <span>Hecho por y para la comunidad saltana.</span>
+        </div>
+      </div>
+      <a href="/como-participar" class="footer-link">
+        Cómo participar <LucideArrowUpRight size={14} />
+      </a>
+    </footer>
   </div>
 </Layout>
 
 <style>
-  .community-portal { font-family:var(--font-rubik); color:white; }
-  .community-hero { position:relative; isolation:isolate; overflow:hidden; border:1px solid #ffffff20; border-radius:24px; margin:24px 0; background:#0d0916; }
-  .hero-backdrop { position:absolute; inset:0; display:grid; grid-template-columns:repeat(3,1fr); z-index:-2; transform:skew(-12deg) scale(1.2); gap:8px; opacity:.48; }
-  .hero-backdrop img { width:100%; height:100%; object-fit:cover; }
-  .community-hero::after { content:''; position:absolute; inset:0; z-index:-1; background:linear-gradient(0deg,#0b0716 0%,#0b071699 50%,#0b071655),radial-gradient(ellipse at 50% 30%,#7c3aed40,transparent 70%); }
-  .hero-content { text-align:center; padding:36px 20px 30px; }
-  .hero-logo { margin:0 auto 16px; width:100px; height:100px; object-fit:contain; filter:drop-shadow(0 0 25px #f59e0b55); }
-  h1,h2 { font-family:var(--font-anton); font-weight:400; }
-  h1 { font-size:clamp(3rem,8vw,6.5rem); line-height:.95; letter-spacing:-.02em; text-shadow:0 5px 0 #0008; }
-  h1 span { display:inline-block; color:#fbbf24; text-shadow:0 4px 0 #78350f,0 0 45px #f59e0b35; }
-  .hero-content > p { margin-top:22px; font-family:var(--font-teko); font-size:28px; color:#e9e0f5; letter-spacing:.02em; }
-  .hero-actions { display:flex; justify-content:center; align-items:center; gap:14px; flex-wrap:wrap; margin-top:22px; }
-  .primary-action,.secondary-action { display:flex; align-items:center; justify-content:center; gap:12px; padding:12px 24px; border-radius:10px; font-family:var(--font-anton); font-size:17px; letter-spacing:.04em; }
-  .primary-action { background:#fbbf24; color:#211105; border:1px solid #fef3c7; box-shadow:0 4px 0 #92400e; }
-  .primary-action:hover { background:#fcd34d; }
-  .secondary-action { background:#7c3aed30; border:1px solid #c4b5fd70; color:#ede9fe; box-shadow:0 4px 0 #2e1065; }
-  .secondary-action:hover { background:#7c3aed60; }
-  .member-proof { display:flex; gap:8px; justify-content:center; align-items:center; color:#b9aecb; font-size:11px; margin-top:28px; }
-  .member-proof strong { color:#fcd34d; }
-  .portal-nav { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; padding:8px; border:1px solid #ffffff15; border-radius:14px; background:#09080ed9; }
-  .portal-nav a { display:flex; align-items:center; justify-content:center; gap:10px; padding:12px 8px; font-family:var(--font-anton); text-transform:uppercase; font-size:17px; color:#c4b5fd; border-radius:8px; }
-  .portal-nav a:hover { color:#fde68a; background:#fbbf2412; }
-  .portal-section { margin-top:44px; scroll-margin-top:110px; }
-  .section-heading { display:flex; align-items:center; justify-content:space-between; gap:20px; margin-bottom:22px; padding-left:16px; border-left:4px solid var(--section-accent,#fbbf24); }
-  h2 { font-size:clamp(26px,3vw,36px); line-height:1.15; }
-  .section-heading p { color:#ffffff80; font-size:13px; line-height:1.7; margin-top:8px; }
-  .session-button,.section-link { display:flex; align-items:center; gap:8px; color:var(--section-accent,#fbbf24); font-family:var(--font-anton); font-size:15px; cursor:pointer; flex-shrink:0; }
-  .personal-section { --section-accent:#fbbf24; }
-  .personal-grid,.events-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:18px; }
-  .games-section { --section-accent:#67e8f9; padding:28px; background:#100e20; border:2px solid #a855f74d; border-radius:4px; box-shadow:6px 6px 0 #3b0764; }
-  .games-section h2 { font-family:var(--font-press-start-2p); font-size:clamp(16px,2vw,24px); line-height:1.7; color:#67e8f9; }
-  .games-section .section-heading { border-left-color:#e879f9; }
-  .games-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:20px; }
-  .social-section { display:grid; grid-template-columns:.8fr 1.6fr; gap:32px; align-items:center; padding:30px; background:radial-gradient(ellipse at 0% 50%,#7c3aed33,transparent 70%),#09080ede; border:1px solid #a78bfa40; border-radius:20px; --section-accent:#c084fc; }
-  .social-intro > svg { color:#c084fc; margin-bottom:18px; }
-  .social-intro h2 { font-size:36px; }
-  .social-intro p { color:#ffffff80; font-size:13px; line-height:1.8; margin-top:16px; max-width:30ch; }
-  .social-links { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; }
-  .events-section { --section-accent:#fb923c; }
-  .event-note { color:#ffffff60; font-size:11px; }
-  .community-footer { display:flex; align-items:center; gap:12px; margin-top:48px; border-top:1px solid #ffffff18; padding-top:24px; color:#ffffff60; font-size:12px; }
-  .community-footer a { margin-left:auto; color:#c4b5fd; }
-  a:focus-visible,button:focus-visible { outline:2px solid #fbbf24; outline-offset:5px; border-radius:4px; }
-  @media(max-width:900px) { .personal-grid,.events-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .social-section { grid-template-columns:1fr; } .social-intro h2 br { display:none; } .social-intro p { max-width:none; } .games-grid { grid-template-columns:1fr; } }
-  @media(max-width:540px) { .hero-content { padding:28px 16px; } .hero-logo { width:80px; height:80px; } .hero-content > p { font-size:24px; } .primary-action,.secondary-action { font-size:14px; padding:10px 16px; } .portal-nav { gap:2px; padding:4px; } .portal-nav a { flex-direction:column; gap:6px; font-size:12px; } .portal-section { margin-top:32px; } .section-heading { align-items:start; flex-direction:column; gap:12px; } .section-heading p { font-size:12px; } .personal-grid,.events-grid { gap:12px; } .games-section { padding:18px; } .social-section { padding:20px; gap:24px; } .social-links { grid-template-columns:1fr; } .social-intro h2 { font-size:30px; } .event-note { display:none; } .community-footer { flex-wrap:wrap; } .community-footer a { margin-left:52px; } }
-  @media(prefers-reduced-motion:reduce) { * { scroll-behavior:auto !important; transition:none !important; } }
+  .community-portal {
+    --c-accent: #c4b5fd;
+    --c-accent-soft: #ddd6fe;
+    --c-accent-strong: #a855f7;
+    --c-line: rgba(196, 181, 253, 0.14);
+    --c-muted: rgba(237, 233, 254, 0.58);
+    position: relative;
+    font-family: var(--font-rubik);
+    color: #f5f3ff;
+  }
+
+  /* ── HERO ── */
+  .community-hero {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    margin-top: 4px;
+    padding: 34px 0 6px;
+    text-align: center;
+  }
+
+  .hero-grid {
+    position: absolute;
+    inset: 0 -8vw;
+    z-index: 0;
+    pointer-events: none;
+    background-image: radial-gradient(
+      rgba(196, 181, 253, 0.24) 1px,
+      transparent 1px
+    );
+    background-size: 26px 26px;
+    opacity: 0.5;
+    -webkit-mask-image: radial-gradient(
+      ellipse 62% 68% at 50% 42%,
+      black,
+      transparent 72%
+    );
+    mask-image: radial-gradient(
+      ellipse 62% 68% at 50% 42%,
+      black,
+      transparent 72%
+    );
+  }
+
+  .hero-orbit {
+    position: absolute;
+    top: 18px;
+    left: 50%;
+    z-index: 0;
+    width: 640px;
+    max-width: 130vw;
+    aspect-ratio: 1;
+    transform: translateX(-50%);
+    border: 1px solid rgba(196, 181, 253, 0.11);
+    border-radius: 50%;
+    pointer-events: none;
+    -webkit-mask-image: linear-gradient(
+      180deg,
+      black 0%,
+      rgba(0, 0, 0, 0.5) 45%,
+      transparent 78%
+    );
+    mask-image: linear-gradient(
+      180deg,
+      black 0%,
+      rgba(0, 0, 0, 0.5) 45%,
+      transparent 78%
+    );
+  }
+  .hero-orbit::before {
+    content: "";
+    position: absolute;
+    inset: 70px;
+    border: 1px solid rgba(196, 181, 253, 0.08);
+    border-radius: 50%;
+  }
+
+  .hero-aura {
+    position: absolute;
+    top: -150px;
+    left: 50%;
+    z-index: 0;
+    width: min(920px, 130vw);
+    height: 540px;
+    transform: translateX(-50%);
+    border-radius: 999px;
+    background: radial-gradient(
+      ellipse at center,
+      rgba(139, 92, 246, 0.34) 0%,
+      rgba(124, 58, 237, 0.13) 38%,
+      transparent 70%
+    );
+    filter: blur(34px);
+    pointer-events: none;
+    animation: community-aura 7s ease-in-out infinite;
+  }
+
+  .hero-content {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 24px 8px 16px;
+  }
+
+  .hero-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    padding: 6px 14px 6px 7px;
+    border: 1px solid rgba(196, 181, 253, 0.22);
+    border-radius: 999px;
+    background: rgba(12, 8, 24, 0.55);
+    color: #ddd6fe;
+    font-family: var(--font-rubik);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+  }
+  .hero-mark {
+    display: block;
+    width: 24px;
+    height: 24px;
+    object-fit: contain;
+    filter: drop-shadow(0 2px 8px rgba(139, 92, 246, 0.55));
+  }
+
+  .community-hero h1 {
+    margin: 20px 0 0;
+    font-family: var(--font-anton);
+    font-weight: 400;
+    font-size: clamp(3.1rem, 9.4vw, 7.2rem);
+    line-height: 0.88;
+    letter-spacing: -0.012em;
+    text-transform: uppercase;
+    color: #fff;
+    text-wrap: balance;
+    text-shadow: 0 8px 34px rgba(0, 0, 0, 0.5);
+  }
+  .community-hero h1 span {
+    display: inline-block;
+    background: linear-gradient(
+      180deg,
+      #f5f3ff 0%,
+      #ddd6fe 28%,
+      #a78bfa 66%,
+      #7c3aed 100%
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 8px 28px rgba(139, 92, 246, 0.38));
+  }
+
+  .hero-tagline {
+    margin: 14px 0 0;
+    font-family: var(--font-teko);
+    font-size: clamp(1.5rem, 2.8vw, 2rem);
+    line-height: 1;
+    letter-spacing: 0.02em;
+    color: #ddd6fe;
+  }
+
+  .hero-desc {
+    margin: 10px auto 0;
+    max-width: 56ch;
+    color: var(--c-muted);
+    font-family: var(--font-rubik);
+    font-size: 14px;
+    line-height: 1.7;
+    font-weight: 350;
+  }
+
+  .hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 12px;
+    margin-top: 26px;
+  }
+
+  .primary-action,
+  .secondary-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    padding: 12px 22px;
+    border-radius: 999px;
+    font-family: var(--font-anton);
+    font-size: 16px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    text-decoration: none;
+    transition:
+      transform 0.4s var(--ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)),
+      background 0.25s ease,
+      border-color 0.25s ease,
+      box-shadow 0.35s ease;
+  }
+  .primary-action {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid rgba(221, 214, 254, 0.35);
+    background: linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%);
+    color: #fff;
+    box-shadow:
+      0 16px 38px -14px rgba(139, 92, 246, 0.8),
+      inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  }
+  .primary-action::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-130%) skewX(-18deg);
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgba(255, 255, 255, 0.32),
+      transparent
+    );
+    transition: transform 0.7s var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1));
+    pointer-events: none;
+  }
+  .primary-action:hover::after {
+    transform: translateX(130%) skewX(-18deg);
+  }
+  .primary-action:hover {
+    transform: translateY(-2px) scale(1.02);
+    border-color: rgba(233, 213, 255, 0.7);
+    box-shadow:
+      0 20px 48px -14px rgba(139, 92, 246, 0.95),
+      inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  }
+  .primary-action:active,
+  .secondary-action:active {
+    transform: scale(0.96);
+  }
+  .secondary-action {
+    border: 1px solid rgba(196, 181, 253, 0.2);
+    background: rgba(255, 255, 255, 0.04);
+    color: #ede9fe;
+    backdrop-filter: blur(10px);
+  }
+  .secondary-action:hover {
+    transform: translateY(-2px);
+    border-color: rgba(196, 181, 253, 0.45);
+    background: rgba(168, 85, 247, 0.16);
+  }
+
+  .member-proof {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 26px;
+    padding: 8px 15px;
+    border: 1px solid rgba(196, 181, 253, 0.14);
+    border-radius: 999px;
+    background: rgba(10, 7, 20, 0.55);
+    color: rgba(237, 233, 254, 0.66);
+    font-family: var(--font-rubik);
+    font-size: 11.5px;
+    backdrop-filter: blur(12px);
+  }
+  .member-proof svg {
+    color: #c4b5fd;
+  }
+  .member-proof strong {
+    color: #f5f3ff;
+    font-weight: 600;
+  }
+
+  /* ── NAV STICKY ── */
+  .portal-nav {
+    position: sticky;
+    top: 86px;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    width: fit-content;
+    max-width: 100%;
+    margin: 26px auto 0;
+    padding: 6px;
+    border: 1px solid rgba(196, 181, 253, 0.16);
+    border-radius: 999px;
+    background: rgba(10, 7, 20, 0.74);
+    backdrop-filter: blur(20px) saturate(150%);
+    -webkit-backdrop-filter: blur(20px) saturate(150%);
+    box-shadow:
+      0 18px 44px -22px rgba(0, 0, 0, 0.9),
+      inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .portal-nav::-webkit-scrollbar {
+    display: none;
+  }
+  .portal-nav a {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 16px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    color: rgba(237, 233, 254, 0.56);
+    font-family: var(--font-anton);
+    font-size: 14px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    text-decoration: none;
+    white-space: nowrap;
+    transition:
+      color 0.25s ease,
+      background 0.25s ease,
+      border-color 0.25s ease,
+      transform 0.35s var(--ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1));
+  }
+  .portal-nav a svg {
+    color: #a78bfa;
+    transition: transform 0.35s var(--ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1));
+  }
+  .portal-nav a:hover {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.05);
+  }
+  .portal-nav a:hover svg {
+    transform: scale(1.12);
+  }
+  .portal-nav a.is-active {
+    color: #f5f3ff;
+    background: linear-gradient(
+      135deg,
+      rgba(139, 92, 246, 0.3),
+      rgba(168, 85, 247, 0.16)
+    );
+    border-color: rgba(196, 181, 253, 0.32);
+    box-shadow: 0 8px 22px -12px rgba(139, 92, 246, 0.65);
+  }
+  .portal-nav a.is-active svg {
+    color: #ddd6fe;
+  }
+
+  /* ── SECCIONES ── */
+  .portal-section {
+    margin-top: 68px;
+    scroll-margin-top: 150px;
+  }
+
+  .section-heading {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+    margin-bottom: 24px;
+  }
+  .section-heading-copy {
+    min-width: 0;
+  }
+  .section-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 10px;
+    color: var(--c-accent);
+    font-family: var(--font-rubik);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+  }
+  h2 {
+    margin: 0;
+    font-family: var(--font-anton);
+    font-weight: 400;
+    font-size: clamp(2rem, 4vw, 3.2rem);
+    line-height: 0.95;
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+    color: #fff;
+  }
+  h2 span {
+    background: linear-gradient(180deg, #f5f3ff 0%, #c4b5fd 52%, #8b5cf6 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .section-heading p {
+    margin: 10px 0 0;
+    max-width: 58ch;
+    color: var(--c-muted);
+    font-family: var(--font-rubik);
+    font-size: 13px;
+    line-height: 1.7;
+  }
+
+  .section-link,
+  .session-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+    padding: 9px 15px;
+    border: 1px solid rgba(196, 181, 253, 0.24);
+    border-radius: 999px;
+    background: rgba(168, 85, 247, 0.12);
+    color: #e9d5ff;
+    font-family: var(--font-rubik);
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    text-decoration: none;
+    cursor: pointer;
+    transition:
+      transform 0.35s var(--ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)),
+      background 0.25s ease,
+      border-color 0.25s ease,
+      box-shadow 0.3s ease;
+  }
+  .section-link svg,
+  .session-button svg {
+    transition: transform 0.35s var(--ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1));
+  }
+  .section-link:hover,
+  .session-button:hover {
+    transform: translateY(-2px);
+    background: rgba(168, 85, 247, 0.22);
+    border-color: rgba(196, 181, 253, 0.5);
+    box-shadow: 0 12px 28px -14px rgba(139, 92, 246, 0.7);
+  }
+  .section-link:hover svg {
+    transform: translate(2px, -2px);
+  }
+  .section-link:active,
+  .session-button:active {
+    transform: scale(0.97);
+  }
+
+  /* ── GRIDS ── */
+  .personal-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .games-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .social-links {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .events-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  /* ── ZONA DE JUEGOS ── */
+  .games-section {
+    position: relative;
+    overflow: hidden;
+    padding: 30px;
+    border: 1px solid rgba(167, 139, 250, 0.2);
+    border-radius: 28px;
+    background:
+      radial-gradient(
+        ellipse at 12% 0%,
+        rgba(124, 58, 237, 0.22),
+        transparent 58%
+      ),
+      linear-gradient(155deg, #110c20 0%, #0a0714 62%);
+    box-shadow:
+      0 30px 80px -40px rgba(0, 0, 0, 0.9),
+      inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  }
+  .games-section::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: radial-gradient(rgba(196, 181, 253, 0.22) 1px, transparent 1px);
+    background-size: 22px 22px;
+    opacity: 0.4;
+    -webkit-mask-image: radial-gradient(
+      ellipse 75% 65% at 50% 0%,
+      black,
+      transparent
+    );
+    mask-image: radial-gradient(ellipse 75% 65% at 50% 0%, black, transparent);
+  }
+  .games-section > * {
+    position: relative;
+    z-index: 1;
+  }
+  .section-eyebrow--arcade {
+    font-family: var(--font-press-start-2p);
+    font-size: 7.5px;
+    line-height: 1.6;
+    letter-spacing: 0.02em;
+    color: #f0abfc;
+    gap: 8px;
+  }
+  .games-section h2 span {
+    background: linear-gradient(180deg, #fdf4ff 0%, #f0abfc 46%, #a855f7 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* ── LA GENTE ── */
+  .social-section {
+    position: relative;
+    overflow: hidden;
+    display: grid;
+    grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.5fr);
+    gap: 30px;
+    align-items: center;
+    padding: 34px;
+    border: 1px solid rgba(192, 132, 252, 0.2);
+    border-radius: 28px;
+    background:
+      radial-gradient(
+        ellipse at 0% 50%,
+        rgba(139, 92, 246, 0.24),
+        transparent 58%
+      ),
+      linear-gradient(150deg, #100b1e 0%, #090611 100%);
+    box-shadow:
+      0 30px 80px -40px rgba(0, 0, 0, 0.9),
+      inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  }
+  .social-intro {
+    min-width: 0;
+  }
+  .social-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 52px;
+    height: 52px;
+    margin-bottom: 18px;
+    border: 1px solid rgba(196, 181, 253, 0.28);
+    border-radius: 16px;
+    background: rgba(139, 92, 246, 0.16);
+    color: #d8b4fe;
+    box-shadow:
+      0 12px 28px -14px rgba(139, 92, 246, 0.7),
+      inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  }
+  .social-intro h2 {
+    font-size: clamp(2rem, 3.6vw, 3rem);
+  }
+  .social-intro h2 span {
+    display: block;
+  }
+  .social-intro p {
+    margin: 14px 0 0;
+    max-width: 32ch;
+    color: var(--c-muted);
+    font-family: var(--font-rubik);
+    font-size: 13px;
+    line-height: 1.8;
+  }
+
+  /* ── EVENTOS ── */
+  .event-note {
+    flex-shrink: 0;
+    padding: 6px 12px;
+    border: 1px solid rgba(196, 181, 253, 0.14);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.03);
+    color: rgba(237, 233, 254, 0.5);
+    font-family: var(--font-rubik);
+    font-size: 10.5px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  /* ── FOOTER ── */
+  .community-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-top: 64px;
+    padding: 20px 24px;
+    border: 1px solid rgba(196, 181, 253, 0.12);
+    border-radius: 22px;
+    background: rgba(10, 7, 20, 0.6);
+    backdrop-filter: blur(16px);
+  }
+  .footer-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .footer-brand img {
+    width: 38px;
+    height: 38px;
+    object-fit: contain;
+    filter: drop-shadow(0 4px 14px rgba(139, 92, 246, 0.4));
+  }
+  .footer-brand strong {
+    display: block;
+    font-family: var(--font-anton);
+    font-weight: 400;
+    font-size: 16px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #fff;
+  }
+  .footer-brand span {
+    display: block;
+    margin-top: 2px;
+    color: rgba(237, 233, 254, 0.5);
+    font-family: var(--font-rubik);
+    font-size: 11px;
+  }
+  .footer-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #c4b5fd;
+    font-family: var(--font-rubik);
+    font-size: 12px;
+    font-weight: 500;
+    text-decoration: none;
+    transition:
+      color 0.2s ease,
+      gap 0.3s var(--ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1));
+  }
+  .footer-link:hover {
+    color: #fff;
+    gap: 9px;
+  }
+
+  .community-portal a:focus-visible,
+  .community-portal button:focus-visible {
+    outline: 2px solid #c4b5fd;
+    outline-offset: 3px;
+    border-radius: 999px;
+  }
+
+  @keyframes community-aura {
+    0%,
+    100% {
+      opacity: 0.8;
+      transform: translateX(-50%) scale(1);
+    }
+    50% {
+      opacity: 1;
+      transform: translateX(-50%) scale(1.08);
+    }
+  }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 1000px) {
+    .personal-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .games-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .games-grid :global(.portal-card:last-child) {
+      grid-column: span 2;
+    }
+  }
+
+  @media (max-width: 900px) {
+    .social-section {
+      grid-template-columns: 1fr;
+      gap: 24px;
+    }
+    .social-intro h2 span {
+      display: inline;
+    }
+    .social-intro p {
+      max-width: none;
+    }
+  }
+
+  @media (max-width: 720px) {
+    .games-grid {
+      grid-template-columns: 1fr;
+    }
+    .games-grid :global(.portal-card:last-child) {
+      grid-column: auto;
+    }
+    .events-grid {
+      grid-template-columns: 1fr;
+    }
+    .section-heading {
+      align-items: flex-start;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .event-note {
+      display: none;
+    }
+  }
+
+  @media (max-width: 620px) {
+    .hero-content {
+      padding: 18px 8px 12px;
+    }
+    .hero-tagline {
+      margin-top: 12px;
+    }
+    .hero-desc {
+      font-size: 13px;
+    }
+    .portal-nav {
+      top: 72px;
+      gap: 2px;
+      padding: 5px;
+    }
+    .portal-nav a {
+      padding: 8px 11px;
+      font-size: 12.5px;
+      gap: 6px;
+    }
+    .portal-section {
+      margin-top: 52px;
+      scroll-margin-top: 132px;
+    }
+    .games-section,
+    .social-section {
+      padding: 20px;
+      border-radius: 22px;
+    }
+    .personal-grid,
+    .social-links {
+      gap: 12px;
+    }
+    .community-footer {
+      margin-top: 48px;
+      padding: 18px;
+    }
+  }
+
+  @media (max-width: 520px) {
+    .personal-grid {
+      grid-template-columns: 1fr;
+    }
+    .social-links {
+      grid-template-columns: 1fr;
+    }
+    .hero-actions {
+      width: 100%;
+      flex-direction: column;
+    }
+    .primary-action,
+    .secondary-action {
+      width: 100%;
+      font-size: 15px;
+      padding: 12px 18px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hero-aura {
+      animation: none !important;
+    }
+    .primary-action,
+    .secondary-action,
+    .portal-nav a,
+    .portal-nav a svg,
+    .section-link,
+    .session-button,
+    .section-link svg,
+    .session-button svg,
+    .footer-link {
+      transition: none !important;
+    }
+    .primary-action::after {
+      display: none;
+    }
+  }
 </style>
 
 <script>
-  import { showSignInDialog } from '@/lib/utils';
+  import { $, $$ } from "@/lib/dom-selector";
+  import { showSignInDialog } from "@/lib/utils";
+
+  let cleanupPortal: (() => void) | undefined;
+
   function setupCommunityPortal() {
-    document.querySelectorAll<HTMLButtonElement>('[data-community-login]').forEach(button => {
-      if (button.dataset.loginBound) return;
-      button.dataset.loginBound = 'true';
-      button.addEventListener('click', showSignInDialog);
+    cleanupPortal?.();
+
+    const root = $<HTMLElement>(".community-portal");
+    if (!root) {
+      cleanupPortal = undefined;
+      return;
+    }
+
+    const controller = new AbortController();
+    const { signal } = controller;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    // Login
+    $$<HTMLButtonElement>("[data-community-login]", root).forEach((button) => {
+      button.addEventListener("click", showSignInDialog, { signal });
     });
+
+    // Scroll reveal con stagger
+    const revealEls = Array.from($$<HTMLElement>(".reveal", root));
+    const grouped = new Map<Element, number>();
+    revealEls.forEach((el) => {
+      const parent = el.parentElement;
+      if (!parent) return;
+      const index = grouped.get(parent) ?? 0;
+      grouped.set(parent, index + 1);
+      el.style.setProperty("--reveal-delay", `${Math.min(index, 4) * 75}ms`);
+    });
+
+    if (reducedMotion || !("IntersectionObserver" in window)) {
+      revealEls.forEach((el) => el.classList.add("is-visible"));
+    } else {
+      const io = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            entry.target.classList.add("is-visible");
+            io.unobserve(entry.target);
+          }
+        },
+        { threshold: 0.12, rootMargin: "0px 0px -30px 0px" }
+      );
+      revealEls.forEach((el) => io.observe(el));
+      signal.addEventListener("abort", () => io.disconnect());
+    }
+
+    // Spotlight en tarjetas
+    $$<HTMLElement>(".portal-card", root).forEach((card) => {
+      card.addEventListener(
+        "pointermove",
+        (event) => {
+          const rect = card.getBoundingClientRect();
+          const x = ((event.clientX - rect.left) / rect.width) * 100;
+          const y = ((event.clientY - rect.top) / rect.height) * 100;
+          card.style.setProperty("--mx", `${x.toFixed(1)}%`);
+          card.style.setProperty("--my", `${y.toFixed(1)}%`);
+        },
+        { signal }
+      );
+    });
+
+    // Nav sticky: scrollspy + smooth scroll
+    const navLinks = Array.from(
+      $$<HTMLAnchorElement>('.portal-nav a[href^="#"]', root)
+    );
+    const sections = navLinks
+      .map((link) => {
+        const id = link.getAttribute("href")!.slice(1);
+        return { link, section: $<HTMLElement>(`#${id}`) };
+      })
+      .filter(
+        (item): item is { link: HTMLAnchorElement; section: HTMLElement } =>
+          item.section !== null
+      );
+
+    if (sections.length > 0) {
+      const setActive = (id: string) => {
+        sections.forEach(({ link, section }) => {
+          const active = section.id === id;
+          link.classList.toggle("is-active", active);
+          if (active) link.setAttribute("aria-current", "true");
+          else link.removeAttribute("aria-current");
+        });
+      };
+
+      setActive(sections[0].section.id);
+
+      let ticking = false;
+      const updateActive = () => {
+        ticking = false;
+        const offset = window.innerHeight * 0.32;
+        let current = sections[0].section.id;
+        for (const { section } of sections) {
+          if (section.getBoundingClientRect().top <= offset) current = section.id;
+        }
+        setActive(current);
+      };
+
+      const onScroll = () => {
+        if (ticking) return;
+        ticking = true;
+        requestAnimationFrame(updateActive);
+      };
+
+      window.addEventListener("scroll", onScroll, { passive: true, signal });
+      window.addEventListener("resize", onScroll, { signal });
+      updateActive();
+
+      navLinks.forEach((link) => {
+        link.addEventListener(
+          "click",
+          (event) => {
+            const href = link.getAttribute("href");
+            if (!href?.startsWith("#")) return;
+            const target = $<HTMLElement>(href);
+            if (!target) return;
+            event.preventDefault();
+            target.scrollIntoView({
+              behavior: reducedMotion ? "auto" : "smooth",
+              block: "start",
+            });
+            history.replaceState(null, "", href);
+            setActive(href.slice(1));
+          },
+          { signal }
+        );
+      });
+    }
+
+    cleanupPortal = () => {
+      controller.abort();
+      cleanupPortal = undefined;
+    };
   }
+
   setupCommunityPortal();
-  document.addEventListener('astro:page-load', setupCommunityPortal);
+  document.addEventListener("astro:page-load", setupCommunityPortal);
+  document.addEventListener("astro:before-swap", () => cleanupPortal?.());
 </script>

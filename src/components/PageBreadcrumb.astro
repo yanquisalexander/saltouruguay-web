@@ -35,7 +35,7 @@ const { breadcrumbs, pathname } = Astro.props;
             <span aria-hidden="true">/</span>
           </>
         ) : (
-          <span class="text-yellow-400 text-ellipsis overflow-hidden w-[20ch] md:w-auto md:max-w-[32ch] whitespace-nowrap">
+          <span class="text-violet-300 text-ellipsis overflow-hidden w-[20ch] md:w-auto md:max-w-[32ch] whitespace-nowrap">
             {crumb.text in PATH_TRANSLATIONS
               ? PATH_TRANSLATIONS[crumb.text as keyof typeof PATH_TRANSLATIONS]
               : crumb.text}
