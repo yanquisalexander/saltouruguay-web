@@ -1,9 +1,17 @@
 ---
 export const prerender = false;
-import LastEditionWinners from "@/components/LastEditionWinners.astro";
+// import LastEditionWinners from "@/components/LastEditionWinners.astro";
 import Layout from "@/layouts/Layout.astro";
+import AwardsStage from "@/components/awards/AwardsStage.astro";
 import { AWARDS_VOTES_RESULT } from "@/data/awards-winners";
-import { IS_VOTES_OPEN, EVENT_TIMESTAMP, LAST_EDITION_VOD_URL } from "@/config";
+import {
+  IS_VOTES_OPEN,
+  VOTES_OPEN_TIMESTAMP,
+  VOTES_CLOSE_TIMESTAMP,
+  EVENT_TIMESTAMP,
+  LAST_EDITION_VOD_URL,
+  nowInUruguay,
+} from "@/config";
 import LaunchCountdown from "@/components/LaunchCountdown";
 import TwitchEmbed from "@/components/TwitchEmbed.astro";
 import {
@@ -12,363 +20,554 @@ import {
   LucideHistory,
   LucideCalendarClock,
   LucideSparkles,
-  LucidePlay,
   LucideRadio,
-  LucideTwitch,
+  LucideArrowUpRight,
+  LucideCrown,
+  LucideCheck,
 } from "lucide-preact";
 import { getTotalVotes } from "@/utils/awards-vote-system";
 import { MdiTwitch } from "@/icons/MdiTwitch";
+import { DateTime } from "luxon";
 
 const votesOpen = IS_VOTES_OPEN();
 const totalVotes = await getTotalVotes();
 
-// --- LÓGICA DE TIEMPO Y ESTADOS ---
-const now = Date.now();
+// --- LÓGICA DE TIEMPO Y ESTADOS (America/Montevideo) ---
+const now = nowInUruguay();
 const EVENT_DURATION_MS = 4 * 60 * 60 * 1000; // 4 Horas aprox
 const eventEndTime = EVENT_TIMESTAMP + EVENT_DURATION_MS;
 
-// Estados temporales
+const isBeforeVoting = now < VOTES_OPEN_TIMESTAMP;
 const isPreEvent = now < EVENT_TIMESTAMP;
 const isLive = now >= EVENT_TIMESTAMP && now < eventEndTime;
 const isFinished = now >= eventEndTime;
 
-// Lógica de visualización de video
-// Asumimos que si hay URL, queremos mostrar el player (ya sea en vivo o repetición)
 const hasVodUrl = !!LAST_EDITION_VOD_URL;
 const showPlayer = (isLive || isFinished) && hasVodUrl;
-
-// Lógica de visualización del Countdown:
-// SOLO si es pre-evento.
 const showCountdown = isPreEvent;
 
+// Fechas formateadas en español (Montevideo)
+const tz = "America/Montevideo";
+const eventDt = DateTime.fromMillis(EVENT_TIMESTAMP, { zone: tz }).setLocale("es");
+const votesOpenDt = DateTime.fromMillis(VOTES_OPEN_TIMESTAMP, { zone: tz }).setLocale("es");
+const votesCloseDt = DateTime.fromMillis(VOTES_CLOSE_TIMESTAMP, { zone: tz }).setLocale("es");
+
+const editionYear = eventDt.year - (eventDt.month === 1 ? 1 : 0);
+const eventDateLabel = eventDt.toFormat("d 'de' LLLL, yyyy");
+const eventTimeLabel = eventDt.toFormat("HH:mm");
+const votesOpenShort = votesOpenDt.toFormat("d LLL");
+const votesCloseShort = votesCloseDt.minus({ days: 1 }).toFormat("d LLL");
+
+// Hitos del roadmap
+type StepStatus = "done" | "active" | "upcoming";
+const roadmap: {
+  id: string;
+  label: string;
+  detail: string;
+  status: StepStatus;
+}[] = [
+  {
+    id: "voting",
+    label: "Votación Popular",
+    detail: `${votesOpenShort} — ${votesCloseShort}`,
+    status: votesOpen ? "active" : now >= VOTES_CLOSE_TIMESTAMP ? "done" : "upcoming",
+  },
+  {
+    id: "closing",
+    label: "Cierre y Conteo",
+    detail: votesCloseDt.toFormat("d LLL · HH:mm"),
+    status:
+      now >= EVENT_TIMESTAMP
+        ? "done"
+        : now >= VOTES_CLOSE_TIMESTAMP
+          ? "active"
+          : "upcoming",
+  },
+  {
+    id: "gala",
+    label: "Gala en Vivo",
+    detail: `${eventDt.toFormat("d LLL")} · ${eventTimeLabel} UYT`,
+    status: isFinished ? "done" : isLive ? "active" : "upcoming",
+  },
+];
+
 // Helper para extraer ID de Twitch
-// Soporta formatos: https://www.twitch.tv/videos/232085233
 const getTwitchVideoId = (url?: string) => {
   try {
     const match = url?.match(/\/videos\/(\d+)/);
     return match ? match[1] : null;
-  } catch (e) {
+  } catch {
     return null;
   }
 };
 
 const vodId = getTwitchVideoId(LAST_EDITION_VOD_URL);
 
-// IMPORTANTE: Para que Twitch funcione, debes especificar el dominio padre.
-// He agregado localhost y 127.0.0.1 para desarrollo.
-// Cambia 'tudominio.com' por el dominio real de producción.
-const TWITCH_PARENTS =
-  "&parent=localhost&parent=127.0.0.1&parent=saltouruguay.com";
+// Resumen enriquecido por edición para el Historial
+const historyEditions = Object.entries(AWARDS_VOTES_RESULT)
+  .map(([yearKey, categoriesMap]) => {
+    const year = Number(yearKey);
+    const categories = Object.values(categoriesMap);
+    const categoriesCount = categories.length;
+    const editionVotes = categories.reduce(
+      (acc, nominees) => acc + nominees.reduce((sum, n) => sum + (n.votes ?? 0), 0),
+      0
+    );
 
-// Helper para tarjetas glass
-const cardClass =
-  "relative overflow-hidden rounded-3xl border border-white/10 bg-black/40 backdrop-blur-md p-8 shadow-2xl transition-all hover:border-yellow-500/30";
+    const seen = new Set<string>();
+    const topWinners: { nomineeId: string; displayName: string }[] = [];
+    for (const nominees of categories) {
+      const winner = [...nominees].sort(
+        (a, b) => b.roundTotalPoints - a.roundTotalPoints
+      )[0];
+      if (winner && !seen.has(winner.nomineeId)) {
+        seen.add(winner.nomineeId);
+        topWinners.push({
+          nomineeId: winner.nomineeId,
+          displayName: winner.displayName,
+        });
+      }
+      if (topWinners.length >= 4) break;
+    }
+
+    return {
+      year,
+      categoriesCount,
+      editionVotes,
+      topWinners,
+    };
+  })
+  .sort((a, b) => b.year - a.year);
+
+const historyGridClass =
+  historyEditions.length <= 2
+    ? "grid-cols-1 md:grid-cols-2"
+    : historyEditions.length === 3
+      ? "grid-cols-1 md:grid-cols-3"
+      : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4";
+
+// Badge superior según estado
+const statusBadge = isLive
+  ? { label: "En Vivo Ahora", tone: "live" }
+  : votesOpen
+    ? { label: "Votación Abierta", tone: "gold" }
+    : isFinished
+      ? { label: `Edición ${editionYear} Finalizada`, tone: "gold" }
+      : { label: `Próxima Gala · ${editionYear}`, tone: "gold" };
 ---
 
 <Layout title="SaltoAwards">
-  <div class="fixed inset-0 -z-10 bg-[#050505]">
-    <div
-      id="backdrop-awards"
-      class="absolute inset-0 bg-center bg-cover opacity-40"
-    >
-    </div>
-    <div
-      class="absolute inset-0 bg-linear-to-t from-[#050505] via-[#050505]/80 to-transparent"
-    >
-    </div>
-    <div
-      class="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-4xl h-[500px] bg-yellow-500/10 blur-[120px] rounded-full pointer-events-none"
-    >
-    </div>
-  </div>
+  <AwardsStage />
 
-  <div class="flex flex-col max-w-6xl mx-auto min-h-screen pt-24 px-4 pb-20">
+  <div class="flex flex-col max-w-6xl mx-auto min-h-screen pt-20 md:pt-24 px-4 pb-24 relative">
     {/* --- HERO SECTION --- */}
     <header
-      class="flex flex-col items-center justify-center text-center mb-16 relative z-10"
+      class="flex flex-col items-center justify-center text-center mb-12 md:mb-14 relative z-10"
     >
-      <div class="relative group cursor-default">
+      {/* Trofeo con inclinación interactiva */}
+      <div
+        class="relative hero-in awards-trophy-stage mb-6 md:mb-7"
+        style="--hero-delay: 0ms"
+        data-trophy-tilt
+      >
         <div
-          class="absolute inset-0 bg-yellow-500/20 blur-2xl rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-700"
+          class="absolute -inset-6 rounded-full bg-[radial-gradient(circle,rgba(245,225,164,0.28)_0%,rgba(212,162,76,0.10)_42%,transparent_70%)] blur-2xl pointer-events-none awards-halo"
         >
         </div>
-        <img
-          src="/images/trofeo-awards.webp"
-          alt="SaltoAwards Trofeo"
-          class="relative h-32 saturate-125 md:h-40 w-auto object-contain drop-shadow-[0_0_15px_rgba(255,255,255,0.1)] transition-transform duration-500 hover:scale-105"
-        />
+        <div class="awards-trophy-float">
+          <img
+            src="/images/trofeo-awards.webp"
+            alt="SaltoAwards Trofeo"
+            class="relative h-28 md:h-40 w-auto object-contain select-none drop-shadow-[0_18px_40px_rgba(229,190,106,0.28)]"
+          />
+        </div>
       </div>
 
-      <div class="mt-8 space-y-2">
-        {/* Badge de Estado del Evento */}
+      {/* Badge de Estado */}
+      <div class="hero-in mb-4" style="--hero-delay: 90ms">
         {
-          isLive ? (
-            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-red-500/50 bg-red-500/20 text-red-400 text-xs font-bold uppercase tracking-widest backdrop-blur-md mb-2 animate-pulse">
-              <LucideRadio size={14} />
-              <span>En Vivo Ahora</span>
+          statusBadge.tone === "live" ? (
+            <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-red-500/40 bg-red-500/15 text-red-300 text-[11px] font-rubik font-semibold uppercase tracking-[0.22em] backdrop-blur-md shadow-[0_0_24px_rgba(239,68,68,0.2)]">
+              <span class="relative flex h-2 w-2">
+                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75" />
+                <span class="relative inline-flex rounded-full h-2 w-2 bg-red-500" />
+              </span>
+              <span>{statusBadge.label}</span>
             </div>
           ) : (
-            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-yellow-500/30 bg-yellow-500/10 text-yellow-400 text-xs font-bold uppercase tracking-widest backdrop-blur-md mb-2">
-              <LucideSparkles size={14} />
-              <span> Evento especial </span>
+            <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-[#e5be6a]/30 bg-[#e5be6a]/[0.08] text-[#f5e1a4] text-[11px] font-rubik font-semibold uppercase tracking-[0.22em] backdrop-blur-md">
+              <LucideSparkles size={13} class="text-[#e5be6a]" />
+              <span>{statusBadge.label}</span>
             </div>
           )
         }
+      </div>
 
-        <h1
-          class="text-6xl md:text-8xl font-anton text-transparent bg-clip-text bg-linear-to-b from-yellow-300 via-yellow-500 to-yellow-700 drop-shadow-xs tracking-tight uppercase"
-        >
-          SaltoAwards
-        </h1>
-        <h2
-          class="text-xl md:text-2xl font-rubik text-white/80 max-w-2xl mx-auto font-light"
-        >
-          Celebrando lo mejor de nuestra comunidad
-        </h2>
+      {/* Título Principal Metálico */}
+      <h1
+        class="hero-in text-6xl sm:text-7xl md:text-8xl lg:text-[7rem] font-anton uppercase leading-[0.92] tracking-tight awards-gold-text"
+        style="--hero-delay: 160ms"
+      >
+        SaltoAwards
+      </h1>
+
+      {/* Subtítulo + Fecha */}
+      <p
+        class="hero-in mt-3 text-base sm:text-lg md:text-xl font-rubik text-white/75 max-w-2xl mx-auto font-light"
+        style="--hero-delay: 230ms"
+      >
+        Celebrando lo mejor de nuestra comunidad
+      </p>
+
+      <div
+        class="hero-in mt-5 inline-flex items-center gap-3 text-xs font-rubik uppercase tracking-[0.2em] text-[#e5be6a]/85"
+        style="--hero-delay: 290ms"
+      >
+        <span class="h-px w-8 bg-linear-to-r from-transparent to-[#e5be6a]/50"></span>
+        <span>{eventDateLabel}</span>
+        <span class="w-1 h-1 rounded-full bg-[#e5be6a]/70"></span>
+        <span>{eventTimeLabel} UYT</span>
+        <span class="h-px w-8 bg-linear-to-l from-transparent to-[#e5be6a]/50"></span>
       </div>
     </header>
 
-    {/* --- MAIN GRID --- */}
-    <main class="w-full">
+    {/* --- MAIN CONTENT --- */}
+    <main class="w-full space-y-12 md:space-y-16 relative z-10">
+      {/* --- ROADMAP INTERACTIVO DEL EVENTO --- */}
+      <section
+        aria-label="Calendario del evento"
+        class="hero-in"
+        style="--hero-delay: 350ms"
+      >
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-4xl mx-auto">
+          {
+            roadmap.map((step, idx) => (
+              <div
+                class:list={[
+                  "awards-spotlight-card spring-press relative overflow-hidden rounded-2xl border px-4 py-3.5 flex items-center gap-3.5 backdrop-blur-md",
+                  step.status === "active"
+                    ? "border-[#e5be6a]/45 bg-[#e5be6a]/[0.08] shadow-[0_10px_35px_-12px_rgba(229,190,106,0.35)]"
+                    : step.status === "done"
+                      ? "border-white/10 bg-white/[0.03]"
+                      : "border-white/[0.07] bg-[#0b0910]/70 hover:border-[#e5be6a]/25",
+                ]}
+              >
+                <div
+                  class:list={[
+                    "relative shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-xs font-mono font-bold border",
+                    step.status === "active"
+                      ? "bg-[#e5be6a] text-[#140f04] border-[#f5e1a4]"
+                      : step.status === "done"
+                        ? "bg-[#e5be6a]/15 text-[#e5be6a] border-[#e5be6a]/30"
+                        : "bg-white/[0.04] text-white/55 border-white/10",
+                  ]}
+                >
+                  {step.status === "done" ? (
+                    <LucideCheck size={14} strokeWidth={2.5} />
+                  ) : (
+                    <span>0{idx + 1}</span>
+                  )}
+                  {step.status === "active" && (
+                    <span class="absolute -inset-1 rounded-full border border-[#e5be6a]/50 animate-ping" />
+                  )}
+                </div>
+
+                <div class="min-w-0 text-left">
+                  <div class="flex items-center gap-2">
+                    <span
+                      class:list={[
+                        "text-sm font-rubik font-semibold truncate",
+                        step.status === "active"
+                          ? "text-[#f5e1a4]"
+                          : step.status === "done"
+                            ? "text-white/85"
+                            : "text-white/75",
+                      ]}
+                    >
+                      {step.label}
+                    </span>
+                    {step.status === "active" && (
+                      <span class="text-[9px] font-bold uppercase tracking-widest px-1.5 py-0.5 rounded bg-[#e5be6a]/20 text-[#f5e1a4]">
+                        Ahora
+                      </span>
+                    )}
+                  </div>
+                  <p class="text-[11px] font-mono text-white/50 truncate mt-0.5 capitalize">
+                    {step.detail}
+                  </p>
+                </div>
+              </div>
+            ))
+          }
+        </div>
+      </section>
+
+      {/* --- ESCENARIO PRINCIPAL SEGÚN ESTADO --- */}
       {
         votesOpen ? (
           /* --- ESTADO 1: VOTACIÓN ABIERTA --- */
-          <div class="space-y-16">
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {/* Tarjeta Principal de Votación (Ocupa 2 columnas) */}
-              <section
-                class={`${cardClass} md:col-span-2 lg:col-span-2 flex flex-col justify-center items-start text-left group border-yellow-500/50 bg-linear-to-br from-yellow-900/20 to-black`}
-              >
-                <div class="absolute right-0 top-0 p-12 opacity-10 group-hover:opacity-20 transition-opacity">
-                  <LucideVote size={200} />
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 reveal">
+            {/* Tarjeta Principal de Votación */}
+            <section class="awards-spotlight-card awards-frame lg:col-span-8 relative overflow-hidden rounded-3xl p-8 md:p-11 flex flex-col justify-between group">
+              <div class="absolute -right-8 -top-10 opacity-[0.06] group-hover:opacity-[0.11] transition-opacity duration-500 pointer-events-none">
+                <LucideVote size={240} class="text-[#e5be6a]" />
+              </div>
+
+              <div class="relative z-10">
+                <div class="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-[#e5be6a]/15 border border-[#e5be6a]/30 text-[#f5e1a4] text-xs font-rubik font-semibold uppercase tracking-[0.16em] mb-6">
+                  <span class="relative flex h-2 w-2">
+                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#f5e1a4] opacity-75" />
+                    <span class="relative inline-flex rounded-full h-2 w-2 bg-[#e5be6a]" />
+                  </span>
+                  <span>{totalVotes.toLocaleString()} votos registrados</span>
                 </div>
 
-                <div class="relative z-10">
-                  <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-yellow-500/20 border border-yellow-500/30 text-yellow-300 text-xs font-bold uppercase tracking-widest mb-6">
-                    <span class="relative flex h-2 w-2">
-                      <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-yellow-400 opacity-75" />
-                      <span class="relative inline-flex rounded-full h-2 w-2 bg-yellow-500" />
-                    </span>
-                    {totalVotes.toLocaleString()} Votos registrados
-                  </div>
-                  <h2 class="text-4xl md:text-5xl font-anton text-white uppercase mb-4">
-                    ¡La votación{" "}
-                    <span class="text-yellow-400">está abierta!</span>
-                  </h2>
-                  <p class="text-lg text-gray-300 mb-8 max-w-md">
-                    Es tu momento de decidir. Elige a tus favoritos y haz que su
-                    esfuerzo sea reconocido.
-                  </p>
-                  <a
-                    href="/awards/vota"
-                    class="inline-flex items-center gap-3 px-8 py-4 bg-yellow-500 hover:bg-yellow-400 text-black font-bold text-xl uppercase rounded-xl transition-all hover:scale-105 hover:shadow-[0_0_30px_rgba(234,179,8,0.4)]"
-                  >
-                    <LucideVote /> Ir a Votar
-                  </a>
-                </div>
-              </section>
-
-              {/* Tarjeta Informativa Lateral */}
-              <section
-                class={`${cardClass} flex flex-col justify-center items-center text-center`}
-              >
-                <div class="p-4 rounded-full bg-white/5 mb-4 text-yellow-400">
-                  <LucideHistory size={32} />
-                </div>
-                <h3 class="text-2xl font-anton text-white uppercase mb-2">
-                  El Legado
-                </h3>
-                <p class="text-white/60 text-sm mb-6">
-                  Repasa la historia de los premios antes de emitir tu voto.
+                <h2 class="text-4xl sm:text-5xl md:text-6xl font-anton text-white uppercase leading-[0.98] mb-4">
+                  ¡La votación <span class="awards-gold-text">está abierta!</span>
+                </h2>
+                <p class="text-base md:text-lg text-white/70 font-rubik max-w-lg mb-8">
+                  Es tu momento de decidir. Elige a tus favoritos en cada categoría y haz
+                  que su año sea reconocido en la gala.
                 </p>
+
                 <a
-                  href="#history"
-                  class="text-yellow-400 hover:text-white underline underline-offset-4 decoration-yellow-500/50 hover:decoration-white transition-all"
+                  href="/awards/vota"
+                  class="awards-btn-gold spring-press inline-flex items-center gap-3 px-8 py-4 rounded-xl font-rubik font-bold text-lg uppercase tracking-wider text-[#140f04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f5e1a4] focus-visible:ring-offset-2 focus-visible:ring-offset-[#060509]"
                 >
-                  Ver ganadores anteriores
+                  <LucideVote size={20} />
+                  <span>Ir a Votar</span>
+                  <LucideArrowUpRight size={18} />
                 </a>
-              </section>
-            </div>
-            {/* Historial (Se renderiza igual abajo, pero está aquí para mantener estructura) */}
-            <section id="history" class="scroll-mt-24">
-              <div class="flex items-center gap-4 mb-8">
-                <div class="h-px flex-1 bg-white/10" />
-                <h3 class="text-2xl font-anton uppercase text-white tracking-wider flex items-center gap-2">
-                  <LucideHistory class="text-yellow-500" /> Historial de
-                  Ediciones
-                </h3>
-                <div class="h-px flex-1 bg-white/10" />
-              </div>
-
-              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                {Object.keys(AWARDS_VOTES_RESULT)
-                  .sort((a, b) => Number(a) - Number(b))
-                  .map((y) => {
-                    const year = Number(y);
-                    return (
-                      <a
-                        href={`/awards/${year}`}
-                        class={`${cardClass} group p-6! flex flex-col items-center justify-center hover:bg-white/5 transition-all duration-300`}
-                      >
-                        <span class="text-5xl font-anton text-white group-hover:text-yellow-400 transition-colors mb-2">
-                          {year}
-                        </span>
-                        <span class="text-xs uppercase tracking-widest text-white/40 group-hover:text-yellow-500/60">
-                          Ver Ganadores
-                        </span>
-                      </a>
-                    );
-                  })}
               </div>
             </section>
-          </div>
-        ) : (
-          /* --- ESTADO 2: VOTACIÓN CERRADA (EVENTO / COUNTDOWN / FINALIZADO) --- */
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            {/* 1. SECCIÓN DINÁMICA: STREAM/VOD o COUNTDOWN */}
-            <section
-              class={`${cardClass} lg:col-span-12 flex flex-col items-center justify-center text-center py-12! px-2! ${
-                showPlayer ? "border-yellow-500/40 shadow-[0_0_50px_rgba(234,179,8,0.15)]" : ""
-              }`}
-            >
-              {showPlayer ? (
-                /* --- A. CASO: HAY VIDEO (EN VIVO O REPETICIÓN) --- */
-                <div class="w-full max-w-5xl mx-auto animate-in fade-in zoom-in duration-700">
-                  <div class="mb-6 flex items-center justify-center gap-3 text-[#9146FF]">
-                     {isLive ? <LucideRadio class="animate-pulse" /> : <MdiTwitch />}
-                     <span class="font-bold tracking-widest uppercase text-sm text-yellow-500">
-                        {isLive ? "Transmitiendo en Directo" : "Revive la Gala"}
-                     </span>
-                  </div>
-                  
-                  {/* Contenedor con efecto Glow */}
-                  <div class="relative w-full rounded-2xl p-px bg-linear-to-b from-yellow-500/50 to-transparent shadow-2xl group">
-                     {/* Glow difuso detrás */}
-                     <div class="absolute -inset-1 bg-linear-to-r from-[#9146FF] to-yellow-500 opacity-20 blur-lg group-hover:opacity-30 transition-opacity duration-500"></div>
-                     
-                     <div class="relative z-10 rounded-2xl overflow-hidden bg-black">
-                       <TwitchEmbed 
-                          videoId={vodId!} 
-                          // Si estuviera en vivo y NO usáramos videoId, pondrías: 
-                          // username="saltouruguay" channelId="12345"
-                          placeholder="/images/awards-cover-placeholder.webp" 
-                          autoLoad={isLive}
-                       />
-                     </div>
-                  </div>
-                </div>
 
-              ) : showCountdown ? (
-                /* --- B. COUNTDOWN (Solo si es Futuro) --- */
-                <>
-                  <div class="mb-6 flex items-center gap-3 text-yellow-500/80">
-                    <LucideCalendarClock size={24} />
-                    <span class="font-bold tracking-widest uppercase text-sm">
-                      Próxima Edición
-                    </span>
-                  </div>
-
-                  <h3 class="text-3xl md:text-4xl font-rubik font-bold text-white mb-8 max-w-3xl">
-                    Prepárate para los{" "}
-                    <span class="text-yellow-500">#SaltoAwards2026</span>
-                  </h3>
-
-                  <div class="w-full max-w-4xl scale-90 md:scale-100">
-                    <LaunchCountdown
-                      timestamp={EVENT_TIMESTAMP}
-                      eventName="SaltoAwards 2026"
-                      eventDescription="Gala de los SaltoAwards 2026"
-                      showCalendarButton={true}
-                      classNames={{
-                        container: "justify-center gap-4 md:gap-8",
-                        block:
-                          "bg-black/50 border border-white/10 rounded-xl p-4 md:p-6 min-w-[80px] md:min-w-[120px]",
-                        timeDisplay:
-                          "text-4xl md:text-6xl font-anton text-yellow-400",
-                        label:
-                          "text-xs md:text-sm font-rubik text-white/50 uppercase tracking-widest mt-2",
-                      }}
-                      client:idle
-                    />
-                  </div>
-                </>
-              ) : (
-                /* --- C. FALLBACK (Finalizado sin video) --- */
-                <div class="py-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
-                  <div class="mb-6 inline-flex p-4 rounded-full bg-yellow-500/10 text-yellow-500 border border-yellow-500/20">
-                    <LucideSparkles size={32} />
-                  </div>
-                  <h3 class="text-4xl md:text-5xl font-anton text-white uppercase mb-4">
-                    Edición <span class="text-yellow-500">Finalizada</span>
-                  </h3>
-                  <p class="text-xl text-white/60 max-w-2xl mx-auto">
-                    ¡Gracias a todos por participar en los SaltoAwards! <br />
-                    Pronto subiremos la repetición del evento.
-                  </p>
-                </div>
-              )}
-            </section>
-
-{/* Campeones Vigentes oculto: pronto se abren votaciones */}
-
-            {/* 3. Archive / History (Sidebar) */}
-            <aside id="history" class="lg:col-span-12 space-y-6">
-              <div class={`${cardClass} h-full`}>
-                <h3 class="text-2xl font-anton text-white uppercase mb-6 flex items-center gap-2">
-                  <LucideHistory class="text-white/50" /> Historial
-                </h3>
-
-                <div class="grid grid-cols-2 gap-3">
-                  {Object.keys(AWARDS_VOTES_RESULT)
-                    .sort((a, b) => Number(a) - Number(b))
-                    .map((y) => {
-                      const year = Number(y);
-                      return (
-                        <a
-                          href={`/awards/${year}`}
-                          class="group relative flex flex-col items-center justify-center py-6 px-4 bg-white/5 hover:bg-yellow-500/10 border border-white/10 hover:border-yellow-500/50 rounded-xl transition-all duration-300"
-                        >
-                          <span class="text-2xl font-anton text-white group-hover:text-yellow-400 transition-colors">
-                            {year}
-                          </span>
-                          <span class="text-[10px] uppercase tracking-widest text-white/40 group-hover:text-yellow-500/60 mt-1">
-                            Ver Ganadores
-                          </span>
-                        </a>
-                      );
-                    })}
-                </div>
-
-                <div class="mt-8 pt-8 border-t border-white/10 text-center">
-                  <p class="text-sm text-white/40 italic">
-                    "La historia la escriben los que se atreven a saltar."
-                  </p>
-                </div>
+            {/* Tarjeta Lateral: El Legado */}
+            <aside class="awards-spotlight-card lg:col-span-4 relative overflow-hidden rounded-3xl border border-white/[0.08] bg-[#0b0910]/80 backdrop-blur-md p-8 flex flex-col items-center justify-center text-center group hover:border-[#e5be6a]/30 transition-colors duration-300">
+              <div class="p-4 rounded-2xl bg-[#e5be6a]/10 border border-[#e5be6a]/20 mb-5 text-[#e5be6a] group-hover:scale-110 transition-transform duration-500 ease-[var(--ease-spring)]">
+                <LucideCrown size={28} />
               </div>
+              <h3 class="text-3xl font-anton text-white uppercase tracking-wide mb-2">
+                El Legado
+              </h3>
+              <p class="text-white/60 font-rubik text-sm mb-6 max-w-xs">
+                Repasa a los campeones de ediciones anteriores antes de emitir tu voto.
+              </p>
+              <a
+                href="#history"
+                class="spring-press inline-flex items-center gap-1.5 text-sm font-rubik font-semibold text-[#f5e1a4] hover:text-white underline underline-offset-4 decoration-[#e5be6a]/45 hover:decoration-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5be6a] rounded"
+              >
+                <span>Ver historial</span>
+                <LucideArrowUpRight size={15} />
+              </a>
             </aside>
           </div>
+        ) : (
+          /* --- ESTADO 2: EVENTO / COUNTDOWN / FINALIZADO --- */
+          <section
+            class:list={[
+              "awards-spotlight-card awards-frame reveal relative overflow-hidden rounded-3xl flex flex-col items-center justify-center text-center",
+              showPlayer ? "p-4 sm:p-8 md:p-10" : "px-5 py-10 sm:px-10 sm:py-14 md:py-16",
+            ]}
+          >
+            {showPlayer ? (
+              /* --- A. HAY VIDEO (EN VIVO O REPETICIÓN) --- */
+              <div class="w-full max-w-5xl mx-auto">
+                <div class="mb-6 flex items-center justify-center gap-2.5">
+                  {isLive ? (
+                    <>
+                      <LucideRadio size={18} class="text-red-400 animate-pulse" />
+                      <span class="font-rubik font-semibold tracking-[0.22em] uppercase text-xs text-red-300">
+                        Transmitiendo en Directo
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <MdiTwitch class="text-[#9146FF] w-5 h-5" />
+                      <span class="font-rubik font-semibold tracking-[0.22em] uppercase text-xs text-[#f5e1a4]">
+                        Revive la Última Gala
+                      </span>
+                    </>
+                  )}
+                </div>
+
+                <div class="relative w-full rounded-2xl p-px bg-linear-to-b from-[#e5be6a]/55 via-[#e5be6a]/15 to-transparent shadow-[0_30px_80px_-20px_rgba(0,0,0,0.9)] group">
+                  <div class="absolute -inset-1 bg-linear-to-r from-[#9146FF]/25 via-[#e5be6a]/20 to-[#9146FF]/25 blur-xl opacity-50 group-hover:opacity-80 transition-opacity duration-700 pointer-events-none"></div>
+                  <div class="relative z-10 rounded-[15px] overflow-hidden bg-black">
+                    <TwitchEmbed
+                      videoId={vodId!}
+                      placeholder="/images/awards-fondo.webp"
+                      autoLoad={isLive}
+                    />
+                  </div>
+                </div>
+              </div>
+            ) : showCountdown ? (
+              /* --- B. COUNTDOWN (PRE-EVENTO) --- */
+              <div class="w-full max-w-4xl mx-auto flex flex-col items-center">
+                <div class="mb-4 inline-flex items-center gap-2.5 text-[#e5be6a]/90">
+                  <LucideCalendarClock size={18} />
+                  <span class="font-rubik font-semibold tracking-[0.22em] uppercase text-xs">
+                    Cuenta regresiva a la Gala
+                  </span>
+                </div>
+
+                <h2 class="text-3xl sm:text-4xl md:text-5xl font-anton uppercase tracking-wide text-white mb-3">
+                  Prepárate para los{" "}
+                  <span class="awards-gold-text">#SaltoAwards{editionYear}</span>
+                </h2>
+
+                {isBeforeVoting && (
+                  <p class="text-sm sm:text-base font-rubik text-white/65 max-w-xl">
+                    Las votaciones abren el{" "}
+                    <span class="text-[#f5e1a4] font-medium">
+                      {votesOpenDt.toFormat("d 'de' LLLL")}
+                    </span>
+                    . Guarda la fecha de la gala y sumate en vivo.
+                  </p>
+                )}
+
+                <LaunchCountdown
+                  timestamp={EVENT_TIMESTAMP}
+                  eventName={`SaltoAwards ${editionYear}`}
+                  eventDescription={`Gala de los SaltoAwards ${editionYear}`}
+                  showCalendarButton={true}
+                  class="mt-6 w-full"
+                  classNames={{
+                    container: "flex-wrap justify-center gap-3 sm:gap-5 md:gap-6",
+                    block:
+                      "relative bg-[#07060b]/90 border border-[#e5be6a]/20 hover:border-[#e5be6a]/45 transition-colors duration-300 rounded-2xl px-4 py-4 sm:px-6 sm:py-5 min-w-[74px] sm:min-w-[104px] md:min-w-[126px] shadow-[inset_0_1px_0_rgba(245,225,164,0.12)]",
+                    timeDisplay:
+                      "text-4xl sm:text-5xl md:text-6xl font-anton awards-gold-text leading-none tabular-nums",
+                    label:
+                      "text-[10px] sm:text-[11px] font-rubik text-white/55 uppercase tracking-[0.2em] mt-2",
+                    calendarButton:
+                      "mt-6 px-6 py-2.5 border-[#e5be6a]/35 bg-[#e5be6a]/10 hover:bg-[#e5be6a]/20 hover:border-[#e5be6a]/60 text-[#f5e1a4] font-medium tracking-wide",
+                  }}
+                  client:idle
+                />
+              </div>
+            ) : (
+              /* --- C. FALLBACK (Finalizado sin video) --- */
+              <div class="py-6 max-w-2xl mx-auto">
+                <div class="mb-6 inline-flex p-4 rounded-2xl bg-[#e5be6a]/10 text-[#e5be6a] border border-[#e5be6a]/25">
+                  <LucideSparkles size={30} />
+                </div>
+                <h2 class="text-4xl md:text-5xl font-anton text-white uppercase mb-4">
+                  Edición <span class="awards-gold-text">Finalizada</span>
+                </h2>
+                <p class="text-lg text-white/70 font-rubik">
+                  ¡Gracias a todos por participar en los SaltoAwards! Pronto subiremos
+                  la repetición oficial de la gala.
+                </p>
+              </div>
+            )}
+          </section>
         )
       }
+
+      {/* Campeones Vigentes oculto: pronto se abren votaciones (mantener comentado para cuando finalice) */}
+      {/*
+      <section class="reveal">
+        <LastEditionWinners />
+      </section>
+      */}
+
+      {/* --- HISTORIAL UNIFICADO CON DATOS REALES --- */}
+      <section id="history" class="scroll-mt-24 reveal">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+          <div>
+            <div class="inline-flex items-center gap-2 text-[#e5be6a] text-xs font-rubik font-semibold uppercase tracking-[0.22em] mb-2">
+              <LucideHistory size={14} />
+              <span>Salón de la Fama</span>
+            </div>
+            <h2 class="text-3xl md:text-4xl font-anton uppercase text-white tracking-wide">
+              Historial de <span class="awards-gold-text">Ediciones</span>
+            </h2>
+          </div>
+          <p class="text-sm font-rubik text-white/50 italic max-w-xs sm:text-right">
+            "La historia la escriben los que se atreven a saltar."
+          </p>
+        </div>
+
+        <div class:list={["grid gap-5", historyGridClass]}>
+          {
+            historyEditions.map((ed) => (
+              <a
+                href={`/awards/${ed.year}`}
+                class="awards-spotlight-card spring-press group relative overflow-hidden rounded-3xl border border-white/[0.08] hover:border-[#e5be6a]/45 bg-[#0b0910]/80 backdrop-blur-md p-6 md:p-8 flex flex-col justify-between gap-6 transition-colors duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5be6a]"
+              >
+                {/* Número de año gigante decorativo */}
+                <span
+                  aria-hidden="true"
+                  class="pointer-events-none select-none absolute -right-3 -bottom-6 font-anton text-[8.5rem] leading-none text-white/[0.03] group-hover:text-[#e5be6a]/[0.07] transition-colors duration-500"
+                >
+                  {ed.year}
+                </span>
+
+                <div class="relative z-10 flex items-start justify-between gap-4">
+                  <div>
+                    <span class="inline-flex items-center gap-1.5 text-[11px] font-rubik font-semibold uppercase tracking-[0.2em] text-[#e5be6a]/85 mb-2">
+                      <LucideTrophy size={12} />
+                      <span>Edición Oficial</span>
+                    </span>
+                    <div class="text-5xl md:text-6xl font-anton text-white group-hover:text-[#f5e1a4] transition-colors duration-300 leading-none">
+                      {ed.year}
+                    </div>
+                  </div>
+
+                  <span class="shrink-0 w-10 h-10 rounded-full border border-white/10 group-hover:border-[#e5be6a]/50 bg-white/[0.03] group-hover:bg-[#e5be6a]/15 flex items-center justify-center text-white/60 group-hover:text-[#f5e1a4] transition-all duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
+                    <LucideArrowUpRight size={18} />
+                  </span>
+                </div>
+
+                {/* Stats + Avatares de ganadores */}
+                <div class="relative z-10 flex flex-wrap items-center justify-between gap-4 pt-5 border-t border-white/[0.07]">
+                  <div class="flex items-center gap-5">
+                    <div>
+                      <div class="text-lg font-anton text-white leading-none tabular-nums">
+                        {ed.categoriesCount}
+                      </div>
+                      <div class="text-[10px] font-rubik uppercase tracking-[0.16em] text-white/45 mt-1">
+                        Categorías
+                      </div>
+                    </div>
+                    <div class="h-7 w-px bg-white/10" />
+                    <div>
+                      <div class="text-lg font-anton text-white leading-none tabular-nums">
+                        {ed.editionVotes.toLocaleString()}
+                      </div>
+                      <div class="text-[10px] font-rubik uppercase tracking-[0.16em] text-white/45 mt-1">
+                        Votos
+                      </div>
+                    </div>
+                  </div>
+
+                  {ed.topWinners.length > 0 && (
+                    <div class="flex items-center">
+                      <div class="flex -space-x-2.5">
+                        {ed.topWinners.map((w) => (
+                          <img
+                            src={`/images/nominees/${w.nomineeId}.webp`}
+                            onError={`this.src='https://ui-avatars.com/api/?name=${encodeURIComponent(w.displayName)}&background=2a2210&color=f5e1a4'`}
+                            alt={w.displayName}
+                            title={w.displayName}
+                            loading="lazy"
+                            class="w-9 h-9 rounded-full object-cover border-2 border-[#0b0910] group-hover:border-[#e5be6a]/40 transition-all duration-300 group-hover:scale-105"
+                          />
+                        ))}
+                      </div>
+                      <span class="ml-3 text-xs font-rubik font-semibold uppercase tracking-[0.14em] text-white/60 group-hover:text-[#f5e1a4] transition-colors">
+                        Ganadores
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </a>
+            ))
+          }
+        </div>
+      </section>
     </main>
   </div>
 
-  <style>
-    #backdrop-awards {
-      background-image: url("/images/awards-fondo.webp");
-    }
-  </style>
-
-  <script>
-    import { $ } from "@/lib/dom-selector";
-    import { showSignInDialog } from "@/lib/utils";
-
-    document.addEventListener("astro:page-load", () => {
-      const $viewNominees = $("div[data-login-on-click]");
-      if ($viewNominees) {
-        $viewNominees.addEventListener("click", (e) => {
-          showSignInDialog();
-        });
-      }
-    });
-  </script>
 </Layout>

@@ -2,8 +2,9 @@
 import { CATEGORIES } from "@/awards/Categories";
 import VotesSummary from "@/components/VotesSummary.astro";
 import { VoteSystem } from "@/components/VoteSystem";
-import { IS_VOTES_OPEN } from "@/config";
+import { IS_VOTES_OPEN, VOTES_CLOSE_TIMESTAMP } from "@/config";
 import Layout from "@/layouts/Layout.astro";
+import AwardsStage from "@/components/awards/AwardsStage.astro";
 import { currentUserVotes } from "@/utils/awards-vote-system";
 import { getSession } from "auth-astro/server";
 import TwitchIcon from "@/icons/Twitch.astro";
@@ -12,8 +13,11 @@ import {
   LucideCheckCircle2,
   LucideHourglass,
   LucideSparkles,
+  LucideArrowLeft,
+  LucideTicketCheck,
 } from "lucide-preact";
 import { AwardsInmersiveIntro } from "@/components/streamer-wars/AwardsInmersiveIntro";
+import { DateTime } from "luxon";
 
 const session = await getSession(Astro.request);
 
@@ -24,57 +28,60 @@ if (session?.user) {
 }
 
 const votesOpen = IS_VOTES_OPEN();
-
-// Clases reutilizables para mantener consistencia
-const glassPanel =
-  "relative overflow-hidden rounded-3xl border border-white/10 bg-black/40 backdrop-blur-md shadow-2xl";
+const closeDt = DateTime.fromMillis(VOTES_CLOSE_TIMESTAMP, {
+  zone: "America/Montevideo",
+})
+  .setLocale("es")
+  .minus({ days: 1 });
+const closeLabel = closeDt.toFormat("d 'de' LLLL");
 ---
 
-<Layout title="Votación" customId="awards-voting-layout" noindex>
-  {/* FONDO AMBIENTAL */}
-  <div class="fixed inset-0 -z-10 bg-[#050505]">
-    <div
-      class="absolute inset-0 bg-[url('/images/pattern-grid.svg')] opacity-5"
-    >
-    </div>
-    <div
-      class="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-4xl h-[600px] bg-yellow-500/10 blur-[120px] rounded-full pointer-events-none"
-    >
-    </div>
-  </div>
+<Layout title="Votación SaltoAwards" customId="awards-voting-layout" noindex>
+  <AwardsStage />
 
   <div
-    class="flex flex-col max-w-6xl mx-auto min-h-screen pt-24 pb-20"
+    class="flex flex-col max-w-6xl mx-auto min-h-screen pt-20 md:pt-24 px-4 pb-24 relative z-10"
     id="awards-voting-page"
   >
+    {/* Volver */}
+    <nav class="hero-in mb-6" aria-label="Ruta de navegación">
+      <a
+        href="/awards"
+        class="spring-press inline-flex items-center gap-1.5 text-sm font-rubik text-white/55 hover:text-[#f5e1a4] transition-colors rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5be6a]"
+      >
+        <LucideArrowLeft size={14} />
+        <span>Volver a SaltoAwards</span>
+      </a>
+    </nav>
+
     {/* --- HEADER --- */}
     <header
-      class="relative z-10 flex flex-col items-center justify-center text-center mb-12 animate-fade-in-down"
+      class="relative z-10 flex flex-col items-center justify-center text-center mb-12"
     >
-      <div class="relative group cursor-default mb-6">
-        {/* Glow effect behind trophy */}
+      <div
+        class="hero-in relative awards-trophy-stage mb-6"
+        style="--hero-delay: 60ms"
+        data-trophy-tilt
+      >
         <div
-          class="absolute inset-0 bg-yellow-500/30 blur-2xl rounded-full animate-pulse-slow"
+          class="absolute -inset-5 rounded-full bg-[radial-gradient(circle,rgba(245,225,164,0.28)_0%,rgba(212,162,76,0.10)_42%,transparent_70%)] blur-2xl pointer-events-none awards-halo"
         >
         </div>
-
-        <div class="relative animate-float" style="--float-duration: 6s">
+        <div class="awards-trophy-float relative">
           <img
             src="/images/trofeo-awards.webp"
             alt="Trofeo SaltoAwards"
-            class="size-32 md:size-40 object-contain drop-shadow-[0_0_25px_rgba(234,179,8,0.4)]"
+            class="h-28 md:h-36 w-auto object-contain select-none drop-shadow-[0_18px_40px_rgba(229,190,106,0.3)]"
           />
         </div>
       </div>
 
-      <div class="space-y-2">
-        <h1
-          class="text-5xl md:text-7xl font-anton text-white uppercase tracking-tight drop-shadow-lg"
-        >
-          #SaltoAwards<span class="text-yellow-500">2026</span>
+      <div class="hero-in space-y-3" style="--hero-delay: 140ms">
+        <h1 class="text-5xl md:text-7xl font-anton uppercase tracking-tight leading-[0.95]">
+          <span class="text-white">#SaltoAwards</span><span class="awards-gold-text">2026</span>
         </h1>
         <h2
-          class="text-lg md:text-xl font-rubik text-white/60 font-medium tracking-wide max-w-lg mx-auto"
+          class="text-base md:text-xl font-rubik text-white/70 font-light max-w-lg mx-auto"
         >
           {
             votesOpen
@@ -82,78 +89,101 @@ const glassPanel =
               : "La suerte está echada. Prepárate para la gala."
           }
         </h2>
+
+        {
+          votesOpen ? (
+            <div class="pt-2">
+              <span class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-[#e5be6a]/35 bg-[#e5be6a]/10 text-[#f5e1a4] text-[11px] font-rubik font-semibold uppercase tracking-[0.22em]">
+                <span class="relative flex h-2 w-2">
+                  <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#f5e1a4] opacity-75" />
+                  <span class="relative inline-flex rounded-full h-2 w-2 bg-[#e5be6a]" />
+                </span>
+                <span>Votación Activa · hasta el {closeLabel}</span>
+              </span>
+            </div>
+          ) : (
+            <div class="pt-2">
+              <span class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-white/15 bg-white/[0.04] text-white/65 text-[11px] font-rubik font-semibold uppercase tracking-[0.22em]">
+                <LucideHourglass size={13} />
+                <span>Votación Cerrada</span>
+              </span>
+            </div>
+          )
+        }
       </div>
     </header>
 
-    <main
-      class="mx-auto flex flex-col items-center justify-center flex-1 animate-fade-in-up w-full"
-    >
-      {
-        /* CASO 1: VOTACIÓN CERRADA
-         */
-      }
+    <main class="mx-auto flex flex-col items-center justify-center flex-1 w-full">
       {
         !votesOpen ? (
-          <div
-            class={`${glassPanel} p-8 md:p-12 max-w-3xl text-center border-red-500/20`}
-          >
-            <div class="inline-flex p-4 rounded-full bg-red-500/10 text-red-500 mb-6 border border-red-500/20">
-              <LucideHourglass size={48} />
-            </div>
-            <h2 class="text-4xl font-anton text-white uppercase mb-4">
-              Votación Finalizada
-            </h2>
-            <p class="text-white/70 font-rubik text-lg mb-8 max-w-xl mx-auto">
-              Gracias a todos por participar. Los sobres están cerrados y los
-              ganadores se revelarán en la gran ceremonia.
-            </p>
-
-            {session && votes && (
-              <div class="mt-8 border-t border-white/10 pt-8 w-full">
-                <p class="text-sm uppercase tracking-widest text-white/40 mb-4 font-bold">
-                  Tus selecciones registradas
-                </p>
-                <VotesSummary votes={votes} />
+          /* CASO 1: VOTACIÓN CERRADA */
+          <div class="awards-spotlight-card awards-frame reveal relative overflow-hidden rounded-3xl p-8 md:p-12 max-w-3xl w-full text-center">
+            <div class="relative z-10">
+              <div class="inline-flex p-4 rounded-2xl bg-[#e5be6a]/10 text-[#e5be6a] mb-6 border border-[#e5be6a]/25">
+                <LucideHourglass size={40} />
               </div>
-            )}
+              <h2 class="text-4xl font-anton text-white uppercase mb-4">
+                Votación <span class="awards-gold-text">Finalizada</span>
+              </h2>
+              <p class="text-white/70 font-rubik text-lg mb-4 max-w-xl mx-auto font-light">
+                Gracias a todos por participar. Los sobres están cerrados y los
+                ganadores se revelarán en la gran ceremonia.
+              </p>
+              <p class="text-sm font-rubik text-white/45">
+                La gala se transmite en vivo por el canal de SaltoUruguay en Twitch.
+              </p>
+
+              {session && votes && (
+                <div class="mt-10 border-t border-white/[0.08] pt-8 w-full text-left">
+                  <p class="text-[11px] uppercase tracking-[0.22em] text-[#e5be6a]/85 mb-2 font-rubik font-semibold text-center">
+                    Tus selecciones registradas
+                  </p>
+                  <VotesSummary votes={votes} />
+                </div>
+              )}
+            </div>
           </div>
-        ) : /* CASO 2: VOTACIÓN ABIERTA
-         */
-        session ? (
+        ) : session ? (
           votes ? (
             /* SUB-CASO: USUARIO YA VOTÓ (Ticket Dorado) */
-            <div
-              class={`${glassPanel} p-8 md:p-12 max-w-4xl w-full border-green-500/30 bg-linear-to-b from-green-900/10 to-transparent`}
-            >
-              <div class="flex flex-col items-center text-center mb-8">
-                <div class="p-3 bg-green-500 text-black rounded-full mb-4 shadow-[0_0_20px_rgba(34,197,94,0.4)] animate-bounce-small">
-                  <LucideCheckCircle2 size={48} />
+            <div class="awards-spotlight-card awards-frame reveal relative overflow-hidden rounded-3xl p-8 md:p-12 max-w-4xl w-full">
+              <div class="absolute inset-x-8 top-0 h-px bg-linear-to-r from-transparent via-[#f5e1a4]/70 to-transparent" aria-hidden="true" />
+              <div class="relative z-10">
+                <div class="flex flex-col items-center text-center mb-8">
+                  <div class="p-3.5 bg-linear-to-br from-[#f5e1a4] to-[#be8e36] text-[#140f04] rounded-2xl mb-5 shadow-[0_14px_36px_-10px_rgba(223,180,94,0.65)]">
+                    <LucideTicketCheck size={40} />
+                  </div>
+                  <h2 class="text-4xl font-anton text-white uppercase mb-2.5">
+                    ¡Votos <span class="awards-gold-text">Registrados!</span>
+                  </h2>
+                  <p class="text-white/70 font-rubik text-lg font-light">
+                    Has cumplido con tu deber cívico saltano. <br class="hidden sm:block" />
+                    Aquí tienes tu comprobante de participación.
+                  </p>
                 </div>
-                <h2 class="text-4xl font-anton text-white uppercase mb-2">
-                  ¡Votos Registrados!
-                </h2>
-                <p class="text-white/70 font-rubik text-lg">
-                  Has cumplido con tu deber cívico saltano. <br /> Aquí tienes
-                  tu comprobante de participación.
-                </p>
-              </div>
 
-              <div class="bg-black/30 rounded-2xl p-6 border border-white/5">
-                <VotesSummary votes={votes} />
-              </div>
+                <div class="bg-black/40 rounded-2xl p-2 sm:p-4 border border-white/[0.07]">
+                  <VotesSummary votes={votes} />
+                </div>
 
-              <div class="mt-8 text-center">
-                <p class="text-sm text-white/30 italic">
-                  Los ganadores se anunciarán en el stream oficial. ¡No faltes!
-                </p>
+                <div class="mt-8 flex flex-col items-center gap-4 text-center">
+                  <p class="text-sm text-white/45 italic font-rubik">
+                    Los ganadores se anunciarán en el stream oficial. ¡No faltes!
+                  </p>
+                  <span class="inline-flex items-center gap-1.5 text-sm font-rubik text-emerald-300">
+                    <LucideCheckCircle2 size={16} />
+                    <span>Votos guardados correctamente</span>
+                  </span>
+                </div>
               </div>
             </div>
           ) : (
             /* SUB-CASO: USUARIO LISTO PARA VOTAR (Formulario) */
-            <div class="mx-auto w-full flex flex-col items-center">
+            <div class="mx-auto w-full flex flex-col items-center reveal">
               <div class="mb-8 text-center">
-                <div class="inline-flex items-center gap-2 py-2 rounded-full bg-yellow-500/10 border border-yellow-500/20 text-yellow-400 text-sm font-bold animate-pulse">
-                  <LucideSparkles size={16} /> <span>Votación Activa </span>
+                <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#e5be6a]/12 border border-[#e5be6a]/30 text-[#f5e1a4] text-[11px] font-rubik font-semibold uppercase tracking-[0.22em]">
+                  <LucideSparkles size={14} class="text-[#e5be6a]" />
+                  <span>Votación Activa · hasta el {closeLabel}</span>
                 </div>
               </div>
               <AwardsInmersiveIntro client:only />
@@ -167,37 +197,36 @@ const glassPanel =
             </div>
           )
         ) : (
-          /* CASO 3: SIN SESIÓN (Login Card)
-           */
-          <div
-            class={`${glassPanel} p-10 max-w-md w-full flex flex-col items-center text-center group hover:border-purple-500/40 transition-colors duration-500`}
-          >
-            <div class="relative mb-6">
-              <div class="absolute inset-0 bg-purple-600/20 blur-xl rounded-full" />
-              <div class="relative p-4 bg-black/50 border border-white/10 rounded-2xl text-white group-hover:text-purple-400 transition-colors">
-                <LucideLock size={40} />
+          /* CASO 3: SIN SESIÓN (Login Card) */
+          <div class="awards-spotlight-card awards-frame spring-press reveal relative overflow-hidden rounded-3xl p-8 md:p-10 max-w-md w-full flex flex-col items-center text-center group">
+            <div class="relative z-10 flex flex-col items-center w-full">
+              <div class="relative mb-6">
+                <div class="absolute -inset-3 bg-[#9146FF]/25 blur-2xl rounded-full awards-halo" aria-hidden="true" />
+                <div class="relative p-4 bg-black/60 border border-[#9146FF]/30 rounded-2xl text-white group-hover:text-[#c4a6ff] group-hover:scale-110 transition-all duration-500 ease-[var(--ease-spring)]">
+                  <LucideLock size={36} />
+                </div>
               </div>
-            </div>
 
-            <h2 class="text-3xl font-anton text-white uppercase mb-2">
-              Identifícate
-            </h2>
-            <p class="text-white/50 font-rubik text-sm mb-8 leading-relaxed">
-              Para asegurar la transparencia de los premios, necesitas iniciar
-              sesión con tu cuenta de Twitch para emitir tus votos.
-            </p>
+              <h2 class="text-3xl font-anton text-white uppercase mb-2.5">
+                Identifícate
+              </h2>
+              <p class="text-white/60 font-rubik text-sm mb-8 leading-relaxed font-light">
+                Para asegurar la transparencia de los premios, necesitas iniciar
+                sesión con tu cuenta de Twitch para emitir tus votos.
+              </p>
 
-            <button
-              id="awards-login"
-              class="w-full relative overflow-hidden group/btn bg-[#9146FF] hover:bg-[#7c2cf5] text-white font-teko text-xl uppercase tracking-wide py-3 px-6 rounded-xl transition-all duration-300 shadow-[0_0_20px_rgba(145,70,255,0.2)] hover:shadow-[0_0_30px_rgba(145,70,255,0.4)] hover:-translate-y-1"
-            >
-              <div class="relative z-10 flex items-center justify-center gap-3">
-                <TwitchIcon class="size-6" />
+              <button
+                id="awards-login"
+                class="spring-press w-full relative overflow-hidden inline-flex items-center justify-center gap-3 bg-linear-to-br from-[#a970ff] via-[#9146FF] to-[#7c2cf5] hover:brightness-110 text-white font-teko text-2xl uppercase tracking-wider py-3.5 px-6 rounded-xl shadow-[0_16px_40px_-12px_rgba(145,70,255,0.55)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4a6ff] focus-visible:ring-offset-2 focus-visible:ring-offset-[#060509]"
+              >
+                <TwitchIcon class="size-6 shrink-0" />
                 <span>Acceder con Twitch</span>
-              </div>
-              {/* Shine effect */}
-              <div class="absolute top-0 -inset-full h-full w-1/2 z-5 block transform -skew-x-12 bg-linear-to-r from-transparent to-white opacity-20 group-hover/btn:animate-shine" />
-            </button>
+              </button>
+
+              <p class="mt-5 text-[11px] font-rubik text-white/40">
+                Solo guardamos tu voto. Nunca publicamos en tu nombre.
+              </p>
+            </div>
           </div>
         )
       }
@@ -205,46 +234,12 @@ const glassPanel =
   </div>
 </Layout>
 
-<style>
-  @keyframes float {
-    0%,
-    100% {
-      transform: translateY(0);
-    }
-    50% {
-      transform: translateY(-10px);
-    }
-  }
-  .animate-float {
-    animation: float var(--float-duration, 3s) ease-in-out infinite;
-  }
-  .animate-pulse-slow {
-    animation: pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-  }
-  .animate-bounce-small {
-    animation: bounce 2s infinite;
-  }
-  @keyframes shine {
-    100% {
-      left: 125%;
-    }
-  }
-  .group-hover\/btn\:animate-shine:hover {
-    animation: shine 0.75s;
-  }
-</style>
-
 <script>
   import { $ } from "@/lib/dom-selector";
   import { showSignInDialog } from "@/lib/utils";
 
   document.addEventListener("astro:page-load", () => {
     const $awardsLogin = $("#awards-login");
-
-    // Reveal animation
-    const $page = $("#awards-voting-page");
-    if ($page) $page.classList.remove("opacity-0");
-
     $awardsLogin?.addEventListener("click", () => {
       showSignInDialog();
     });

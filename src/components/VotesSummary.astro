@@ -13,23 +13,23 @@ const { votes } = Astro.props;
 
 {
   votes && votes.length > 0 && (
-    <div class="w-full max-w-6xl mx-auto mt-12 px-4 animate-fade-in-up">
+    <div class="w-full max-w-6xl mx-auto">
       {/* Título de la sección */}
-      <div class="flex flex-col items-center gap-2 mb-10">
-        <div class="flex items-center gap-3 text-yellow-500">
-          <Trophy class="size-6" />
-          <span class="font-bold tracking-widest text-sm uppercase">
-            Resumen
+      <div class="flex flex-col items-center gap-2 mb-8">
+        <div class="flex items-center gap-2 text-[#e5be6a]">
+          <Trophy class="size-5" />
+          <span class="font-rubik font-semibold tracking-[0.22em] text-[11px] uppercase">
+            Tus elecciones
           </span>
         </div>
-        <h2 class="text-3xl md:text-4xl font-anton uppercase text-white tracking-wide text-center">
-          Tus Votos Registrados
+        <h2 class="text-3xl md:text-4xl font-anton uppercase text-white tracking-wide text-center leading-[0.98]">
+          Votos <span class="awards-gold-text">Registrados</span>
         </h2>
-        <div class="h-1 w-24 bg-linear-to-r from-blue-600 to-purple-600 rounded-full mt-2" />
+        <div class="h-px w-28 bg-linear-to-r from-transparent via-[#e5be6a]/70 to-transparent mt-2" aria-hidden="true" />
       </div>
 
       {/* Grid de Categorías */}
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {CATEGORIES.map((category) => {
           const categoryVotes = votes.filter(
             (vote) => vote.categoryId === category.id
@@ -42,11 +42,11 @@ const { votes } = Astro.props;
           if (votedNominees.length === 0) return null;
 
           return (
-            <article class="group relative flex flex-col h-full bg-gray-900/40 backdrop-blur-md border border-white/10 rounded-2xl overflow-hidden transition-all hover:border-white/20 hover:bg-gray-900/60 hover:-translate-y-1 hover:shadow-xl">
+            <article class="awards-spotlight-card spring-press group relative flex flex-col h-full bg-[#0b0910]/85 backdrop-blur-md border border-white/[0.08] hover:border-[#e5be6a]/40 rounded-2xl overflow-hidden transition-colors duration-300 hover:-translate-y-0.5">
               {/* Encabezado de la Tarjeta */}
-              <div class="p-4 border-b border-white/5 bg-white/5">
+              <div class="relative z-10 p-4 border-b border-white/[0.07] bg-white/[0.03]">
                 <h3
-                  class="font-anton text-xl text-blue-200 uppercase tracking-wide truncate"
+                  class="font-anton text-lg text-[#f5e1a4] uppercase tracking-wide truncate"
                   title={category.name}
                 >
                   {category.name}
@@ -54,8 +54,8 @@ const { votes } = Astro.props;
               </div>
 
               {/* Lista de Nominados Votados */}
-              <div class="p-4 flex flex-col gap-3 flex-1">
-                {votedNominees.map((nominee, index) => {
+              <div class="relative z-10 p-4 flex flex-col gap-2.5 flex-1">
+                {votedNominees.map((nominee) => {
                   const nomineeFromConst = Object.values(NOMINEES).find(
                     (n) => n.username === nominee.id
                   );
@@ -63,29 +63,24 @@ const { votes } = Astro.props;
                   // Fallback para avatar
                   const avatarUrl = nomineeFromConst?.username
                     ? `/images/nominees/${nomineeFromConst.username}.webp`
-                    : `https://ui-avatars.com/api/?name=${nominee.id}&background=random`;
+                    : `https://ui-avatars.com/api/?name=${encodeURIComponent(nominee.id)}&background=2a2210&color=f5e1a4`;
 
                   return (
-                    <div class="flex items-center gap-4 p-3 rounded-xl bg-black/20 border border-white/5 transition-colors group-hover:bg-black/40">
-                      {/* Avatar con borde indicador de orden */}
-                      <div class="relative">
-                        <img
-                          src={avatarUrl}
-                          alt={nomineeFromConst?.displayName || nominee.id}
-                          class="size-12 rounded-full object-cover border-2 border-white/10"
-                        />
-                        <div class="absolute -bottom-1 -right-1 bg-blue-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full border border-black shadow-xs">
-                          #{index + 1}
-                        </div>
-                      </div>
+                    <div class="flex items-center gap-3 p-2.5 rounded-xl bg-[#e5be6a]/[0.06] border border-[#e5be6a]/15">
+                      <img
+                        src={avatarUrl}
+                        alt={nomineeFromConst?.displayName || nominee.id}
+                        loading="lazy"
+                        class="size-11 rounded-full object-cover border-2 border-[#e5be6a]/30 shrink-0"
+                      />
 
                       {/* Info Texto */}
-                      <div class="flex flex-col">
-                        <span class="font-rubik font-bold text-white text-base leading-tight">
+                      <div class="flex flex-col min-w-0">
+                        <span class="font-rubik font-semibold text-white text-sm leading-tight truncate">
                           {nomineeFromConst?.displayName || nominee.id}
                         </span>
-                        <span class="text-xs text-green-400 flex items-center gap-1 mt-0.5">
-                          <CheckCircle2 class="size-3" /> Voto registrado
+                        <span class="text-emerald-300/90 text-xs flex items-center gap-1 mt-0.5 font-rubik">
+                          <CheckCircle2 size={13} /> Voto registrado
                         </span>
                       </div>
                     </div>
@@ -93,8 +88,8 @@ const { votes } = Astro.props;
                 })}
               </div>
 
-              {/* Decoración inferior */}
-              <div class="h-1 w-full bg-linear-to-r from-transparent via-blue-500/20 to-transparent" />
+              {/* Decoración inferior dorada */}
+              <div class="relative z-10 h-px w-full bg-linear-to-r from-transparent via-[#e5be6a]/35 to-transparent" aria-hidden="true" />
             </article>
           );
         })}

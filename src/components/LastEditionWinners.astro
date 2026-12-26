@@ -2,7 +2,7 @@
 import { AWARDS_VOTES_RESULT } from "@/data/awards-winners";
 import { AWARDS_CATEGORY_NAMES } from "@/data/awards-category-names";
 import { CATEGORIES } from "@/awards/Categories";
-import { LucideTrophy, LucideMedal, LucideCrown } from "lucide-preact";
+import { LucideTrophy, LucideCrown } from "lucide-preact";
 
 interface Props {
   year?: number | string;
@@ -16,93 +16,111 @@ const availableYears = Object.keys(AWARDS_VOTES_RESULT)
   .map((y) => Number(y))
   .sort((a, b) => b - a);
 const renderYear = year ? Number(year) : availableYears[0];
-const votesForYear = AWARDS_VOTES_RESULT[renderYear];
+const votesForYear = AWARDS_VOTES_RESULT[renderYear as keyof typeof AWARDS_VOTES_RESULT];
 
-// Si no hay datos, no renderizamos nada (o podrías poner un mensaje de error)
+// Si no hay datos, no renderizamos nada
 if (!votesForYear) return null;
+
+const entries = Object.entries(votesForYear);
+const totalVotesEdition = entries.reduce(
+  (acc, [, nominees]) => acc + nominees.reduce((s, n) => s + (n.votes ?? 0), 0),
+  0
+);
 ---
 
 <section class:list={["w-full", className]}>
-  <div class="flex flex-col items-center justify-center mb-12 text-center">
+  {/* Encabezado del Salón de la Fama */}
+  <div class="flex flex-col items-center justify-center mb-10 text-center">
     <div
-      class="inline-flex items-center gap-2 px-4 py-1 rounded-full border border-yellow-500/30 bg-yellow-500/10 text-yellow-400 text-sm font-bold uppercase tracking-widest backdrop-blur-md mb-4"
+      class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-[#e5be6a]/30 bg-[#e5be6a]/[0.08] text-[#f5e1a4] text-[11px] font-rubik font-semibold uppercase tracking-[0.22em] backdrop-blur-md mb-4"
     >
-      <LucideCrown size={16} />
+      <LucideCrown size={14} class="text-[#e5be6a]" />
       <span>Salón de la Fama {renderYear}</span>
     </div>
-    <h3
-      class="text-3xl md:text-5xl font-anton text-white uppercase tracking-wide"
-    >
-      Ganadores Oficiales
-    </h3>
+    <h2 class="text-3xl md:text-5xl font-anton text-white uppercase tracking-wide leading-[0.98]">
+      Ganadores <span class="awards-gold-text">Oficiales</span>
+    </h2>
+    <p class="mt-3 text-sm md:text-base font-rubik text-white/55 max-w-lg font-light">
+      {entries.length} categorías · {totalVotesEdition.toLocaleString()} votos registrados en la edición {renderYear}
+    </p>
+    <div class="mt-5 h-px w-40 bg-linear-to-r from-transparent via-[#e5be6a]/60 to-transparent" aria-hidden="true" />
   </div>
 
-  <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-5 md:gap-6">
     {
-      Object.entries(votesForYear).map(([category, nominees]) => {
+      entries.map(([category, nominees], catIndex) => {
         const categoryInfo = CATEGORIES.find((c) => c.id === category);
 
-        // Ordenar: Ganador primero
-        const sortedNominees = nominees.sort(
+        // Ordenar: Ganador primero (sin mutar el arreglo original)
+        const sortedNominees = [...nominees].sort(
           (a, b) => b.roundTotalPoints - a.roundTotalPoints
         );
         const winner = sortedNominees[0];
         const runnersUp = sortedNominees.slice(1);
-        const totalCategoryPoints = Math.max(
-          ...sortedNominees.map((n) => n.roundTotalPoints)
-        ); // O suma total si prefieres porcentaje sobre el total
 
         return (
-          <article class="relative overflow-hidden rounded-3xl border border-white/10 bg-black/40 backdrop-blur-md flex flex-col group hover:border-yellow-500/30 transition-colors duration-300">
-            {/* Background Glow sutil */}
-            <div class="absolute top-0 right-0 p-12 bg-yellow-500/5 blur-3xl rounded-full pointer-events-none group-hover:bg-yellow-500/10 transition-colors" />
+          <article
+            class="awards-spotlight-card spring-press relative overflow-hidden rounded-3xl border border-white/[0.08] hover:border-[#e5be6a]/40 bg-[#0b0910]/85 backdrop-blur-md flex flex-col group transition-all duration-500 hover:-translate-y-1 hover:shadow-[0_28px_70px_-28px_rgba(0,0,0,0.95)] motion-reduce:transform-none"
+            style={`--reveal-delay: ${(catIndex % 6) * 70}ms`}
+          >
+            {/* Glow dorado decorativo */}
+            <div class="absolute -top-16 -right-16 w-56 h-56 bg-[#e5be6a]/[0.07] blur-3xl rounded-full pointer-events-none group-hover:bg-[#e5be6a]/[0.13] transition-colors duration-500" aria-hidden="true" />
+            {/* Número de categoría fantasma */}
+            <span
+              aria-hidden="true"
+              class="pointer-events-none select-none absolute right-4 top-3 font-anton text-6xl text-white/[0.04] group-hover:text-[#e5be6a]/[0.08] transition-colors duration-500"
+            >
+              {String(catIndex + 1).padStart(2, "0")}
+            </span>
 
             {/* HEADER CATEGORÍA */}
-            <div class="p-6 border-b border-white/5 bg-white/5">
-              <h3 class="font-anton text-2xl text-white uppercase tracking-wider flex items-center gap-2">
-                <LucideTrophy class="text-yellow-500" size={20} />
-                {categoryInfo?.name || AWARDS_CATEGORY_NAMES[category] || category}
-              </h3>
-            </div>
+            <header class="relative z-10 p-5 md:p-6 border-b border-white/[0.07] bg-white/[0.03]">
+              <div class="flex items-center gap-2.5">
+                <span class="shrink-0 w-9 h-9 rounded-xl bg-[#e5be6a]/12 border border-[#e5be6a]/25 text-[#e5be6a] flex items-center justify-center group-hover:scale-110 transition-transform duration-500 ease-[var(--ease-spring)]">
+                  <LucideTrophy size={17} />
+                </span>
+                <h3 class="font-anton text-xl md:text-2xl text-white uppercase tracking-wider leading-tight">
+                  {categoryInfo?.name || AWARDS_CATEGORY_NAMES[category] || category}
+                </h3>
+              </div>
+            </header>
 
             {/* CUERPO DE LA TARJETA */}
-            <div class="p-6 flex flex-col gap-6 flex-1">
+            <div class="relative z-10 p-5 md:p-6 flex flex-col gap-5 flex-1">
               {/* 1. EL GANADOR (Destacado) */}
-              <div class="flex items-center gap-4 p-4 rounded-2xl bg-linear-to-r from-yellow-500/20 to-transparent border border-yellow-500/20 relative overflow-hidden">
-                <div class="absolute right-0 top-0 opacity-10">
-                  <LucideCrown
-                    size={64}
-                    className="text-yellow-500 rotate-12 -mr-4 -mt-2"
-                  />
+              <div class="relative flex items-center gap-4 p-4 rounded-2xl bg-linear-to-r from-[#e5be6a]/[0.16] via-[#e5be6a]/[0.06] to-transparent border border-[#e5be6a]/25 overflow-hidden">
+                <div class="absolute right-0 top-0 opacity-10 pointer-events-none" aria-hidden="true">
+                  <LucideCrown size={64} className="text-[#e5be6a] rotate-12 -mr-4 -mt-2" />
                 </div>
 
                 <div class="relative shrink-0">
                   <img
                     src={`/images/nominees/${winner.nomineeId}.webp`}
-                    onError={`this.src='https://ui-avatars.com/api/?name=${winner.displayName}&background=FACC15&color=000'`}
+                    onError={`this.src='https://ui-avatars.com/api/?name=${encodeURIComponent(winner.displayName)}&background=FACC15&color=000'`}
                     alt={winner.displayName}
-                    class="size-16 rounded-xl object-cover border-2 border-yellow-400 shadow-[0_0_15px_rgba(250,204,21,0.3)]"
+                    loading="lazy"
+                    class="size-16 md:size-[4.5rem] rounded-2xl object-cover border-2 border-[#e5be6a] shadow-[0_0_22px_rgba(229,190,106,0.35)]"
                   />
-                  <div class="absolute -bottom-2 -right-2 bg-yellow-500 text-black text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-widest border border-black">
-                    Winner
+                  <div class="absolute -bottom-2.5 -right-2 bg-linear-to-br from-[#f5e1a4] to-[#be8e36] text-black text-[9px] font-rubik font-bold px-2 py-0.5 rounded-full uppercase tracking-widest border border-black/60 shadow">
+                    Ganador
                   </div>
                 </div>
 
-                <div>
-                  <h4 class="font-teko text-3xl font-bold text-white leading-none">
+                <div class="min-w-0 flex-1">
+                  <h4 class="font-teko text-3xl md:text-4xl font-bold text-white leading-none truncate">
                     {winner.displayName}
                   </h4>
-                  <div class="flex items-center gap-2 mt-1">
-                    <div class="h-2 w-24 bg-gray-700 rounded-full overflow-hidden">
+                  <div class="flex items-center flex-wrap gap-x-2.5 gap-y-1 mt-2">
+                    <div class="h-2 w-24 sm:w-28 bg-white/10 rounded-full overflow-hidden">
                       <div
-                        class="h-full bg-yellow-400"
+                        class="h-full bg-linear-to-r from-[#f5e1a4] to-[#d4a24c] rounded-full transition-all duration-700 ease-[var(--ease-out-expo)]"
                         style={{ width: `${winner.percentage}%` }}
                       />
                     </div>
-                    <span class="text-xs font-mono text-yellow-400">
+                    <span class="text-xs font-mono font-semibold text-[#f5e1a4] tabular-nums">
                       {winner.percentage}%
                     </span>
-                    <span class="text-[10px] text-white/40">
+                    <span class="text-[11px] font-mono text-white/45 tabular-nums">
                       ({winner.votes} votos)
                     </span>
                   </div>
@@ -111,36 +129,37 @@ if (!votesForYear) return null;
 
               {/* 2. LOS FINALISTAS (Lista compacta) */}
               {runnersUp.length > 0 && (
-                <div class="flex flex-col gap-3">
-                  <span class="text-xs font-rubik uppercase tracking-widest text-white/30 font-bold ml-1">
+                <div class="flex flex-col gap-1">
+                  <span class="text-[11px] font-rubik uppercase tracking-[0.2em] text-white/40 font-bold ml-1 mb-1.5">
                     Finalistas
                   </span>
                   {runnersUp.map((nominee, index) => (
-                    <div class="flex items-center gap-3 p-2 rounded-lg hover:bg-white/5 transition-colors">
-                      <span class="font-mono text-white/30 w-4 text-center text-sm">
+                    <div class="flex items-center gap-3 px-2 py-2 rounded-xl hover:bg-white/[0.04] transition-colors duration-300">
+                      <span class="font-mono text-white/35 w-5 text-center text-xs tabular-nums">
                         #{index + 2}
                       </span>
                       <img
                         src={`/images/nominees/${nominee.nomineeId}.webp`}
-                        onError={`this.src='https://ui-avatars.com/api/?name=${nominee.displayName}&background=333&color=fff'`}
+                        onError={`this.src='https://ui-avatars.com/api/?name=${encodeURIComponent(nominee.displayName)}&background=333&color=fff'`}
                         alt={nominee.displayName}
-                        class="size-8 rounded-full object-cover grayscale opacity-70"
+                        loading="lazy"
+                        class="size-8 rounded-full object-cover grayscale opacity-70 border border-white/10"
                       />
                       <div class="flex-1 min-w-0">
-                        <div class="flex justify-between items-baseline">
+                        <div class="flex justify-between items-baseline gap-3">
                           <h5 class="text-sm font-rubik font-medium text-white/80 truncate">
                             {nominee.displayName}
                           </h5>
-                          <span class="text-xs font-mono text-white/40">
+                          <span class="text-xs font-mono text-white/50 tabular-nums shrink-0">
                             {nominee.percentage}%
                           </span>
                         </div>
-                        {/* Barra de progreso relativa al ganador para visualizar la diferencia */}
-                        <div class="h-1 w-full bg-white/5 rounded-full mt-1 overflow-hidden">
+                        {/* Barra de progreso relativa al ganador */}
+                        <div class="h-1 w-full bg-white/[0.06] rounded-full mt-1.5 overflow-hidden">
                           <div
-                            class="h-full bg-white/20"
+                            class="h-full bg-white/25 rounded-full transition-all duration-700 ease-[var(--ease-out-expo)]"
                             style={{
-                              width: `${(nominee.roundTotalPoints / winner.roundTotalPoints) * 100}%`,
+                              width: `${winner.roundTotalPoints ? (nominee.roundTotalPoints / winner.roundTotalPoints) * 100 : 0}%`,
                             }}
                           />
                         </div>
