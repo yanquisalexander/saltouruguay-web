@@ -7,7 +7,6 @@ import { AWARDS_2026_DRAFT } from "@/data/awards-2026-draft";
 import {
   LucideAlertTriangle,
   LucideCheck,
-  LucideCrown,
   LucideExternalLink,
   LucideEye,
   LucideMonitor,
@@ -164,15 +163,6 @@ if (checkResult) return checkResult;
                       >
                         <LucidePlay size={11} />
                         <span>Presentar</span>
-                      </button>
-                      <button
-                        type="button"
-                        data-present-winner={n.slug}
-                        class="ap-mini-btn ap-mini-btn-gold"
-                        title="Revelar como ganador (ensayo)"
-                      >
-                        <LucideCrown size={11} />
-                        <span>Ganador</span>
                       </button>
                     </span>
                   </div>
@@ -507,15 +497,6 @@ if (checkResult) return checkResult;
     background: rgba(255, 255, 255, 0.09);
     color: #fff;
   }
-  .ap-mini-btn-gold {
-    border-color: rgba(229, 190, 106, 0.35);
-    background: rgba(229, 190, 106, 0.1);
-    color: #f5e1a4;
-  }
-  .ap-mini-btn-gold:hover {
-    background: rgba(229, 190, 106, 0.2);
-    color: #f5e1a4;
-  }
 
   /* ── Botones de escenario ── */
   .ap-btn-gold {
@@ -668,7 +649,7 @@ if (checkResult) return checkResult;
     }
   };
 
-  const sendUpdate = async (mode, extra = {}) => {
+  const sendUpdate = async (mode) => {
     if (!currentCategoryId && mode !== "hidden") return;
     try {
       const res = await fetch("/api/awards-preview/update", {
@@ -678,7 +659,6 @@ if (checkResult) return checkResult;
           mode,
           categoryId: currentCategoryId,
           visibleSlugs: Array.from(getSelection(currentCategoryId)),
-          winnerSlug: extra.winnerSlug ?? null,
         }),
       });
       if (!res.ok) throw new Error("update failed");
@@ -688,7 +668,6 @@ if (checkResult) return checkResult;
         hidden: "Pantalla oculta",
         category: `Título en pantalla: ${cat?.categoryName ?? ""}`,
         nominees: `Nominados en pantalla: ${cat?.categoryName ?? ""}`,
-        winner: `Ganador en pantalla: ${cat?.categoryName ?? ""}`,
       };
       const time = new Date().toLocaleTimeString("es-UY", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
       setStatus(`${labels[mode]} · ${time}`, "live");
@@ -746,13 +725,6 @@ if (checkResult) return checkResult;
       sel.add(slug);
       refreshPanel();
       sendUpdate("nominees");
-    });
-  });
-
-  $$("[data-present-winner]").forEach((btn) => {
-    btn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      sendUpdate("winner", { winnerSlug: btn.getAttribute("data-present-winner") });
     });
   });
 

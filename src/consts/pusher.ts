@@ -189,13 +189,12 @@ export const PUSHER_CHANNELS_AWARDS_PREVIEW = {
   STAGE_2026: 'awards-2026-preview-stage',
 } as const;
 
-export type AwardsPreviewStageMode = 'hidden' | 'category' | 'nominees' | 'winner';
+export type AwardsPreviewStageMode = 'hidden' | 'category' | 'nominees';
 
 export interface AwardsPreviewStageState {
   mode: AwardsPreviewStageMode;
   categoryId: string | null;
   visibleSlugs: string[];
-  winnerSlug: string | null;
   nonce: number;
 }
 

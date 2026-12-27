@@ -7,7 +7,7 @@ import { triggerAwardsPreviewState } from "@/services/awards-preview-pusher";
 import type { AwardsPreviewStageState } from "@/consts/pusher";
 import { CACHE_KEYS } from "@/consts/pusher";
 
-const MODES = ["hidden", "category", "nominees", "winner"] as const;
+const MODES = ["hidden", "category", "nominees"] as const;
 
 export const POST: APIRoute = async (context) => {
     const session = await getSession(context.request);
@@ -29,20 +29,11 @@ export const POST: APIRoute = async (context) => {
         const visibleSlugs = Array.isArray(body?.visibleSlugs)
             ? body.visibleSlugs.filter((s: unknown) => typeof s === "string" && allowedSlugs.has(s))
             : [];
-        const winnerSlug =
-            typeof body?.winnerSlug === "string" && allowedSlugs.has(body.winnerSlug)
-                ? body.winnerSlug
-                : null;
-
-        if (mode === "winner" && !winnerSlug) {
-            return new Response(JSON.stringify({ error: "Ganador inválido" }), { status: 400 });
-        }
 
         const state: AwardsPreviewStageState = {
             mode,
             categoryId: category?.categoryId ?? null,
             visibleSlugs,
-            winnerSlug,
             nonce: Date.now(),
         };
 
