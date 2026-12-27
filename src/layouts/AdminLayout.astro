@@ -20,9 +20,9 @@ const { session = null, title = "Dashboard", description, fullWidth = false } = 
   hideFooter
   hideHeader
   noindex
-  mainClassname="bg-[#08080c] text-white overflow-hidden p-0 selection:bg-violet-600/30 selection:text-white"
+  mainClassname="bg-[#070410] text-white overflow-hidden p-0 selection:bg-violet-600/30 selection:text-white"
 >
-  <div class="flex flex-col md:flex-row h-dvh w-full overflow-hidden bg-[#08080c]">
+  <div class="flex flex-col md:flex-row h-dvh w-full overflow-hidden bg-[#070410]">
     <AdminSidebar
       session={session}
       initialPathname={Astro.url.pathname}
@@ -30,12 +30,15 @@ const { session = null, title = "Dashboard", description, fullWidth = false } = 
       transition:persist="admin-sidebar"
     />
 
-    <div class="flex flex-1 flex-col min-w-0 overflow-hidden bg-[#0c0c12] relative pt-16 md:pt-0">
+    <div class="flex flex-1 flex-col min-w-0 overflow-hidden bg-[#0d0916] relative pt-16 md:pt-0">
       <header
-        class="h-16 shrink-0 border-b border-white/[0.08] bg-[#08080c]/90 backdrop-blur-xl flex items-center px-4 md:px-7 justify-between z-30 sticky top-0"
+        class="h-16 shrink-0 border-b border-white/[0.06] bg-[#0a0614]/85 backdrop-blur-xl flex items-center px-4 md:px-7 justify-between z-30 sticky top-0 relative"
       >
+        {/* Sheen especular superior, en línea con la isla del SiteHeader */}
+        <span class="admin-topbar-sheen" aria-hidden="true"></span>
+
         <div class="flex items-center gap-3 min-w-0">
-          <span class="font-anton text-base md:text-lg uppercase tracking-wide text-white truncate leading-none">
+          <span class="font-anton text-sm md:text-base uppercase tracking-wide text-white truncate leading-none">
             {title}
           </span>
 
@@ -43,7 +46,7 @@ const { session = null, title = "Dashboard", description, fullWidth = false } = 
             description && (
               <>
                 <span class="hidden xl:block w-px h-3.5 bg-white/10 mx-1 shrink-0" />
-                <p class="hidden xl:block text-xs text-white/40 font-rubik truncate max-w-lg">
+                <p class="hidden xl:block text-[11px] text-white/40 font-rubik truncate max-w-lg">
                   {description}
                 </p>
               </>
@@ -56,16 +59,19 @@ const { session = null, title = "Dashboard", description, fullWidth = false } = 
             href="/"
             target="_blank"
             rel="noopener noreferrer"
-            class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-white/70 hover:text-white text-xs font-rubik font-medium transition-all"
+            class="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.07] text-white/60 hover:text-white text-[11px] font-rubik font-medium transition-colors"
             title="Abrir sitio web en pestaña nueva"
           >
-            <LucideExternalLink size={13} />
-            <span>Sitio Público</span>
+            <LucideExternalLink size={12} />
+            <span>Sitio público</span>
           </a>
         </div>
       </header>
 
       <main class="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 lg:p-8 relative scroll-smooth">
+        {/* Aurora superior muy sutil sobre el área de contenido */}
+        <div class="admin-content-aurora" aria-hidden="true"></div>
+
         <div class={`relative z-10 mx-auto space-y-6 ${fullWidth ? "max-w-[1700px]" : "max-w-7xl"}`}>
           <slot />
         </div>
@@ -73,3 +79,38 @@ const { session = null, title = "Dashboard", description, fullWidth = false } = 
     </div>
   </div>
 </Layout>
+
+<style>
+  .admin-topbar-sheen {
+    position: absolute;
+    top: 0;
+    left: 6%;
+    right: 6%;
+    height: 1px;
+    border-radius: 999px;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgba(255, 255, 255, 0.14),
+      transparent
+    );
+    pointer-events: none;
+  }
+
+  .admin-content-aurora {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: min(900px, 120vw);
+    height: 280px;
+    transform: translateX(-50%);
+    border-radius: 999px;
+    background: radial-gradient(
+      ellipse at center,
+      rgba(139, 92, 246, 0.07) 0%,
+      transparent 70%
+    );
+    filter: blur(28px);
+    pointer-events: none;
+  }
+</style>

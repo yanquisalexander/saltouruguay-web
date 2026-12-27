@@ -185,6 +185,24 @@ export const PUSHER_EVENTS_BOTON = {
   BUTTON_CLEANED: 'boton:button-cleaned',
 } as const;
 
+export const PUSHER_CHANNELS_AWARDS_PREVIEW = {
+  STAGE_2026: 'awards-2026-preview-stage',
+} as const;
+
+export type AwardsPreviewStageMode = 'hidden' | 'category' | 'nominees' | 'winner';
+
+export interface AwardsPreviewStageState {
+  mode: AwardsPreviewStageMode;
+  categoryId: string | null;
+  visibleSlugs: string[];
+  winnerSlug: string | null;
+  nonce: number;
+}
+
+export const PUSHER_EVENTS_AWARDS_PREVIEW = {
+  STATE_UPDATED: 'awards-preview:state-updated',
+} as const;
+
 export const CACHE_KEYS = {
   GAME_STATE: 'streamer-wars-gamestate',
   TIMER: 'streamer-wars-timer',
@@ -203,4 +221,5 @@ export const CACHE_KEYS = {
   FISHING_ELIMINATED: 'fishing:eliminated-players',
   ANDI_CHALLENGE: 'streamer-wars.andi-challenge',
   BOTON: 'boton:current-state',
+  AWARDS_PREVIEW_2026_STATE: 'awards-2026-preview:state',
 } as const;

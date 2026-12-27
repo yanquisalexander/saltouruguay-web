@@ -1,0 +1,462 @@
+---
+import { AWARDS_2026_DRAFT } from "@/data/awards-2026-draft";
+import "@/assets/styles/global.css";
+import "@fontsource/anton";
+import "@fontsource-variable/rubik";
+
+// ?stage=1 agrega el fondo de gala (para abrir en una pestaña normal).
+// Sin el parámetro queda transparente, listo como fuente de navegador en OBS.
+const isStage = Astro.url.searchParams.has("stage");
+---
+
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="robots" content="noindex, nofollow" />
+        <title>SaltoAwards 2026 — Presentación</title>
+    </head>
+    <body class:list={["stage-body", { "is-stage": isStage }]}>
+        <main id="stage" class="stage-root" aria-live="polite"></main>
+    </body>
+</html>
+
+<style is:global>
+    @font-face {
+        font-family: "Cinzel";
+        src:
+            url("/fonts/Cinzel-VariableFont_wght.woff2") format("woff2"),
+            url("/fonts/Cinzel-VariableFont_wght.woff") format("woff");
+        font-weight: 400 900;
+        font-style: normal;
+        font-display: swap;
+    }
+
+    html,
+    body {
+        min-height: 100%;
+    }
+
+    .stage-body {
+        margin: 0;
+        overflow: hidden;
+        background: transparent;
+        font-family: var(--font-rubik), sans-serif;
+        color: #fff;
+    }
+
+    .stage-body.is-stage {
+        background: #060509;
+    }
+    .stage-body.is-stage::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        background-image: url("/images/awards-fondo.webp");
+        background-size: cover;
+        background-position: center;
+        opacity: 0.25;
+    }
+    .stage-body.is-stage::after {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        background:
+            radial-gradient(ellipse at top, transparent 15%, rgba(6, 5, 9, 0.78) 62%, #060509 95%),
+            linear-gradient(to bottom, rgba(6, 5, 9, 0.3), rgba(6, 5, 9, 0.7) 55%, #060509);
+    }
+
+    .stage-root {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        padding: 48px 40px;
+        box-sizing: border-box;
+        user-select: none;
+    }
+
+    .stage-enter {
+        animation: stageIn 0.65s var(--ease-out-expo, ease-out) both;
+    }
+    @keyframes stageIn {
+        from {
+            opacity: 0;
+            transform: translateY(18px) scale(0.985);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+    }
+
+    /* ── Modo categoría ── */
+    .stage-category {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 18px;
+    }
+    .stage-kicker {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        color: #eab308;
+        font-size: clamp(20px, 3.2vw, 40px);
+        font-weight: 700;
+        letter-spacing: 0.3em;
+        text-transform: uppercase;
+        text-shadow: 0 4px 18px rgba(0, 0, 0, 0.6);
+    }
+    .stage-kicker::before,
+    .stage-kicker::after {
+        content: "";
+        height: 2px;
+        width: clamp(36px, 6vw, 72px);
+        background: #eab308;
+        box-shadow: 0 0 10px rgba(234, 179, 8, 0.7);
+    }
+    .stage-category-name {
+        margin: 0;
+        max-width: 1100px;
+        font-family: "Cinzel", serif;
+        font-size: clamp(40px, 7.5vw, 96px);
+        font-weight: 700;
+        line-height: 1.08;
+        text-transform: uppercase;
+        color: #fff;
+        text-wrap: balance;
+        text-shadow: 0 12px 36px rgba(0, 0, 0, 0.85);
+    }
+
+    /* ── Modo nominados ── */
+    .stage-nominees {
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 28px;
+    }
+    .stage-nominees-header {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+        padding: 14px 40px 16px;
+        border-radius: 24px;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: rgba(0, 0, 0, 0.72);
+        backdrop-filter: blur(10px);
+        box-shadow: 0 24px 50px -20px rgba(0, 0, 0, 0.85);
+        text-align: center;
+    }
+    .stage-nominees-kicker {
+        color: #eab308;
+        font-size: clamp(11px, 1.4vw, 15px);
+        font-weight: 700;
+        letter-spacing: 0.3em;
+        text-transform: uppercase;
+    }
+    .stage-nominees-title {
+        margin: 0;
+        font-family: "Cinzel", serif;
+        font-size: clamp(26px, 4vw, 52px);
+        font-weight: 700;
+        line-height: 1.05;
+        text-transform: uppercase;
+        color: #fff;
+    }
+    .stage-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 22px;
+        width: 100%;
+        max-width: 1150px;
+    }
+    .stage-grid.is-single {
+        grid-template-columns: minmax(0, 400px);
+        justify-content: center;
+        max-width: 440px;
+    }
+    .stage-card {
+        position: relative;
+        aspect-ratio: 3 / 4;
+        border-radius: 18px;
+        overflow: hidden;
+        border: 2px solid rgba(255, 255, 255, 0.1);
+        background: #111;
+        box-shadow: 0 22px 44px -18px rgba(0, 0, 0, 0.85);
+        animation: stageCardIn 0.55s var(--ease-out-expo, ease-out) both;
+        animation-delay: calc(var(--i, 0) * 90ms);
+    }
+    @keyframes stageCardIn {
+        from {
+            opacity: 0;
+            transform: translateY(22px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+    .stage-card img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+    .stage-card::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(to top, rgba(0, 0, 0, 0.92), rgba(0, 0, 0, 0.25) 55%, transparent);
+    }
+    .stage-card-name {
+        position: absolute;
+        z-index: 1;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        padding: 16px 14px 18px;
+        text-align: center;
+    }
+    .stage-card-name::before {
+        content: "";
+        width: 30px;
+        height: 3px;
+        border-radius: 999px;
+        background: #eab308;
+        box-shadow: 0 0 8px rgba(234, 179, 8, 0.7);
+    }
+    .stage-card-name span {
+        font-family: var(--font-anton), sans-serif;
+        font-size: clamp(15px, 1.8vw, 23px);
+        line-height: 1.05;
+        text-transform: uppercase;
+        color: #fff;
+        text-shadow: 0 4px 12px rgba(0, 0, 0, 0.9);
+        overflow-wrap: anywhere;
+    }
+    .stage-grid.is-single .stage-card-name span {
+        font-size: clamp(24px, 3vw, 38px);
+    }
+
+    /* ── Modo ganador ── */
+    .stage-winner {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+    }
+    .stage-winner-glow {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 640px;
+        height: 640px;
+        max-width: 90vw;
+        transform: translate(-50%, -50%);
+        border-radius: 999px;
+        background: rgba(234, 179, 8, 0.14);
+        filter: blur(90px);
+        animation: stageWinnerPulse 4s ease-in-out infinite;
+        pointer-events: none;
+    }
+    @keyframes stageWinnerPulse {
+        0%,
+        100% {
+            opacity: 0.55;
+            transform: translate(-50%, -50%) scale(0.95);
+        }
+        50% {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1.06);
+        }
+    }
+    .stage-winner-pill {
+        position: relative;
+        z-index: 1;
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 26px;
+        padding: 8px 26px;
+        border-radius: 999px;
+        background: #eab308;
+        color: #000;
+        font-size: clamp(14px, 1.8vw, 20px);
+        font-weight: 800;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        box-shadow: 0 14px 36px -10px rgba(234, 179, 8, 0.55);
+    }
+    .stage-winner-pill::before {
+        content: "";
+        width: 9px;
+        height: 9px;
+        background: #000;
+        transform: rotate(45deg);
+    }
+    .stage-winner-photo {
+        position: relative;
+        z-index: 1;
+        width: clamp(170px, 26vh, 260px);
+        height: clamp(170px, 26vh, 260px);
+        margin-bottom: 26px;
+        border-radius: 999px;
+        overflow: visible;
+    }
+    .stage-winner-photo img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        border-radius: 999px;
+        border: 5px solid #eab308;
+        background: #000;
+        box-shadow: 0 24px 60px -18px rgba(0, 0, 0, 0.9);
+    }
+    .stage-winner-category {
+        position: relative;
+        z-index: 1;
+        margin-bottom: 12px;
+        padding: 4px 14px;
+        border-radius: 4px;
+        background: rgba(0, 0, 0, 0.45);
+        backdrop-filter: blur(4px);
+        color: rgba(255, 255, 255, 0.62);
+        font-family: ui-monospace, monospace;
+        font-size: clamp(11px, 1.4vw, 16px);
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+    }
+    .stage-winner-name {
+        position: relative;
+        z-index: 1;
+        margin: 0;
+        max-width: 1000px;
+        font-family: var(--font-anton), sans-serif;
+        font-size: clamp(38px, 6.5vw, 80px);
+        line-height: 1;
+        text-transform: uppercase;
+        color: #fff;
+        text-wrap: balance;
+        text-shadow: 0 8px 24px rgba(0, 0, 0, 0.95);
+        overflow-wrap: anywhere;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .stage-enter,
+        .stage-card,
+        .stage-winner-glow {
+            animation: none !important;
+        }
+    }
+</style>
+
+<script define:vars={{ draft: AWARDS_2026_DRAFT }} is:inline>
+    window.__AWARDS_PREVIEW_DRAFT__ = draft;
+</script>
+
+<script>
+    import { pusherService } from "@/services/pusher.client";
+    import {
+        PUSHER_CHANNELS_AWARDS_PREVIEW,
+        PUSHER_EVENTS_AWARDS_PREVIEW,
+        type AwardsPreviewStageState,
+    } from "@/consts/pusher";
+    import type { DraftCategory } from "@/data/awards-2026-draft";
+
+    const DRAFT = (window as any).__AWARDS_PREVIEW_DRAFT__ as DraftCategory[] | undefined;
+    const stageEl = document.getElementById("stage");
+    if (stageEl && DRAFT) {
+        const esc = (s: string) =>
+            s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+        const nomineeImg = (slug: string, name: string) =>
+            `<img src="/images/nominees/${esc(slug.toLowerCase())}.webp" alt="${esc(name)}" loading="eager" onerror="this.onerror=null;this.src='https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=222&color=fff&size=512'" />`;
+
+        const render = (state: AwardsPreviewStageState | null) => {
+            if (!state || state.mode === "hidden") {
+                stageEl.innerHTML = "";
+                return;
+            }
+
+            const category = DRAFT.find((c) => c.categoryId === state.categoryId);
+            if (!category) {
+                stageEl.innerHTML = "";
+                return;
+            }
+
+            if (state.mode === "category") {
+                stageEl.innerHTML = `
+                    <div class="stage-category stage-enter">
+                        <div class="stage-kicker">Terna</div>
+                        <h1 class="stage-category-name">${esc(category.categoryName)}</h1>
+                    </div>`;
+                return;
+            }
+
+            if (state.mode === "winner") {
+                const winner = category.nominees.find((n) => n.slug === state.winnerSlug);
+                if (!winner) return;
+                stageEl.innerHTML = `
+                    <div class="stage-winner stage-enter">
+                        <div class="stage-winner-glow" aria-hidden="true"></div>
+                        <div class="stage-winner-pill">Ganador</div>
+                        <div class="stage-winner-photo">${nomineeImg(winner.slug, winner.displayName)}</div>
+                        <div class="stage-winner-category">${esc(category.categoryName)}</div>
+                        <h2 class="stage-winner-name">${esc(winner.displayName)}</h2>
+                    </div>`;
+                return;
+            }
+
+            // nominees
+            const visible = category.nominees.filter((n) => state.visibleSlugs.includes(n.slug));
+            if (visible.length === 0) return;
+            stageEl.innerHTML = `
+                <div class="stage-nominees stage-enter">
+                    <div class="stage-nominees-header">
+                        <span class="stage-nominees-kicker">Terna</span>
+                        <h2 class="stage-nominees-title">${esc(category.categoryName)}</h2>
+                    </div>
+                    <div class="stage-grid${visible.length === 1 ? " is-single" : ""}">
+                        ${visible
+                            .map(
+                                (n, i) => `
+                            <div class="stage-card" style="--i:${i}">
+                                ${nomineeImg(n.slug, n.displayName)}
+                                <div class="stage-card-name"><span>${esc(n.displayName)}</span></div>
+                            </div>`,
+                            )
+                            .join("")}
+                    </div>
+                </div>`;
+        };
+
+        // 1) Estado actual (para OBS/tab que se abre tarde o se recarga)
+        fetch("/api/awards-preview/state")
+            .then((r) => r.json())
+            .then((data) => render(data.state as AwardsPreviewStageState | null))
+            .catch(() => {});
+
+        // 2) Actualizaciones en vivo vía Pusher (singleton del proyecto)
+        const onState = (data: AwardsPreviewStageState) => render(data);
+        pusherService.bind(
+            PUSHER_CHANNELS_AWARDS_PREVIEW.STAGE_2026,
+            PUSHER_EVENTS_AWARDS_PREVIEW.STATE_UPDATED,
+            onState,
+        );
+    }
+</script>

@@ -43,6 +43,7 @@ const navigationGroups = [
             { label: "Torneos", url: "/admin/torneos", icon: "trophy" },
             { label: "MC Extremo", url: "/admin/mc-extremo", icon: "swords" },
             { label: "Streamer Wars", url: "/admin/guerra-streamers", icon: "gamepad" },
+            { label: "Awards Preview", url: "/admin/awards-preview", icon: "medal" },
         ],
     },
     {
@@ -104,7 +105,7 @@ export default function AdminSidebar({
     return (
         <>
             {/* Topbar móvil */}
-            <div className="md:hidden fixed top-0 left-0 z-40 w-full h-16 flex items-center justify-between px-4 bg-[#08080c]/95 backdrop-blur-xl border-b border-white/[0.08]">
+            <div className="md:hidden fixed top-0 left-0 z-40 w-full h-16 flex items-center justify-between px-4 bg-[#0a0614]/95 backdrop-blur-xl border-b border-white/[0.06]">
                 <div className="flex items-center gap-3">
                     <button
                         onClick={() => setIsMobileOpen(true)}
@@ -151,7 +152,7 @@ export default function AdminSidebar({
             <aside
                 className={`
                     fixed inset-y-0 left-0 z-50 h-full flex flex-col
-                    bg-[#08080c] border-r border-white/[0.08]
+                    bg-[#0a0614] border-r border-white/[0.06]
                     transition-[width,transform] duration-300 ease-[cubic-bezier(0.2,0,0,1)]
                     ${isMobileOpen ? "translate-x-0 w-72 shadow-2xl shadow-black/80" : "-translate-x-full w-72"}
                     md:translate-x-0 md:static ${sidebarWidth}
@@ -160,7 +161,7 @@ export default function AdminSidebar({
                 {/* Header del sidebar */}
                 <div
                     className={`
-                        h-16 flex items-center shrink-0 border-b border-white/[0.08] relative px-4
+                        h-16 flex items-center shrink-0 border-b border-white/[0.06] relative px-4
                         ${collapsed ? "md:justify-center md:px-0" : "justify-between"}
                     `}
                 >
@@ -204,7 +205,7 @@ export default function AdminSidebar({
                     {collapsed && (
                         <button
                             onClick={toggleSidebar}
-                            className="hidden md:flex size-10 rounded-xl hover:bg-violet-600/20 hover:border-violet-400/40 border border-transparent items-center justify-center transition-all group cursor-pointer"
+                            className="hidden md:flex size-10 rounded-xl hover:bg-violet-500/10 hover:border-violet-400/25 border border-transparent items-center justify-center transition-all group cursor-pointer"
                             title="Expandir menú"
                         >
                             <LucidePanelLeftOpen size={18} className="text-white/60 group-hover:text-violet-300" />
@@ -219,7 +220,7 @@ export default function AdminSidebar({
                             {/* Título de Grupo */}
                             <div
                                 className={`
-                                    px-4 mb-1.5 text-[10px] font-bold text-white/35 uppercase tracking-wider transition-all duration-300 whitespace-nowrap
+                                    px-4 mb-1.5 text-[10px] font-bold text-white/30 uppercase tracking-[0.18em] transition-all duration-300 whitespace-nowrap
                                     ${collapsed ? "md:opacity-0 md:h-0 md:mb-0 md:px-0" : "opacity-100"}
                                 `}
                             >
@@ -240,8 +241,8 @@ export default function AdminSidebar({
                                                 className={`
                                                     group relative flex items-center rounded-xl transition-all duration-200 min-h-[40px]
                                                     ${active
-                                                        ? "bg-violet-600/20 text-white font-medium border border-violet-500/30"
-                                                        : "text-white/60 hover:text-white hover:bg-white/[0.05] border border-transparent"
+                                                        ? "bg-violet-500/[0.12] text-white font-medium border border-violet-400/25"
+                                                        : "text-white/55 hover:text-white hover:bg-white/[0.04] border border-transparent"
                                                     }
                                                     ${collapsed ? "md:justify-center md:px-0" : "justify-start px-3 gap-3"}
                                                 `}
@@ -249,7 +250,7 @@ export default function AdminSidebar({
                                             >
                                                 {/* Indicador de barra vertical activa */}
                                                 {active && (
-                                                    <span className="absolute left-0 top-2 bottom-2 w-1 bg-violet-400 rounded-r-full"></span>
+                                                    <span className="absolute left-0 top-2.5 bottom-2.5 w-0.5 bg-violet-300/90 rounded-r-full"></span>
                                                 )}
 
                                                 <Icon
@@ -271,7 +272,7 @@ export default function AdminSidebar({
 
                                                 {/* Tooltip flotante si está colapsado */}
                                                 {collapsed && (
-                                                    <div className="hidden md:block absolute left-full ml-3 px-3 py-1.5 bg-[#12121a] border border-white/15 text-white text-xs font-medium rounded-lg shadow-2xl opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50 whitespace-nowrap">
+                                                    <div className="hidden md:block absolute left-full ml-3 px-3 py-1.5 bg-[#17102a] border border-white/10 text-white text-xs font-medium rounded-lg shadow-2xl opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50 whitespace-nowrap">
                                                         {link.label}
                                                     </div>
                                                 )}
@@ -285,7 +286,7 @@ export default function AdminSidebar({
                 </nav>
 
                 {/* Footer del sidebar */}
-                <div className="p-3 border-t border-white/[0.08] bg-[#08080c]">
+                <div className="p-3 border-t border-white/[0.06] bg-[#0a0614]">
                     {collapsed ? (
                         <div className="flex flex-col gap-2 items-center">
                             <a
@@ -306,7 +307,7 @@ export default function AdminSidebar({
                             </a>
                         </div>
                     ) : (
-                        <div className="flex flex-col gap-2.5 p-2.5 rounded-xl bg-white/[0.03] border border-white/[0.06]">
+                        <div className="flex flex-col gap-2.5 p-2.5 rounded-2xl bg-[#120b1f]/70 border border-white/[0.06]">
                             <div className="flex items-center gap-2.5">
                                 <img
                                     src={session?.user?.image || "/favicon.svg"}

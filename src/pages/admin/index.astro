@@ -73,7 +73,7 @@ const data = {
       borderWidth: 2.5,
       tension: 0.35,
       fill: true,
-      pointBackgroundColor: "#0c0c12",
+      pointBackgroundColor: "#120b1f",
       pointBorderColor: "#a78bfa",
       pointHoverBackgroundColor: "#ffffff",
       pointHoverBorderColor: "#8b5cf6",
@@ -90,7 +90,7 @@ const chartOptions: Partial<ChartOptions> = {
   plugins: {
     legend: { display: false },
     tooltip: {
-      backgroundColor: "#171722",
+      backgroundColor: "#1a122e",
       borderColor: "rgba(255,255,255,0.1)",
       borderWidth: 1,
       titleColor: "#ffffff",
@@ -248,7 +248,7 @@ const todayFormatted = DateTime.now()
           const style = toneStyles[stat.tone as keyof typeof toneStyles] || toneStyles.sky;
 
           return (
-            <div class="rounded-2xl bg-[#0f0f16] border border-white/[0.08] p-5">
+            <div class="rounded-2xl bg-[#120b1f]/60 border border-white/[0.06] p-5">
               <div class="flex justify-between items-start mb-3">
                 <div class={`p-2.5 rounded-xl border ${style.icon}`}>
                   <stat.icon size={18} />
@@ -276,7 +276,7 @@ const todayFormatted = DateTime.now()
                 <p class="text-xs font-rubik font-medium text-white/50 mb-1">
                   {stat.title}
                 </p>
-                <p class="text-3xl sm:text-4xl font-anton text-white tracking-wide tabular-nums">
+                <p class="text-2xl sm:text-3xl font-anton text-white tracking-wide tabular-nums">
                   {stat.value}
                 </p>
 
@@ -295,7 +295,7 @@ const todayFormatted = DateTime.now()
     {/* Grilla Principal: Tráfico + Gemini Intelligence */}
     <div class="grid gap-6 grid-cols-1 lg:grid-cols-3">
       {/* 1. CHART DE TRÁFICO (2 Cols) */}
-      <div class="lg:col-span-2 rounded-2xl bg-[#0f0f16] border border-white/[0.08] p-5 sm:p-6 flex flex-col">
+      <div class="lg:col-span-2 rounded-2xl bg-[#120b1f]/60 border border-white/[0.06] p-5 sm:p-6 flex flex-col">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6">
           <div class="flex items-center gap-2.5">
             <span class="p-2 rounded-xl bg-violet-500/10 border border-violet-400/20 text-violet-300">
@@ -318,7 +318,7 @@ const todayFormatted = DateTime.now()
       </div>
 
       {/* 2. GEMINI INSIGHTS (1 Col) */}
-      <div class="rounded-2xl bg-[#0f0f16] border border-white/[0.08] p-5 sm:p-6 flex flex-col justify-between overflow-hidden">
+      <div class="rounded-2xl bg-[#120b1f]/60 border border-white/[0.06] p-5 sm:p-6 flex flex-col justify-between overflow-hidden">
         <div>
           <div class="flex items-center gap-3 pb-4 mb-4 border-b border-white/[0.08]">
             <div class="p-2 bg-violet-500/15 text-violet-300 rounded-xl border border-violet-400/30">

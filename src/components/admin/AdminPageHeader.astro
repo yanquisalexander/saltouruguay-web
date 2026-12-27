@@ -40,25 +40,25 @@ const breadcrumbs: BreadcrumbItem[] = pathSegments.map((segment, index) => {
 });
 
 const badgeTones = {
-  violet: "bg-violet-500/10 text-violet-300 border-violet-400/25",
-  emerald: "bg-emerald-500/10 text-emerald-300 border-emerald-400/25",
-  amber: "bg-amber-500/10 text-amber-300 border-amber-400/25",
-  sky: "bg-sky-500/10 text-sky-300 border-sky-400/25",
-  rose: "bg-rose-500/10 text-rose-300 border-rose-400/25",
+  violet: "bg-violet-500/[0.08] text-violet-300 border-violet-400/20",
+  emerald: "bg-emerald-500/[0.08] text-emerald-300 border-emerald-400/20",
+  amber: "bg-amber-500/[0.08] text-amber-300 border-amber-400/20",
+  sky: "bg-sky-500/[0.08] text-sky-300 border-sky-400/20",
+  rose: "bg-rose-500/[0.08] text-rose-300 border-rose-400/20",
 };
 ---
 
-<header class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-white/[0.08]">
-  <div class="space-y-2 min-w-0">
+<header class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-white/[0.06]">
+  <div class="space-y-1.5 min-w-0">
     <nav
       aria-label="Breadcrumb"
-      class="flex items-center gap-1.5 text-xs text-white/40 font-rubik overflow-x-auto py-0.5"
+      class="flex items-center gap-1.5 text-[11px] text-white/35 font-rubik overflow-x-auto py-0.5"
     >
       <a
         href="/admin"
         class="hover:text-violet-300 transition-colors flex items-center gap-1 shrink-0"
       >
-        <LucideHome size={12} />
+        <LucideHome size={11} />
         <span>Admin</span>
       </a>
 
@@ -67,15 +67,15 @@ const badgeTones = {
           const isLast = idx === breadcrumbs.length - 2;
           return (
             <div class="flex items-center gap-1.5 shrink-0">
-              <LucideChevronRight size={12} className="text-white/20" />
+              <LucideChevronRight size={11} className="text-white/20" />
               {isLast ? (
-                <span class="text-white/80 font-medium capitalize truncate max-w-[200px]">
+                <span class="text-white/70 font-medium capitalize truncate max-w-[200px]">
                   {crumb.text}
                 </span>
               ) : (
                 <a
                   href={crumb.href}
-                  class="hover:text-white transition-colors capitalize text-white/50"
+                  class="hover:text-white transition-colors capitalize text-white/45"
                 >
                   {crumb.text}
                 </a>
@@ -86,15 +86,15 @@ const badgeTones = {
       }
     </nav>
 
-    <div class="flex flex-wrap items-center gap-3">
-      <h1 class="text-2xl sm:text-3xl font-anton uppercase tracking-wide text-white leading-none">
+    <div class="flex flex-wrap items-center gap-2.5">
+      <h1 class="text-xl sm:text-2xl font-anton uppercase tracking-wide text-white leading-none">
         {title}
       </h1>
 
       {
         badge && (
           <span
-            class={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-rubik font-semibold border ${badgeTones[badgeTone]}`}
+            class={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-rubik font-semibold border ${badgeTones[badgeTone]}`}
           >
             {badge}
           </span>
@@ -104,7 +104,7 @@ const badgeTones = {
 
     {
       description && (
-        <p class="text-xs sm:text-sm text-white/50 font-rubik max-w-3xl leading-relaxed">
+        <p class="text-xs sm:text-[13px] text-white/45 font-rubik max-w-3xl leading-relaxed">
           {description}
         </p>
       )
