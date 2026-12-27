@@ -1,0 +1,312 @@
+---
+import Layout from "@/layouts/Layout.astro";
+import type { Preload } from "@/types/Preload";
+
+interface Props {
+  title: string;
+  description?: string;
+  preload?: Array<Preload>;
+  tone?: "violet" | "rose" | "amber";
+  codeLabel: string;
+}
+
+const {
+  title,
+  description,
+  preload = [],
+  tone = "violet",
+  codeLabel,
+} = Astro.props;
+---
+
+<Layout
+  title={title}
+  description={description}
+  preload={preload}
+  hideHeader
+  hideFooter
+  noindex
+  mainClassname="relative flex min-h-dvh w-full flex-col items-center justify-between gap-10 overflow-hidden px-5 py-8 sm:px-6 sm:py-10"
+>
+  <noscript>
+    <style>
+      .hero-in {
+        opacity: 1 !important;
+        transform: none !important;
+        animation: none !important;
+      }
+    </style>
+  </noscript>
+
+  {/* Fondo estilo nuevo hero: aurora + grilla de puntos enmascarada */}
+  <div class="status-backdrop" data-tone={tone} aria-hidden="true">
+    <div class="status-base"></div>
+    <div class="status-aurora"></div>
+    <div class="status-aurora-secondary"></div>
+    <div class="status-grid"></div>
+  </div>
+
+  {/* Marca simple integrada al fondo, sin isla flotante */}
+  <header class="status-header" aria-label="Marca">
+    <a href="/" class="status-brand" aria-label="SaltoUruguayServer, inicio">
+      <span class="status-logo">
+        <span class="status-logo-glow" aria-hidden="true"></span>
+        <img
+          src="/favicon.svg"
+          alt=""
+          width="36"
+          height="36"
+          loading="eager"
+        />
+      </span>
+      <span class="status-brand-name">
+        SALTO URUGUAY
+        <span>SERVER COMMUNITY</span>
+      </span>
+    </a>
+  </header>
+
+  {/* Contenido principal */}
+  <section class="relative z-10 my-auto flex w-full max-w-2xl flex-col items-center text-center">
+    <slot />
+  </section>
+
+  {/* Pie técnico sutil */}
+  <footer class="status-footer" aria-hidden="true">
+    <span class="status-footer-line"></span>
+    <span class="status-code-label">{codeLabel}</span>
+    <span class="status-footer-line"></span>
+  </footer>
+</Layout>
+
+<style>
+  /* ── Backdrop (hereda estética del nuevo hero) ── */
+  .status-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+    --aurora-primary: rgba(139, 92, 246, 0.28);
+    --aurora-secondary: rgba(34, 211, 238, 0.14);
+    --grid-dot: rgba(196, 181, 253, 0.24);
+  }
+  .status-backdrop[data-tone="rose"] {
+    --aurora-primary: rgba(244, 63, 94, 0.22);
+    --aurora-secondary: rgba(139, 92, 246, 0.14);
+    --grid-dot: rgba(253, 164, 175, 0.2);
+  }
+  .status-backdrop[data-tone="amber"] {
+    --aurora-primary: rgba(245, 158, 11, 0.2);
+    --aurora-secondary: rgba(139, 92, 246, 0.14);
+    --grid-dot: rgba(252, 211, 77, 0.18);
+  }
+
+  .status-base {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 80% 60% at 50% 0%, rgba(18, 11, 31, 0.7), transparent 70%),
+      #060109;
+  }
+
+  .status-aurora {
+    position: absolute;
+    top: -22%;
+    left: 50%;
+    width: min(1100px, 150vw);
+    height: min(680px, 85vh);
+    border-radius: 999px;
+    transform: translateX(-50%);
+    background: radial-gradient(
+      ellipse at center,
+      var(--aurora-primary) 0%,
+      rgba(124, 58, 237, 0.06) 46%,
+      transparent 72%
+    );
+    filter: blur(46px);
+    opacity: 0.88;
+    animation: statusAurora 9s ease-in-out infinite;
+  }
+
+  .status-aurora-secondary {
+    position: absolute;
+    bottom: -28%;
+    left: 50%;
+    width: min(900px, 125vw);
+    height: min(500px, 60vh);
+    border-radius: 999px;
+    transform: translateX(-50%);
+    background: radial-gradient(
+      ellipse at center,
+      var(--aurora-secondary) 0%,
+      transparent 68%
+    );
+    filter: blur(54px);
+    opacity: 0.75;
+    animation: statusAurora 12s ease-in-out infinite reverse;
+  }
+
+  .status-grid {
+    position: absolute;
+    inset: 0 -6vw;
+    background-image: radial-gradient(var(--grid-dot) 1px, transparent 1px);
+    background-size: 26px 26px;
+    opacity: 0.45;
+    -webkit-mask-image: radial-gradient(
+      ellipse 64% 62% at 50% 42%,
+      black,
+      transparent 74%
+    );
+    mask-image: radial-gradient(
+      ellipse 64% 62% at 50% 42%,
+      black,
+      transparent 74%
+    );
+  }
+
+  /* ── Marca superior limpia (sin contenedor flotante) ── */
+  .status-header {
+    position: relative;
+    z-index: 20;
+    display: flex;
+    justify-content: center;
+    width: 100%;
+  }
+
+  .status-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    border-radius: 12px;
+    padding: 4px 8px;
+    text-decoration: none;
+    opacity: 0.9;
+    transition: opacity 0.25s ease;
+  }
+
+  .status-brand:hover {
+    opacity: 1;
+  }
+
+  .status-brand:focus-visible {
+    outline: 2px solid #d8b4fe;
+    outline-offset: 4px;
+  }
+
+  .status-logo {
+    position: relative;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+
+  .status-logo-glow {
+    position: absolute;
+    inset: -8px;
+    border-radius: 999px;
+    background: radial-gradient(circle, rgba(168, 85, 247, 0.3), transparent 70%);
+    opacity: 0;
+    transform: scale(0.8);
+    transition: opacity 0.35s ease, transform 0.45s var(--ease-spring);
+    pointer-events: none;
+  }
+
+  .status-brand:hover .status-logo-glow {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+
+  .status-logo img {
+    position: relative;
+    display: block;
+    width: 34px;
+    height: 34px;
+    object-fit: contain;
+    filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.5));
+    transition: transform 0.45s var(--ease-spring);
+  }
+
+  .status-brand:hover .status-logo img {
+    transform: scale(1.08) rotate(-3deg);
+  }
+
+  .status-brand-name {
+    display: block;
+    font-family: var(--font-anton);
+    font-size: 15px;
+    line-height: 1.05;
+    letter-spacing: 0.02em;
+    color: #fff;
+    white-space: nowrap;
+  }
+
+  .status-brand-name > span {
+    display: block;
+    font-family: var(--font-rubik);
+    font-size: 7.5px;
+    font-weight: 500;
+    letter-spacing: 0.19em;
+    color: #d8b4fe;
+    margin-top: 2px;
+  }
+
+  /* ── Footer técnico ── */
+  .status-footer {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    width: 100%;
+    max-width: 340px;
+    pointer-events: none;
+    user-select: none;
+  }
+
+  .status-footer-line {
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.12), transparent);
+  }
+
+  .status-code-label {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    color: rgba(255, 255, 255, 0.28);
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  @keyframes statusAurora {
+    0%,
+    100% {
+      opacity: 0.72;
+      transform: translateX(-50%) scale(1);
+    }
+    50% {
+      opacity: 1;
+      transform: translateX(-50%) scale(1.07);
+    }
+  }
+
+  @media (max-width: 480px) {
+    .status-brand-name {
+      font-size: 14px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .status-aurora,
+    .status-aurora-secondary {
+      animation: none !important;
+    }
+    .status-brand,
+    .status-logo img,
+    .status-logo-glow {
+      transition: none !important;
+    }
+  }
+</style>

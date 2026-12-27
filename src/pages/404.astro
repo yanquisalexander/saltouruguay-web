@@ -1,9 +1,9 @@
 ---
-import Layout from "@/layouts/Layout.astro";
+import StatusPageShell from "@/components/StatusPageShell.astro";
 import {
-  LucideHome,
   LucideArrowLeft,
-  LucideAlertTriangle,
+  LucideArrowRight,
+  LucideCompass,
 } from "lucide-preact";
 
 const preload = [
@@ -13,138 +13,381 @@ const preload = [
     type: "image/webp",
   },
 ];
+
+const quickLinks = [
+  { label: "Comunidad", href: "/comunidad" },
+  { label: "Torneos", href: "/torneos" },
+  { label: "Eventos", href: "/eventos" },
+  { label: "Awards", href: "/awards" },
+];
 ---
 
-<Layout
+<StatusPageShell
   title="404 - Zona Desconocida"
+  description="No pudimos encontrar la página que buscás en SaltoUruguayServer."
   preload={preload}
-  hideHeader
-  hideFooter
-  mainClassname="flex flex-col items-center justify-center min-h-dvh w-full relative overflow-hidden"
+  tone="violet"
+  codeLabel="ERR_404_NOT_FOUND"
 >
-  {/* --- FONDO AMBIENTAL --- */}
-  <div class="fixed inset-0 -z-20 bg-[#050505]">
-    <div
-      class="absolute inset-0 bg-[url('/images/pattern-grid.svg')] opacity-[0.03]"
-    >
-    </div>
-    {/* Spotlights de error */}
-    <div
-      class="absolute top-0 left-1/4 w-[500px] h-[500px] bg-purple-900/10 blur-[150px] rounded-full pointer-events-none animate-pulse-slow"
-    >
-    </div>
-    <div
-      class="absolute bottom-0 right-1/4 w-[500px] h-[500px] bg-red-900/10 blur-[150px] rounded-full pointer-events-none animate-pulse-slow"
-      style="animation-delay: 1s;"
-    >
-    </div>
-  </div>
+  {/* Composición visual: 404 gigante + personaje flotando */}
+  <div class="error-stage hero-in" style="--hero-delay:0ms">
+    <span class="error-bg-code font-anton" aria-hidden="true">404</span>
 
-  <div class="relative z-10 flex flex-col items-center text-center p-6">
-    {/* --- COMPOSICIÓN VISUAL (404 + IMAGEN) --- */}
-    <div class="relative mb-8">
-      {/* Texto 404 Gigante de Fondo */}
-      <h1
-        class="font-anton text-[10rem] sm:text-[14rem] leading-none text-white/3 select-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-0 tracking-tighter"
-      >
-        404
-      </h1>
-
-      {/* Imagen Flotante */}
-      <div class="relative z-10 animate-float">
-        <div
-          class="absolute inset-0 bg-purple-500/20 blur-2xl rounded-full scale-75 animate-pulse"
-        >
-        </div>
-        <img
-          src="/images/404-salto.webp"
-          alt="Personaje perdido"
-          class="relative h-40 sm:h-52 w-auto object-contain drop-shadow-[0_0_30px_rgba(168,85,247,0.4)]"
-        />
-      </div>
-    </div>
-
-    {/* --- TEXTOS --- */}
-    <div class="space-y-4 max-w-md mx-auto relative z-20">
-      <div
-        class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-bold uppercase tracking-widest mb-2"
-      >
-        <LucideAlertTriangle size={14} /> Error de Navegación
-      </div>
-
-      <h2
-        class="text-4xl sm:text-5xl font-anton text-white uppercase tracking-wide"
-      >
-        ¡Te has <span
-          class="text-transparent bg-clip-text bg-linear-to-r from-purple-400 to-pink-500"
-          >Perdido!</span
-        >
-      </h2>
-
-      <p class="text-white/50 font-rubik text-lg leading-relaxed">
-        Parece que este mapa no existe o te has salido de los límites del
-        servidor. Regresa a la base antes de que sea tarde.
-      </p>
-    </div>
-
-    {/* --- ACCIONES --- */}
-    <div class="flex flex-col sm:flex-row gap-4 mt-10 relative z-20">
-      <button
-        onclick="history.back()"
-        class="group px-6 py-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white font-bold flex items-center justify-center gap-2 transition-all hover:-translate-x-1"
-      >
-        <LucideArrowLeft
-          size={20}
-          className="text-white/50 group-hover:text-white transition-colors"
-        />
-        <span>Volver atrás</span>
-      </button>
-
-      <a
-        href="/"
-        class="group px-8 py-3 rounded-xl bg-white text-black hover:bg-purple-400 font-bold flex items-center justify-center gap-2 transition-all shadow-[0_0_20px_rgba(255,255,255,0.2)] hover:shadow-[0_0_30px_rgba(168,85,247,0.4)] hover:-translate-y-1"
-      >
-        <LucideHome size={20} />
-        <span>Ir al Inicio</span>
-      </a>
+    <div class="error-figure">
+      <div class="error-figure-glow" aria-hidden="true"></div>
+      <img
+        draggable="false"
+        src="/images/404-salto.webp"
+        alt="Personaje de bloque de diamante perdido"
+        width="512"
+        height="512"
+        fetchpriority="high"
+        class="error-figure-img"
+      />
     </div>
   </div>
 
-  {/* Decoración estilo Glitch/Código en el fondo */}
-  <div
-    class="absolute bottom-10 left-10 hidden md:block text-[10px] font-mono text-white/10 leading-tight select-none pointer-events-none text-left"
+  {/* Badge estilo home-badge */}
+  <div class="status-badge hero-in" style="--hero-delay:90ms">
+    <LucideCompass size={14} />
+    <span>Error de navegación</span>
+  </div>
+
+  {/* Título y copy */}
+  <h1 class="status-title font-anton hero-in" style="--hero-delay:170ms">
+    Te saliste del <span class="text-transparent bg-clip-text bg-linear-to-r from-violet-300 via-purple-300 to-cyan-300">mapa</span>
+  </h1>
+
+  <p class="status-description hero-in" style="--hero-delay:250ms">
+    Esta página no existe, cambió de lugar o te metiste en un bioma sin cargar.
+    Volvé a la base antes de que anochezca.
+  </p>
+
+  {/* Acciones */}
+  <div class="status-actions hero-in" style="--hero-delay:330ms">
+    <a href="/" class="status-btn-primary spring-press">
+      <span>Ir al inicio</span>
+      <LucideArrowRight size={17} />
+    </a>
+
+    <button
+      type="button"
+      onclick="history.back()"
+      class="status-btn-secondary spring-press"
+    >
+      <LucideArrowLeft size={16} />
+      <span>Volver atrás</span>
+    </button>
+  </div>
+
+  {/* Accesos rápidos sutiles */}
+  <nav
+    class="status-quick-links hero-in"
+    style="--hero-delay:410ms"
+    aria-label="Secciones principales"
   >
-    ERR_CONNECTION_LOST<br />
-    LOCATION: UNKNOWN_BIOME<br />
-    STATUS: CRITICAL<br />
-    TRY_RECONNECT...
-  </div>
-</Layout>
+    <span class="status-quick-label">O saltá directo a</span>
+    <div class="status-quick-list">
+      {
+        quickLinks.map((link) => (
+          <a href={link.href} class="status-quick-link">
+            {link.label}
+          </a>
+        ))
+      }
+    </div>
+  </nav>
+</StatusPageShell>
 
 <style>
-  @keyframes float {
-    0%,
-    100% {
-      transform: translateY(0px);
-    }
-    50% {
-      transform: translateY(-15px);
-    }
-  }
-  .animate-float {
-    animation: float 6s ease-in-out infinite;
+  .error-stage {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    max-width: 440px;
+    min-height: 210px;
+    margin-bottom: 18px;
   }
 
-  @keyframes pulse-slow {
+  .error-bg-code {
+    position: absolute;
+    inset: 50% auto auto 50%;
+    transform: translate(-50%, -50%);
+    font-size: clamp(8.5rem, 26vw, 14rem);
+    line-height: 0.9;
+    letter-spacing: -0.04em;
+    color: transparent;
+    background: linear-gradient(
+      180deg,
+      rgba(216, 180, 254, 0.14) 0%,
+      rgba(34, 211, 238, 0.04) 65%,
+      transparent 100%
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    user-select: none;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+
+  .error-figure {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    animation: figureFloat 6s ease-in-out infinite;
+  }
+
+  .error-figure-glow {
+    position: absolute;
+    width: 180px;
+    height: 180px;
+    border-radius: 999px;
+    background: radial-gradient(
+      circle,
+      rgba(34, 211, 238, 0.28) 0%,
+      rgba(139, 92, 246, 0.24) 48%,
+      transparent 72%
+    );
+    filter: blur(26px);
+    pointer-events: none;
+  }
+
+  .error-figure-img {
+    position: relative;
+    height: clamp(148px, 24vw, 206px);
+    width: auto;
+    object-fit: contain;
+    filter: drop-shadow(0 18px 34px rgba(139, 92, 246, 0.34))
+      drop-shadow(0 6px 18px rgba(34, 211, 238, 0.2));
+  }
+
+  .status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: #120b1f;
+    color: #d8b4fe;
+    font: 700 11px var(--font-rubik);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.07),
+      0 12px 30px -20px rgba(139, 92, 246, 0.85);
+  }
+
+  .status-title {
+    margin-top: 18px;
+    font-size: clamp(2.5rem, 6.2vw, 4.4rem);
+    line-height: 1.03;
+    letter-spacing: -0.01em;
+    text-transform: uppercase;
+    color: #fff;
+    text-wrap: balance;
+  }
+
+  .status-description {
+    margin-top: 16px;
+    max-width: 44ch;
+    font-family: var(--font-rubik);
+    font-weight: 350;
+    font-size: clamp(0.95rem, 1.8vw, 1.05rem);
+    line-height: 1.72;
+    color: rgba(255, 255, 255, 0.64);
+    text-wrap: pretty;
+  }
+
+  .status-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 30px;
+  }
+
+  .status-btn-primary {
+    position: relative;
+    overflow: hidden;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    border-radius: 999px;
+    padding: 13px 24px;
+    font: 500 13.5px var(--font-rubik);
+    color: #f6f0ff;
+    background: linear-gradient(
+      135deg,
+      rgba(139, 92, 246, 0.36),
+      rgba(168, 85, 247, 0.18)
+    );
+    border: 1px solid rgba(192, 132, 252, 0.54);
+    box-shadow:
+      0 14px 36px -16px rgba(139, 92, 246, 0.85),
+      inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    text-decoration: none;
+    transition:
+      background 0.25s ease,
+      border-color 0.25s ease,
+      transform 0.35s var(--ease-spring),
+      box-shadow 0.3s ease;
+  }
+  .status-btn-primary::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-130%) skewX(-18deg);
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgba(255, 255, 255, 0.3),
+      transparent
+    );
+    transition: transform 0.7s var(--ease-out-expo);
+    pointer-events: none;
+  }
+  .status-btn-primary:hover {
+    transform: translateY(-2px);
+    background: linear-gradient(
+      135deg,
+      rgba(168, 85, 247, 0.44),
+      rgba(139, 92, 246, 0.26)
+    );
+    border-color: #d8b4fe;
+    box-shadow:
+      0 20px 44px -16px rgba(139, 92, 246, 0.95),
+      inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  }
+  .status-btn-primary:hover::after {
+    transform: translateX(130%) skewX(-18deg);
+  }
+  .status-btn-primary svg {
+    transition: transform 0.35s var(--ease-spring);
+  }
+  .status-btn-primary:hover svg {
+    transform: translateX(3px);
+  }
+
+  .status-btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border-radius: 999px;
+    padding: 13px 22px;
+    font: 500 13.5px var(--font-rubik);
+    color: rgba(255, 255, 255, 0.78);
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    cursor: pointer;
+    transition:
+      background 0.25s ease,
+      border-color 0.25s ease,
+      color 0.25s ease,
+      transform 0.35s var(--ease-spring);
+  }
+  .status-btn-secondary:hover {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.2);
+    transform: translateY(-2px);
+  }
+  .status-btn-secondary svg {
+    transition: transform 0.35s var(--ease-spring);
+  }
+  .status-btn-secondary:hover svg {
+    transform: translateX(-3px);
+  }
+
+  .status-btn-primary:focus-visible,
+  .status-btn-secondary:focus-visible,
+  .status-quick-link:focus-visible {
+    outline: 2px solid #d8b4fe;
+    outline-offset: 3px;
+  }
+
+  .status-quick-links {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    margin-top: 26px;
+  }
+
+  .status-quick-label {
+    font-family: var(--font-rubik);
+    font-size: 11.5px;
+    color: rgba(255, 255, 255, 0.4);
+  }
+
+  .status-quick-list {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .status-quick-link {
+    font-family: var(--font-rubik);
+    font-size: 12px;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.62);
+    padding: 5px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    background: rgba(255, 255, 255, 0.02);
+    text-decoration: none;
+    transition:
+      color 0.2s ease,
+      border-color 0.2s ease,
+      background 0.2s ease;
+  }
+  .status-quick-link:hover {
+    color: #d8b4fe;
+    border-color: rgba(192, 132, 252, 0.3);
+    background: rgba(168, 85, 247, 0.1);
+  }
+
+  @keyframes figureFloat {
     0%,
     100% {
-      opacity: 0.1;
+      transform: translateY(0);
     }
     50% {
-      opacity: 0.2;
+      transform: translateY(-10px);
     }
   }
-  .animate-pulse-slow {
-    animation: pulse-slow 8s ease-in-out infinite;
+
+  @media (max-width: 520px) {
+    .error-stage {
+      min-height: 175px;
+    }
+    .status-actions {
+      width: 100%;
+      flex-direction: column;
+    }
+    .status-btn-primary,
+    .status-btn-secondary {
+      width: 100%;
+      max-width: 290px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .error-figure {
+      animation: none !important;
+    }
+    .status-btn-primary,
+    .status-btn-primary::after,
+    .status-btn-primary svg,
+    .status-btn-secondary,
+    .status-btn-secondary svg {
+      transition: none !important;
+    }
   }
 </style>

@@ -1,5 +1,5 @@
 ---
-import Layout from "../layouts/Layout.astro";
+import StatusPageShell from "@/components/StatusPageShell.astro";
 import {
   LucideConstruction,
   LucideAlertTriangle,
@@ -10,23 +10,32 @@ import {
 
 const { isMaintenanceMode } = Astro.locals;
 
-// Configuración dinámica
 const config = isMaintenanceMode
   ? {
-      theme: "yellow",
-      title: "Mantenimiento",
+      tone: "amber" as const,
+      title: "Mantenimiento - SaltoUruguayServer",
+      description:
+        "Estamos realizando mejoras en SaltoUruguayServer. Volvemos en un rato.",
+      badgeText: "Modo mantenimiento",
+      codeLabel: "MAINTENANCE_MODE_ACTIVE",
       icon: LucideConstruction,
-      glowColor: "bg-yellow-500/20",
-      textColor: "text-yellow-500",
-      borderColor: "border-yellow-500/20",
+      headingStart: "Volvemos",
+      headingAccent: "en un rato",
+      accentGradient: "from-amber-200 via-amber-300 to-orange-400",
+      copy: "Estamos aplicando ajustes y mejoras en el sitio. Nuestros gatos ingenieros ya están trabajando (y metiendo alguna siesta estratégica).",
     }
   : {
-      theme: "red",
-      title: "Error 500",
+      tone: "rose" as const,
+      title: "Error 500 - SaltoUruguayServer",
+      description:
+        "Ocurrió un error inesperado en los servidores de SaltoUruguayServer.",
+      badgeText: "Error interno del servidor",
+      codeLabel: "ERR_500_SERVER_FAILURE",
       icon: LucideAlertTriangle,
-      glowColor: "bg-red-500/20",
-      textColor: "text-red-500",
-      borderColor: "border-red-500/20",
+      headingStart: "Algo se",
+      headingAccent: "rompió",
+      accentGradient: "from-rose-300 via-rose-400 to-orange-400",
+      copy: "Hubo un cortocircuito en los servidores. El equipo de soporte felino ya está revisando qué pasó.",
     };
 
 const preload = [
@@ -38,176 +47,428 @@ const preload = [
 ];
 ---
 
-<Layout
+<StatusPageShell
   title={config.title}
+  description={config.description}
   preload={preload}
-  hideHeader
-  hideFooter
-  mainClassname="relative overflow-hidden min-h-dvh flex items-center justify-center"
+  tone={config.tone}
+  codeLabel={config.codeLabel}
 >
-  {/* --- FONDO AMBIENTAL --- */}
-  <div class="fixed inset-0 -z-10 bg-[#050505]">
-    <div
-      class="absolute inset-0 bg-[url('/images/pattern-grid.svg')] opacity-[0.03]"
-    >
-    </div>
-    {/* Glow ajustado para móvil (más pequeño) y desktop */}
-    <div
-      class={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[300px] h-[300px] md:w-[600px] md:h-[600px] ${config.glowColor} blur-[100px] md:blur-[150px] rounded-full pointer-events-none animate-pulse-slow`}
-    >
-    </div>
+  {/* Badge estilo home-badge */}
+  <div
+    class="status-badge hero-in"
+    data-tone={config.tone}
+    style="--hero-delay:0ms"
+  >
+    <config.icon size={14} />
+    <span>{config.badgeText}</span>
   </div>
 
+  {/* Ilustración enmarcada (respetando el cómic 500.webp) */}
   <div
-    class="w-full max-w-2xl px-6 py-12 flex flex-col items-center text-center relative z-10"
+    class="comic-stage hero-in"
+    data-tone={config.tone}
+    style="--hero-delay:100ms"
   >
-    {/* Badge de Estado */}
-    <div
-      class={`inline-flex items-center gap-2 px-3 py-1 md:px-4 md:py-1.5 rounded-full bg-[#0a0a0a] border ${config.borderColor} ${config.textColor} mb-6 md:mb-8 shadow-2xl animate-in fade-in slide-in-from-top-4 duration-700`}
-    >
-      <config.icon size={14} class="animate-pulse md:w-4 md:h-4" />
-      <span
-        class="text-[10px] md:text-xs font-bold tracking-[0.15em] uppercase font-rubik"
-      >
-        {isMaintenanceMode ? "En Mantenimiento" : "Error Crítico"}
-      </span>
-    </div>
-
-    {/* Imagen Principal Adaptable */}
-    <div
-      class="relative mb-8 md:mb-10 group animate-in zoom-in-95 duration-700 delay-150"
-    >
-      <div
-        class={`absolute inset-0 ${config.glowColor} blur-2xl rounded-full opacity-50 group-hover:opacity-80 transition-opacity`}
-      >
-      </div>
-
-      {/* Imagen más pequeña en móvil (h-32) y grande en desktop (sm:h-64) */}
+    <div class="comic-glow" aria-hidden="true"></div>
+    <div class="comic-frame">
+      <span class="comic-sheen" aria-hidden="true"></span>
       <img
         draggable="false"
         src="/images/500.webp"
-        alt="Estado del Sistema"
-        class="relative h-36 sm:h-52 md:h-64 w-auto object-contain drop-shadow-2xl grayscale-[0.2] group-hover:grayscale-0 transition-all duration-500"
+        alt="Gato sentado tranquilamente rodeado de llamas diciendo 'This is fine'"
+        width="700"
+        height="350"
+        fetchpriority="high"
+        class="comic-img"
       />
-
-      {/* Decoración flotante (Escalada para móvil) */}
-      <div
-        class="absolute -bottom-2 -right-2 md:-bottom-4 md:-right-4 bg-[#0a0a0a] border border-white/10 p-1.5 md:p-2 rounded-xl shadow-xl flex items-center gap-2 animate-bounce-slow scale-90 md:scale-100 origin-bottom-right"
-      >
-        <div class="bg-white/10 p-1 rounded-lg">
-          <LucideCat size={16} class="text-white md:w-5 md:h-5" />
-        </div>
-        <span
-          class="text-[9px] md:text-[10px] font-bold text-white/60 uppercase tracking-wide pr-1"
-          >Ingeniero</span
-        >
-      </div>
     </div>
 
-    {/* Textos Responsivos */}
-    <div
-      class="space-y-4 md:space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-700 delay-300 w-full"
-    >
-      <h1
-        class="text-4xl sm:text-5xl md:text-7xl font-anton text-white uppercase tracking-wide leading-none text-balance"
-      >
-        {
-          isMaintenanceMode ? (
-            <>
-              Volvemos <br class="sm:hidden" />{" "}
-              <span class={config.textColor}>Pronto</span>
-            </>
-          ) : (
-            <>
-              ¡Upps! <br class="sm:hidden" />{" "}
-              <span class={config.textColor}>Error</span>
-            </>
-          )
-        }
-      </h1>
-
-      <div class="max-w-md mx-auto space-y-4">
-        <div
-          class="hidden sm:block h-px w-24 bg-linear-to-r from-transparent via-white/20 to-transparent mx-auto"
-        >
-        </div>
-
-        <p
-          class="font-rubik text-base md:text-lg text-white/60 leading-relaxed text-pretty px-2"
-        >
-          {
-            isMaintenanceMode
-              ? "Estamos aplicando mejoras. Nuestros gatos ingenieros están trabajando duro (y tomando siestas)."
-              : "Hubo un cortocircuito en los servidores. El equipo de soporte felino ya está investigando."
-          }
-        </p>
-      </div>
-    </div>
-
-    {/* Botones de Acción (Full width en móvil) */}
-    <div
-      class="w-full sm:w-auto flex flex-col sm:flex-row gap-3 md:gap-4 mt-8 md:mt-10 animate-in fade-in slide-in-from-bottom-4 duration-700 delay-500"
-    >
-      {
-        !isMaintenanceMode && (
-          <button
-            onclick="window.location.reload()"
-            class="w-full sm:w-auto px-6 py-3.5 bg-white/5 hover:bg-white/10 border border-white/10 text-white rounded-xl font-bold flex items-center justify-center gap-2 transition-all active:scale-95"
-          >
-            <LucideRefreshCw size={18} />
-            Reintentar
-          </button>
-        )
-      }
-
-      <a
-        href="/"
-        class={`w-full sm:w-auto px-8 py-3.5 rounded-xl font-bold flex items-center justify-center gap-2 transition-all active:scale-95 shadow-lg ${
-          isMaintenanceMode
-            ? "bg-yellow-500 hover:bg-yellow-400 text-black shadow-yellow-500/20"
-            : "bg-white hover:bg-gray-200 text-black shadow-white/10"
-        }`}
-      >
-        <LucideHome size={18} />
-        {isMaintenanceMode ? "Ver Estado" : "Inicio"}
-      </a>
-    </div>
-
-    {/* Footer Técnico (Solo desktop o muy sutil) */}
-    <div
-      class="mt-8 md:absolute md:bottom-6 text-[9px] md:text-[10px] font-mono text-white/10 uppercase tracking-widest"
-    >
-      {isMaintenanceMode ? "MAINTENANCE_MODE_ACTIVE" : "ERR_500_SERVER_FAILURE"}
+    {/* Etiqueta flotante de equipo */}
+    <div class="engineer-pill" aria-hidden="true">
+      <span class="engineer-icon">
+        <LucideCat size={15} />
+      </span>
+      <span>Ingeniero de guardia</span>
     </div>
   </div>
-</Layout>
+
+  {/* Título y copy */}
+  <h1 class="status-title font-anton hero-in" style="--hero-delay:190ms">
+    {config.headingStart}{" "}
+    <span
+      class={`text-transparent bg-clip-text bg-linear-to-r ${config.accentGradient}`}
+    >
+      {config.headingAccent}
+    </span>
+  </h1>
+
+  <p class="status-description hero-in" style="--hero-delay:270ms">
+    {config.copy}
+  </p>
+
+  {/* Acciones */}
+  <div class="status-actions hero-in" style="--hero-delay:350ms">
+    <button
+      type="button"
+      onclick="window.location.reload()"
+      class="status-btn-primary spring-press"
+      data-tone={config.tone}
+    >
+      <LucideRefreshCw size={16} />
+      <span>{isMaintenanceMode ? "Volver a comprobar" : "Reintentar"}</span>
+    </button>
+
+    <a href="/" class="status-btn-secondary spring-press">
+      <LucideHome size={16} />
+      <span>Ir al inicio</span>
+    </a>
+  </div>
+</StatusPageShell>
 
 <style>
-  @keyframes bounce-slow {
+  .status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: #120b1f;
+    font: 700 11px var(--font-rubik);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    margin-bottom: 24px;
+  }
+  .status-badge[data-tone="amber"] {
+    color: #fcd34d;
+    border-color: rgba(251, 191, 36, 0.24);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.07),
+      0 12px 30px -20px rgba(245, 158, 11, 0.8);
+  }
+  .status-badge[data-tone="rose"] {
+    color: #fda4af;
+    border-color: rgba(251, 113, 133, 0.24);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.07),
+      0 12px 30px -20px rgba(244, 63, 94, 0.8);
+  }
+
+  /* ── Frame del cómic 500.webp ── */
+  .comic-stage {
+    position: relative;
+    width: 100%;
+    max-width: 520px;
+    margin-bottom: 28px;
+    --frame-glow: rgba(244, 63, 94, 0.24);
+    --frame-border: rgba(251, 113, 133, 0.24);
+    --engineer-accent: #fda4af;
+  }
+  .comic-stage[data-tone="amber"] {
+    --frame-glow: rgba(245, 158, 11, 0.24);
+    --frame-border: rgba(251, 191, 36, 0.26);
+    --engineer-accent: #fcd34d;
+  }
+
+  .comic-glow {
+    position: absolute;
+    inset: -16px;
+    border-radius: 28px;
+    background: radial-gradient(
+      ellipse at center,
+      var(--frame-glow) 0%,
+      rgba(139, 92, 246, 0.08) 55%,
+      transparent 76%
+    );
+    filter: blur(28px);
+    opacity: 0.78;
+    pointer-events: none;
+    transition: opacity 0.4s ease;
+  }
+  .comic-stage:hover .comic-glow {
+    opacity: 1;
+  }
+
+  .comic-frame {
+    position: relative;
+    padding: 8px;
+    border-radius: 20px;
+    border: 1px solid var(--frame-border);
+    background: linear-gradient(
+      145deg,
+      rgba(18, 11, 31, 0.86),
+      rgba(10, 7, 18, 0.92)
+    );
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow:
+      0 26px 64px -22px rgba(0, 0, 0, 0.85),
+      inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    transition:
+      transform 0.45s var(--ease-spring),
+      border-color 0.3s ease;
+  }
+  .comic-stage:hover .comic-frame {
+    transform: translateY(-3px);
+  }
+
+  .comic-sheen {
+    position: absolute;
+    top: 0;
+    left: 14%;
+    right: 14%;
+    height: 1px;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgba(255, 255, 255, 0.24),
+      transparent
+    );
+    pointer-events: none;
+  }
+
+  .comic-img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 13px;
+    object-fit: cover;
+  }
+
+  .engineer-pill {
+    position: absolute;
+    right: 12px;
+    bottom: -14px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px 6px 7px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: linear-gradient(
+      145deg,
+      rgba(18, 11, 31, 0.94),
+      rgba(10, 7, 18, 0.98)
+    );
+    box-shadow:
+      0 12px 30px -10px rgba(0, 0, 0, 0.85),
+      inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    font-family: var(--font-rubik);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: rgba(255, 255, 255, 0.8);
+    animation: engineerFloat 4.2s ease-in-out infinite;
+  }
+
+  .engineer-icon {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--engineer-accent);
+  }
+
+  /* ── Tipografía ── */
+  .status-title {
+    margin-top: 8px;
+    font-size: clamp(2.4rem, 6vw, 4.2rem);
+    line-height: 1.04;
+    letter-spacing: -0.01em;
+    text-transform: uppercase;
+    color: #fff;
+    text-wrap: balance;
+  }
+
+  .status-description {
+    margin-top: 16px;
+    max-width: 46ch;
+    font-family: var(--font-rubik);
+    font-weight: 350;
+    font-size: clamp(0.95rem, 1.8vw, 1.05rem);
+    line-height: 1.72;
+    color: rgba(255, 255, 255, 0.64);
+    text-wrap: pretty;
+  }
+
+  /* ── Acciones ── */
+  .status-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 30px;
+  }
+
+  .status-btn-primary {
+    position: relative;
+    overflow: hidden;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    border-radius: 999px;
+    padding: 13px 24px;
+    font: 500 13.5px var(--font-rubik);
+    cursor: pointer;
+    border-width: 1px;
+    border-style: solid;
+    transition:
+      background 0.25s ease,
+      border-color 0.25s ease,
+      transform 0.35s var(--ease-spring),
+      box-shadow 0.3s ease;
+  }
+  .status-btn-primary[data-tone="rose"] {
+    color: #fff1f2;
+    background: linear-gradient(
+      135deg,
+      rgba(244, 63, 94, 0.36),
+      rgba(190, 18, 60, 0.2)
+    );
+    border-color: rgba(251, 113, 133, 0.56);
+    box-shadow:
+      0 14px 36px -16px rgba(244, 63, 94, 0.85),
+      inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  }
+  .status-btn-primary[data-tone="rose"]:hover {
+    transform: translateY(-2px);
+    background: linear-gradient(
+      135deg,
+      rgba(244, 63, 94, 0.46),
+      rgba(190, 18, 60, 0.28)
+    );
+    border-color: #fda4af;
+    box-shadow:
+      0 20px 44px -16px rgba(244, 63, 94, 0.95),
+      inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  }
+  .status-btn-primary[data-tone="amber"] {
+    color: #fffbeb;
+    background: linear-gradient(
+      135deg,
+      rgba(245, 158, 11, 0.36),
+      rgba(217, 119, 6, 0.2)
+    );
+    border-color: rgba(251, 191, 36, 0.56);
+    box-shadow:
+      0 14px 36px -16px rgba(245, 158, 11, 0.85),
+      inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  }
+  .status-btn-primary[data-tone="amber"]:hover {
+    transform: translateY(-2px);
+    background: linear-gradient(
+      135deg,
+      rgba(245, 158, 11, 0.46),
+      rgba(217, 119, 6, 0.28)
+    );
+    border-color: #fde68a;
+    box-shadow:
+      0 20px 44px -16px rgba(245, 158, 11, 0.95),
+      inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  }
+  .status-btn-primary::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-130%) skewX(-18deg);
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgba(255, 255, 255, 0.28),
+      transparent
+    );
+    transition: transform 0.7s var(--ease-out-expo);
+    pointer-events: none;
+  }
+  .status-btn-primary:hover::after {
+    transform: translateX(130%) skewX(-18deg);
+  }
+  .status-btn-primary svg {
+    transition: transform 0.45s var(--ease-spring);
+  }
+  .status-btn-primary:hover svg {
+    transform: rotate(90deg);
+  }
+
+  .status-btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border-radius: 999px;
+    padding: 13px 22px;
+    font: 500 13.5px var(--font-rubik);
+    color: rgba(255, 255, 255, 0.78);
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    text-decoration: none;
+    transition:
+      background 0.25s ease,
+      border-color 0.25s ease,
+      color 0.25s ease,
+      transform 0.35s var(--ease-spring);
+  }
+  .status-btn-secondary:hover {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.2);
+    transform: translateY(-2px);
+  }
+
+  .status-btn-primary:focus-visible,
+  .status-btn-secondary:focus-visible {
+    outline: 2px solid #d8b4fe;
+    outline-offset: 3px;
+  }
+
+  @keyframes engineerFloat {
     0%,
     100% {
       transform: translateY(0);
     }
     50% {
-      transform: translateY(-8px);
+      transform: translateY(-5px);
     }
-  }
-  .animate-bounce-slow {
-    animation: bounce-slow 3s infinite ease-in-out;
   }
 
-  @keyframes pulse-slow {
-    0%,
-    100% {
-      opacity: 0.3;
-      transform: translate(-50%, -50%) scale(1);
+  @media (max-width: 520px) {
+    .comic-stage {
+      margin-bottom: 34px;
     }
-    50% {
-      opacity: 0.5;
-      transform: translate(-50%, -50%) scale(1.1);
+    .engineer-pill {
+      right: 50%;
+      transform: translateX(50%);
+      animation: none;
+      white-space: nowrap;
+    }
+    .status-actions {
+      width: 100%;
+      flex-direction: column;
+    }
+    .status-btn-primary,
+    .status-btn-secondary {
+      width: 100%;
+      max-width: 290px;
     }
   }
-  .animate-pulse-slow {
-    animation: pulse-slow 8s infinite ease-in-out;
+
+  @media (prefers-reduced-motion: reduce) {
+    .engineer-pill {
+      animation: none !important;
+    }
+    .comic-frame,
+    .comic-glow,
+    .status-btn-primary,
+    .status-btn-primary::after,
+    .status-btn-primary svg,
+    .status-btn-secondary {
+      transition: none !important;
+    }
   }
 </style>

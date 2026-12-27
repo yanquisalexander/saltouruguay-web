@@ -3,7 +3,7 @@ import { getSession } from "auth-astro/server";
 import { getSessionById } from "./utils/user";
 import { createHash, randomUUID } from "crypto";
 
-const ENABLE_MAINTENANCE = import.meta.env.MAINTENANCE_MODE === "true";
+const ENABLE_MAINTENANCE = true //import.meta.env.MAINTENANCE_MODE === "true";
 const BOT_REGEX = /googlebot|bingbot|slurp|duckduckbot|yandexbot|baiduspider/i;
 const PUBLIC_FILE_EXTS = /\.(jpg|jpeg|png|gif|svg|ico|css|js|woff|woff2|ttf|map|json)$/i;
 
@@ -124,7 +124,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
     // 4. MODO MANTENIMIENTO
     // Las peticiones API con tokens OAuth no se ven afectadas por el mantenimiento
     const hasBearerToken = request.headers.get('authorization')?.startsWith('Bearer ');
-    const isApiRequest = pathname.startsWith('/api/') || 
+    const isApiRequest = pathname.startsWith('/api/') ||
         hasBearerToken ||
         API_OAUTH_PATHS.some(path => pathname.startsWith(path));
 
