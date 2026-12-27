@@ -9,6 +9,11 @@ import {
 } from "@/lib/oauth";
 import { AVAILABLE_SCOPES, SCOPE_META } from "@/lib/oauth/scopes";
 import OAuthLayout from "@/layouts/OAuthLayout.astro";
+import {
+  LucideArrowRight,
+  LucideKeyRound,
+  LucideLock,
+} from "lucide-preact";
 
 const session = await getSession(Astro.request);
 
@@ -89,132 +94,580 @@ const getScopeMeta = (scope: string) => {
   const meta = (
     SCOPE_META as Record<
       string,
-      { name: string; description: string } | undefined
+      { name: string; description: string; icon: typeof LucideKeyRound } | undefined
     >
   )[scope];
-  return meta ?? { name: scope, description: "Scope" };
+  return meta ?? { name: scope, description: "Scope", icon: LucideKeyRound };
 };
 ---
 
-<OAuthLayout title={`Autorizar &mdash; ${client.name}`}>
-  <div id="loading-bar" class="absolute top-0 left-0 h-1 w-full bg-white/5 overflow-hidden hidden">
-    <div class="h-full bg-purple-500 animate-loading-bar"></div>
-  </div>
-
-  <header class="pt-6 pb-4 flex flex-col items-center">
-    <div class="flex items-center justify-between gap-6 mb-6">
-      <div class="relative group">
-        <div class="absolute inset-0 bg-blue-500/20 blur-xl rounded-full opacity-50 group-hover:opacity-80 transition-opacity"></div>
-        <img
-          src="/favicon.svg"
-          alt="SaltoUruguayServer"
-          class="relative size-16 object-contain drop-shadow-lg"
-        />
-      </div>
-
-      <div class="flex flex-col items-center gap-1 text-white/20">
-        <div class="flex gap-1 animate-pulse">
-          <div class="size-1.5 rounded-full bg-purple-500"></div>
-          <div class="size-1.5 rounded-full bg-purple-500/50"></div>
-          <div class="size-1.5 rounded-full bg-purple-500/20"></div>
-        </div>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-purple-500/50">
-          <path d="M5 12h14M12 5l7 7-7 7"/>
-        </svg>
-      </div>
-
-      <div class="relative group">
-        <div class="absolute inset-0 bg-purple-500/20 blur-xl rounded-full opacity-50 group-hover:opacity-80 transition-opacity"></div>
-        <img
-          src={client.icon ||
-            `https://ui-avatars.com/api/?name=${encodeURIComponent(client.name)}&background=random`}
-          alt={client.name}
-          class="relative size-16 object-contain rounded-full drop-shadow-lg"
-        />
-      </div>
-    </div>
-
-    <h2 class="text-lg font-anton text-white uppercase tracking-wide text-center">
-      <span class="text-purple-400">{client.name}</span> quiere acceder<br />a tu cuenta
-    </h2>
-  </header>
-
-  <div class="space-y-5">
-    <div class="flex items-center gap-3 bg-white/5 p-2 px-4 rounded-xl mx-auto w-full max-w-[280px]">
-      <span class="relative flex h-10 w-10 shrink-0 overflow-hidden rounded-full ring-2 ring-purple-500/30">
-        <img
-          class="aspect-square h-full w-full"
-          alt="Avatar"
-          src={session.user?.image ||
-            `https://ui-avatars.com/api/?name=${encodeURIComponent(session.user?.name || "U")}&background=random`}
-        />
-      </span>
-      <div class="min-w-0">
-        <p class="text-sm font-medium text-white truncate">{session.user?.name || "Usuario"}</p>
-        <p class="text-xs text-white/40 truncate">{session.user?.email}</p>
-      </div>
-    </div>
-
-    <p class="text-white/60 text-sm text-balance text-center max-w-[44ch] mx-auto leading-relaxed">
-      Al hacer clic en <strong class="text-white">"Autorizar"</strong> estás permitiendo a
-      <strong class="text-white">{client.name}</strong>:
-    </p>
-
-    <ul class="flex flex-col gap-2 mx-auto max-w-[44ch]">
-      {
-        scopes.map((s) => {
-          const meta = getScopeMeta(s);
-          return (
-            <li class="flex items-center gap-3 bg-white/5 rounded-xl px-4 py-3">
-              <span class="size-5 rounded-full bg-purple-500/20 flex items-center justify-center shrink-0">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" class="text-purple-400">
-                  <polyline points="20 6 9 17 4 12"/>
-                </svg>
-              </span>
-              <div class="flex flex-col">
-                <span class="text-sm font-medium text-white">{meta.name}</span>
-                <span class="text-xs text-white/40">{meta.description}</span>
-              </div>
-            </li>
-          );
-        })
+<OAuthLayout title={`Autorizar — ${client.name}`}>
+  <noscript>
+    <style>
+      .hero-in {
+        opacity: 1 !important;
+        transform: none !important;
+        animation: none !important;
       }
-    </ul>
+    </style>
+  </noscript>
 
-    <footer class="flex flex-col gap-2 pt-2">
-      <button
-        id="authorize"
-        data-client-id={clientId}
-        data-redirect-uri={redirectUri}
-        data-scope={scope}
-        data-state={state || ""}
-        data-code-challenge={codeChallenge || ""}
-        data-code-challenge-method={codeChallengeMethod || ""}
-        class="inline-flex items-center justify-center gap-2 rounded-xl text-sm font-bold h-11 px-6 w-full bg-purple-600 hover:bg-purple-500 active:bg-purple-700 text-white transition-all cursor-pointer shadow-lg shadow-purple-900/30"
-      >
-        Autorizar
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-          <path d="M5 12h14M12 5l7 7-7 7"/>
-        </svg>
-      </button>
-      <a
-        href={redirectUri}
-        class="inline-flex items-center justify-center gap-2 rounded-xl text-sm font-medium h-11 px-6 w-full text-white/40 hover:text-white/80 hover:bg-white/5 transition"
-      >
-        Cancelar
-      </a>
-    </footer>
+  {/* Barra de progreso superior (controlada por el script) */}
+  <div id="loading-bar" class="oauth-loading hidden" aria-hidden="true">
+    <div class="oauth-loading-bar"></div>
   </div>
+
+  {/* Conexión Salto → cliente solicitante */}
+  <div class="oa-connection hero-in" style="--hero-delay:0ms" aria-hidden="true">
+    <div class="oa-connection-glow"></div>
+
+    <span class="oa-node" data-node="salto">
+      <span class="oa-node-ring"></span>
+      <img
+        src="/favicon.svg"
+        alt=""
+        width="56"
+        height="56"
+        fetchpriority="high"
+        class="oa-node-logo"
+      />
+    </span>
+
+    <span class="oa-link">
+      <span class="oa-track"><span class="oa-beam"></span></span>
+      <span class="oa-dots"><span></span><span></span><span></span></span>
+    </span>
+
+    <span class="oa-node" data-node="client">
+      <span class="oa-node-ring"></span>
+      <img
+        src={client.icon ||
+          `https://ui-avatars.com/api/?name=${encodeURIComponent(client.name)}&background=random`}
+        alt=""
+        width="56"
+        height="56"
+        class="oa-node-logo oa-node-logo-client"
+      />
+    </span>
+  </div>
+
+  {/* Título */}
+  <h1 class="oa-title font-anton hero-in" style="--hero-delay:150ms">
+    <span class="text-purple-400">{client.name}</span> quiere acceder<br />a tu cuenta
+  </h1>
+
+  {/* Cuenta con sesión iniciada */}
+  <div class="oa-account hero-in" style="--hero-delay:230ms">
+    <span class="oa-avatar">
+      <img
+        alt="Avatar"
+        src={session.user?.image ||
+          `https://ui-avatars.com/api/?name=${encodeURIComponent(session.user?.name || "U")}&background=random`}
+      />
+    </span>
+    <span class="oa-account-text">
+      <span class="oa-account-name">{session.user?.name || "Usuario"}</span>
+      <span class="oa-account-email">{session.user?.email}</span>
+    </span>
+    <span class="oa-account-check" aria-hidden="true">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+        <polyline points="20 6 9 17 4 12" />
+      </svg>
+    </span>
+  </div>
+
+  <p class="oa-copy hero-in" style="--hero-delay:300ms">
+    Al hacer clic en <strong>"Autorizar"</strong> estás permitiendo a
+    <strong>{client.name}</strong>:
+  </p>
+
+  {/* Alcances solicitados */}
+  <ul class="oa-scopes hero-in" style="--hero-delay:370ms">
+    {
+      scopes.map((s) => {
+        const meta = getScopeMeta(s);
+        const Icon = meta.icon;
+        return (
+          <li class="oa-scope">
+            <span class="oa-scope-icon">
+              <Icon size={15} aria-hidden="true" />
+            </span>
+            <span class="oa-scope-text">
+              <span class="oa-scope-name">{meta.name}</span>
+              <span class="oa-scope-desc">{meta.description}</span>
+            </span>
+          </li>
+        );
+      })
+    }
+  </ul>
+
+  <p class="oa-note hero-in" style="--hero-delay:440ms">
+    <LucideLock size={13} aria-hidden="true" />
+    <span>Solo se compartirán los datos listados arriba.</span>
+  </p>
+
+  {/* Acciones */}
+  <footer class="oa-actions hero-in" style="--hero-delay:510ms">
+    <button
+      id="authorize"
+      data-client-id={clientId}
+      data-redirect-uri={redirectUri}
+      data-scope={scope}
+      data-state={state || ""}
+      data-code-challenge={codeChallenge || ""}
+      data-code-challenge-method={codeChallengeMethod || ""}
+      class="oa-btn-primary spring-press"
+    >
+      <span>Autorizar</span>
+      <LucideArrowRight size={16} aria-hidden="true" />
+    </button>
+    <a href={redirectUri} class="oa-btn-secondary spring-press">
+      <span>Cancelar</span>
+    </a>
+  </footer>
 </OAuthLayout>
 
 <style>
-  @keyframes loading-bar {
-    0% { width: 0%; transform: translateX(-100%); }
-    50% { width: 50%; }
-    100% { width: 100%; transform: translateX(100%); }
+  /* ── Barra de progreso ── */
+  .oauth-loading {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 3px;
+    background: rgba(255, 255, 255, 0.05);
+    overflow: hidden;
   }
-  .animate-loading-bar {
-    animation: loading-bar 1.5s infinite linear;
+  .oauth-loading-bar {
+    height: 100%;
+    width: 42%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, transparent, #c084fc, #9146ff, transparent);
+    animation: oaProgressSlide 1.5s ease-in-out infinite;
+  }
+
+  /* ── Conexión Salto → cliente ── */
+  .oa-connection {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+
+  .oa-connection-glow {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: min(300px, 80vw);
+    height: 120px;
+    transform: translate(-50%, -50%);
+    border-radius: 999px;
+    background: radial-gradient(
+      ellipse at center,
+      rgba(139, 92, 246, 0.16) 0%,
+      rgba(145, 70, 255, 0.06) 48%,
+      transparent 72%
+    );
+    filter: blur(30px);
+    opacity: 0.55;
+    pointer-events: none;
+  }
+
+  .oa-node {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 64px;
+    height: 64px;
+    --node-glow: rgba(139, 92, 246, 0.2);
+  }
+  .oa-node[data-node="client"] {
+    --node-glow: rgba(145, 70, 255, 0.24);
+  }
+
+  .oa-node-ring {
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    background: linear-gradient(
+      145deg,
+      rgba(18, 11, 31, 0.92),
+      rgba(10, 7, 18, 0.96)
+    );
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.08),
+      0 10px 24px -14px rgba(0, 0, 0, 0.75),
+      0 0 18px -10px var(--node-glow);
+    pointer-events: none;
+  }
+
+  .oa-node-logo {
+    position: relative;
+    z-index: 1;
+    width: 38px;
+    height: 38px;
+    object-fit: contain;
+    filter: drop-shadow(0 5px 12px rgba(0, 0, 0, 0.5));
+    animation: oaLogoFloat 5s ease-in-out infinite;
+  }
+  .oa-node-logo-client {
+    border-radius: 999px;
+    animation-delay: 0.9s;
+  }
+
+  .oa-link {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 7px;
+    color: rgba(196, 181, 253, 0.65);
+  }
+
+  .oa-track {
+    position: relative;
+    display: block;
+    width: 44px;
+    height: 2px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.09);
+    overflow: hidden;
+  }
+
+  .oa-beam {
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    background: linear-gradient(90deg, transparent, #c084fc, #9146ff, transparent);
+    transform: translateX(-100%);
+    animation: oaBeamSweep 1.6s ease-in-out infinite;
+  }
+
+  .oa-dots {
+    display: flex;
+    gap: 4px;
+  }
+  .oa-dots span {
+    width: 4px;
+    height: 4px;
+    border-radius: 999px;
+    background: #c084fc;
+    opacity: 0.25;
+    animation: oaDotPulse 1.4s ease-in-out infinite;
+  }
+  .oa-dots span:nth-child(2) {
+    animation-delay: 0.18s;
+  }
+  .oa-dots span:nth-child(3) {
+    animation-delay: 0.36s;
+  }
+
+  /* ── Título ── */
+
+  .oa-title {
+    margin-top: 14px;
+    font-size: clamp(0.95rem, 3.5vw, 1.05rem);
+    line-height: 1.3;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    text-align: center;
+    color: #fff;
+    overflow-wrap: anywhere;
+  }
+
+  /* ── Cuenta ── */
+  .oa-account {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    max-width: 300px;
+    margin: 16px auto 0;
+    padding: 8px 12px;
+    border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.04);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    text-align: left;
+  }
+
+  .oa-avatar {
+    position: relative;
+    display: block;
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+    overflow: hidden;
+    border-radius: 999px;
+    outline: 2px solid rgba(230, 126, 255, 0.35);
+    outline-offset: 0;
+  }
+  .oa-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .oa-account-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .oa-account-name {
+    font-family: var(--font-rubik);
+    font-size: 14px;
+    font-weight: 600;
+    color: #fff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .oa-account-email {
+    font-family: var(--font-rubik);
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.45);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .oa-account-check {
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    margin-left: auto;
+    flex-shrink: 0;
+    border-radius: 999px;
+    background: rgba(139, 92, 246, 0.22);
+    color: #d8b4fe;
+  }
+
+  .oa-copy {
+    margin: 14px auto 0;
+    max-width: 42ch;
+    font-family: var(--font-rubik);
+    font-size: 13.5px;
+    line-height: 1.6;
+    color: rgba(255, 255, 255, 0.62);
+    text-align: center;
+    text-wrap: pretty;
+  }
+  .oa-copy strong {
+    color: #fff;
+    font-weight: 600;
+  }
+
+  /* ── Alcances ── */
+  .oa-scopes {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 100%;
+    margin: 12px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .oa-scope {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    background: rgba(255, 255, 255, 0.03);
+    transition:
+      border-color 0.25s ease,
+      background 0.25s ease;
+  }
+  .oa-scope:hover {
+    border-color: rgba(192, 132, 252, 0.28);
+    background: rgba(168, 85, 247, 0.07);
+  }
+
+  .oa-scope-icon {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+    border-radius: 8px;
+    border: 1px solid rgba(192, 132, 252, 0.3);
+    background: rgba(139, 92, 246, 0.16);
+    color: #d8b4fe;
+  }
+
+  .oa-scope-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .oa-scope-name {
+    font-family: var(--font-rubik);
+    font-size: 13.5px;
+    font-weight: 600;
+    color: #fff;
+  }
+  .oa-scope-desc {
+    font-family: var(--font-rubik);
+    font-size: 12px;
+    line-height: 1.5;
+    color: rgba(255, 255, 255, 0.48);
+  }
+
+  .oa-note {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin: 10px 0 0;
+    font-family: var(--font-rubik);
+    font-size: 11.5px;
+    color: rgba(255, 255, 255, 0.42);
+    text-align: center;
+  }
+  .oa-note > svg {
+    flex-shrink: 0;
+    color: rgba(196, 181, 253, 0.6);
+  }
+
+  /* ── Acciones ── */
+  .oa-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 18px;
+  }
+
+  .oa-btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 42px;
+    padding: 10px 20px;
+    border-radius: 999px;
+    border: 1px solid rgba(192, 132, 252, 0.38);
+    background: rgba(139, 92, 246, 0.28);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    font: 500 13.5px var(--font-rubik);
+    color: #f6f0ff;
+    cursor: pointer;
+    transition:
+      background 0.2s ease,
+      border-color 0.2s ease,
+      opacity 0.2s ease;
+  }
+  .oa-btn-primary:hover:not(:disabled) {
+    background: rgba(139, 92, 246, 0.38);
+    border-color: rgba(216, 180, 254, 0.55);
+  }
+  .oa-btn-primary:disabled {
+    opacity: 0.7;
+    cursor: wait;
+  }
+  .oa-btn-primary:focus-visible,
+  .oa-btn-secondary:focus-visible {
+    outline: 2px solid #d8b4fe;
+    outline-offset: 3px;
+  }
+
+  .oa-btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 40px;
+    padding: 10px 18px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.03);
+    font: 500 13.5px var(--font-rubik);
+    color: rgba(255, 255, 255, 0.62);
+    text-decoration: none;
+    transition:
+      background 0.25s ease,
+      border-color 0.25s ease,
+      color 0.25s ease,
+      transform 0.35s var(--ease-spring);
+  }
+  .oa-btn-secondary:hover {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.16);
+  }
+
+  @keyframes oaProgressSlide {
+    0% {
+      transform: translateX(-110%);
+    }
+    100% {
+      transform: translateX(260%);
+    }
+  }
+
+  @keyframes oaBeamSweep {
+    0% {
+      transform: translateX(-100%);
+    }
+    100% {
+      transform: translateX(240%);
+    }
+  }
+
+  @keyframes oaDotPulse {
+    0%,
+    100% {
+      opacity: 0.25;
+      transform: scale(0.85);
+    }
+    50% {
+      opacity: 1;
+      transform: scale(1.15);
+    }
+  }
+
+  @keyframes oaLogoFloat {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-3px);
+    }
+  }
+
+  @media (max-width: 420px) {
+    .oa-node {
+      width: 56px;
+      height: 56px;
+    }
+    .oa-node-logo {
+      width: 32px;
+      height: 32px;
+    }
+    .oa-track {
+      width: 32px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .oa-node-logo,
+    .oa-beam,
+    .oa-dots span,
+    .oauth-loading-bar {
+      animation: none !important;
+    }
+    .oa-btn-primary,
+    .oa-btn-secondary,
+    .oa-scope {
+      transition: none !important;
+    }
   }
 </style>
 

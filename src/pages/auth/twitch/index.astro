@@ -1,133 +1,380 @@
 ---
-import Layout from "@/layouts/Layout.astro";
-import { getSession } from "auth-astro/server";
+import AuthShell from "@/components/auth/AuthShell.astro";
 import { LucideLoader2, LucideArrowRight } from "lucide-preact";
+import { getSession } from "auth-astro/server";
 
 const session = await getSession(Astro.request);
-console.log("Twitch auth init session:", session);
 
 if (session && session.user) {
   return Astro.redirect("/");
 }
 ---
 
-<Layout
-  title="Iniciando sesión..."
-  hideHeader
-  hideFooter
-  noindex
-  mainClassname="flex flex-col items-center justify-center min-h-dvh w-full relative overflow-hidden"
+<AuthShell
+  title="Iniciando sesión con Twitch..."
+  description="Conectá tu cuenta de Twitch para entrar a SaltoUruguayServer."
 >
-  {/* Fondo Ambiental */}
-  <div class="fixed inset-0 -z-10 bg-[#050505]">
-    <div
-      class="absolute inset-0 bg-[url('/images/pattern-grid.svg')] opacity-[0.03]"
-    >
-    </div>
-    <div
-      class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-purple-900/10 blur-[150px] rounded-full pointer-events-none"
-    >
-    </div>
-  </div>
+  <div
+    class="w-full max-w-md"
+    role="status"
+    aria-label="Conectando con Twitch"
+  >
+    {/* Visual de conexión: Salto → Twitch */}
+    <div class="connection hero-in" style="--hero-delay:0ms">
+      <div class="connection-glow" aria-hidden="true"></div>
 
-  {/* Contenedor de la Tarjeta */}
-  <div class="w-full max-w-md p-4 animate-in fade-in zoom-in-95 duration-500">
-    {/* Tarjeta de Conexión */}
-    <div
-      class="relative bg-[#0a0a0a] border border-white/10 rounded-3xl p-8 shadow-2xl shadow-purple-900/20 overflow-hidden"
-    >
-      {/* Efecto de carga superior */}
-      <div class="absolute top-0 left-0 h-1 w-full bg-white/5 overflow-hidden">
-        <div class="h-full bg-purple-500 animate-loading-bar"></div>
+      <div class="connection-node" data-node="salto">
+        <span class="connection-ring" aria-hidden="true"></span>
+        <img
+          src="/favicon.svg"
+          alt="SaltoUruguayServer"
+          width="64"
+          height="64"
+          fetchpriority="high"
+          class="connection-logo"
+        />
       </div>
 
-      {/* Visualización de Conexión */}
-      <div class="flex items-center justify-between mb-8 px-4">
-        {/* Logo Salto */}
-        <div class="relative group">
-          <div
-            class="absolute inset-0 bg-blue-500/20 blur-xl rounded-full opacity-50 group-hover:opacity-80 transition-opacity"
-          >
-          </div>
-          <img
-            src="/favicon.svg"
-            alt="SaltoUruguayServer"
-            class="relative size-16 object-contain drop-shadow-lg"
-          />
-        </div>
-
-        {/* Flechas Animadas */}
-        <div class="flex flex-col items-center gap-1 text-white/20">
-          <div class="flex gap-1 animate-pulse">
-            <div class="size-1.5 rounded-full bg-purple-500"></div>
-            <div class="size-1.5 rounded-full bg-purple-500/50"></div>
-            <div class="size-1.5 rounded-full bg-purple-500/20"></div>
-          </div>
-          <LucideArrowRight size={20} class="text-purple-500/50" />
-        </div>
-
-        {/* Logo Twitch (Imagen Original) */}
-        <div class="relative group">
-          <div
-            class="absolute inset-0 bg-purple-500/20 blur-xl rounded-full opacity-50 group-hover:opacity-80 transition-opacity"
-          >
-          </div>
-          <img
-            src="/twitch-icon.png"
-            alt="Twitch"
-            class="relative size-16 object-contain drop-shadow-lg"
-          />
-        </div>
+      <div class="connection-link" aria-hidden="true">
+        <span class="connection-track">
+          <span class="connection-beam"></span>
+        </span>
+        <span class="connection-dots">
+          <span></span><span></span><span></span>
+        </span>
+        <LucideArrowRight size={18} class="connection-arrow" />
       </div>
 
-      {/* Textos */}
-      <div class="text-center space-y-3">
-        <h1
-          class="text-2xl font-anton text-white uppercase tracking-wide flex items-center justify-center gap-2"
-        >
-          <LucideLoader2 size={24} class="animate-spin text-purple-500" />
-          Conectando...
-        </h1>
-
-        <div class="space-y-1">
-          <p class="text-white/80 font-bold text-sm">
-            Solicitando acceso a Twitch
-          </p>
-          <p
-            class="text-white/40 text-xs font-rubik max-w-xs mx-auto leading-relaxed"
-          >
-            Con tu cuenta podrás acceder a los beneficios exclusivos, votar en
-            los premios y participar en la comunidad.
-          </p>
-        </div>
+      <div class="connection-node" data-node="twitch">
+        <span class="connection-ring" aria-hidden="true"></span>
+        <img
+          src="/twitch-icon.png"
+          alt="Twitch"
+          width="64"
+          height="64"
+          fetchpriority="high"
+          class="connection-logo"
+        />
       </div>
     </div>
 
-    {/* Mensaje de ayuda sutil */}
-    <p
-      class="text-center mt-6 text-[10px] text-white/20 font-mono uppercase tracking-widest"
-    >
-      Redireccionando de forma segura
+    {/* Badge estilo home-badge */}
+    <div class="status-badge hero-in" style="--hero-delay:90ms">
+      <LucideLoader2 size={14} class="animate-spin" aria-hidden="true" />
+      <span>Iniciando sesión</span>
+    </div>
+
+    {/* Título y copy */}
+    <h1 class="auth-title font-anton hero-in" style="--hero-delay:170ms">
+      Conectando con<br />
+      <span class="text-transparent bg-clip-text bg-linear-to-r from-violet-300 via-purple-300 to-cyan-300">Twitch</span>
+    </h1>
+
+    <p class="auth-description hero-in" style="--hero-delay:250ms">
+      Solicitando acceso a tu cuenta de Twitch. Con ella podrás participar en
+      la comunidad, votar en los premios y acceder a tus beneficios.
     </p>
+
+    {/* Barra de progreso indeterminada */}
+    <div class="auth-progress hero-in" style="--hero-delay:330ms" aria-hidden="true">
+      <span class="auth-progress-bar"></span>
+    </div>
+
+    <p class="auth-hint hero-in" style="--hero-delay:410ms">
+      Redireccionando de forma segura…
+    </p>
+
+    <noscript>
+      <p class="auth-noscript">
+        Necesitás tener JavaScript activado para continuar con el inicio de
+        sesión. Si el problema persiste, cerrá esta ventana e intentá de nuevo
+        desde el sitio.
+      </p>
+    </noscript>
   </div>
-</Layout>
+</AuthShell>
 
 <style>
-  @keyframes loading-bar {
+  /* ── Visual de conexión ── */
+  .connection {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+
+  .connection-glow {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: min(420px, 90vw);
+    height: 190px;
+    transform: translate(-50%, -58%);
+    border-radius: 999px;
+    background: radial-gradient(
+      ellipse at center,
+      rgba(139, 92, 246, 0.3) 0%,
+      rgba(145, 70, 255, 0.12) 48%,
+      transparent 72%
+    );
+    filter: blur(26px);
+    pointer-events: none;
+  }
+
+  .connection-node {
+    position: relative;
+    display: grid;
+    place-items: center;
+    --node-glow: rgba(139, 92, 246, 0.38);
+  }
+  .connection-node[data-node="twitch"] {
+    --node-glow: rgba(145, 70, 255, 0.45);
+  }
+
+  .connection-ring {
+    position: absolute;
+    top: 0;
+    width: 92px;
+    height: 92px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    background: linear-gradient(
+      145deg,
+      rgba(18, 11, 31, 0.92),
+      rgba(10, 7, 18, 0.96)
+    );
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.09),
+      0 18px 40px -18px rgba(0, 0, 0, 0.85),
+      0 0 34px -8px var(--node-glow);
+    pointer-events: none;
+  }
+
+  .connection-logo {
+    position: relative;
+    z-index: 1;
+    width: 56px;
+    height: 56px;
+    margin: 18px;
+    object-fit: contain;
+    filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.55));
+    animation: logoFloat 5s ease-in-out infinite;
+  }
+  .connection-node[data-node="twitch"] .connection-logo {
+    animation-delay: 0.9s;
+  }
+
+  .connection-link {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 7px;
+    color: rgba(196, 181, 253, 0.65);
+  }
+
+  .connection-track {
+    position: relative;
+    display: block;
+    width: 64px;
+    height: 2px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.09);
+    overflow: hidden;
+  }
+
+  .connection-beam {
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      #c084fc,
+      #9146ff,
+      transparent
+    );
+    transform: translateX(-100%);
+    animation: beamSweep 1.6s ease-in-out infinite;
+  }
+
+  .connection-dots {
+    display: flex;
+    gap: 5px;
+  }
+  .connection-dots span {
+    width: 5px;
+    height: 5px;
+    border-radius: 999px;
+    background: #c084fc;
+    opacity: 0.25;
+    animation: dotPulse 1.4s ease-in-out infinite;
+  }
+  .connection-dots span:nth-child(2) {
+    animation-delay: 0.18s;
+  }
+  .connection-dots span:nth-child(3) {
+    animation-delay: 0.36s;
+  }
+
+  .connection-arrow {
+    animation: arrowNudge 1.6s ease-in-out infinite;
+  }
+
+  /* ── Badge, título y copy ── */
+  .status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 20px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: #120b1f;
+    color: #d8b4fe;
+    font: 700 11px var(--font-rubik);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.07),
+      0 12px 30px -20px rgba(139, 92, 246, 0.85);
+  }
+
+  .auth-title {
+    margin-top: 18px;
+    font-size: clamp(2.3rem, 7vw, 3.4rem);
+    line-height: 1.05;
+    letter-spacing: -0.01em;
+    text-transform: uppercase;
+    color: #fff;
+    text-wrap: balance;
+  }
+
+  .auth-description {
+    margin: 16px auto 0;
+    max-width: 42ch;
+    font-family: var(--font-rubik);
+    font-weight: 350;
+    font-size: clamp(0.95rem, 1.8vw, 1.03rem);
+    line-height: 1.72;
+    color: rgba(255, 255, 255, 0.64);
+    text-wrap: pretty;
+  }
+
+  /* ── Progreso indeterminado ── */
+  .auth-progress {
+    position: relative;
+    width: min(260px, 72vw);
+    height: 4px;
+    margin: 28px auto 0;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.07);
+    overflow: hidden;
+  }
+
+  .auth-progress-bar {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 42%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, transparent, #c084fc, #9146ff, transparent);
+    animation: progressSlide 1.5s ease-in-out infinite;
+  }
+
+  .auth-hint {
+    margin-top: 14px;
+    font-family: var(--font-rubik);
+    font-size: 11.5px;
+    letter-spacing: 0.06em;
+    color: rgba(255, 255, 255, 0.38);
+    text-transform: uppercase;
+  }
+
+  .auth-noscript {
+    margin-top: 18px;
+    font-family: var(--font-rubik);
+    font-size: 13px;
+    line-height: 1.6;
+    color: rgba(253, 164, 175, 0.85);
+  }
+
+  @keyframes beamSweep {
     0% {
-      width: 0%;
       transform: translateX(-100%);
     }
-    50% {
-      width: 50%;
-    }
     100% {
-      width: 100%;
-      transform: translateX(100%);
+      transform: translateX(240%);
     }
   }
-  .animate-loading-bar {
-    animation: loading-bar 1.5s infinite linear;
+
+  @keyframes dotPulse {
+    0%,
+    100% {
+      opacity: 0.25;
+      transform: scale(0.85);
+    }
+    50% {
+      opacity: 1;
+      transform: scale(1.15);
+    }
+  }
+
+  @keyframes arrowNudge {
+    0%,
+    100% {
+      transform: translateX(0);
+      opacity: 0.65;
+    }
+    50% {
+      transform: translateX(4px);
+      opacity: 1;
+    }
+  }
+
+  @keyframes logoFloat {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-4px);
+    }
+  }
+
+  @keyframes progressSlide {
+    0% {
+      left: -42%;
+    }
+    100% {
+      left: 100%;
+    }
+  }
+
+  @media (max-width: 420px) {
+    .connection-track {
+      width: 40px;
+    }
+    .connection-ring {
+      width: 80px;
+      height: 80px;
+    }
+    .connection-logo {
+      width: 48px;
+      height: 48px;
+      margin: 16px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .connection-logo,
+    .connection-beam,
+    .connection-dots span,
+    .connection-arrow,
+    .auth-progress-bar {
+      animation: none !important;
+    }
   }
 </style>
 

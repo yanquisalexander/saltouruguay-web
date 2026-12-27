@@ -1,0 +1,143 @@
+---
+import Layout from "@/layouts/Layout.astro";
+
+interface Props {
+  title: string;
+  description?: string;
+  tone?: "violet" | "rose";
+}
+
+const { title, description, tone = "violet" } = Astro.props;
+---
+
+<Layout
+  title={title}
+  description={description}
+  hideHeader
+  hideFooter
+  noindex
+  mainClassname="relative flex min-h-dvh w-full items-center justify-center overflow-hidden px-5 py-10 sm:px-6"
+>
+  <noscript>
+    <style>
+      .hero-in {
+        opacity: 1 !important;
+        transform: none !important;
+        animation: none !important;
+      }
+    </style>
+  </noscript>
+
+  {/* Fondo propio del flujo auth (popup): resplandor centrado + grilla suave */}
+  <div class="auth-backdrop" data-tone={tone} aria-hidden="true">
+    <div class="auth-glow-primary"></div>
+    <div class="auth-glow-secondary"></div>
+    <div class="auth-grid"></div>
+    <div class="auth-vignette"></div>
+  </div>
+
+  <section class="relative z-10 flex w-full max-w-md flex-col items-center text-center">
+    <slot />
+  </section>
+</Layout>
+
+<style>
+  .auth-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+    background: #060109;
+    --glow-primary: rgba(145, 70, 255, 0.26);
+    --glow-secondary: rgba(139, 92, 246, 0.14);
+    --grid-dot: rgba(196, 181, 253, 0.2);
+  }
+  .auth-backdrop[data-tone="rose"] {
+    --glow-primary: rgba(244, 63, 94, 0.22);
+    --glow-secondary: rgba(139, 92, 246, 0.12);
+    --grid-dot: rgba(253, 164, 175, 0.18);
+  }
+
+  .auth-glow-primary {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: min(640px, 120vw);
+    height: min(480px, 70vh);
+    border-radius: 999px;
+    transform: translate(-50%, -50%);
+    background: radial-gradient(
+      ellipse at center,
+      var(--glow-primary) 0%,
+      rgba(124, 58, 237, 0.06) 48%,
+      transparent 72%
+    );
+    filter: blur(40px);
+    opacity: 0.9;
+    animation: authGlowPulse 7s ease-in-out infinite;
+  }
+
+  .auth-glow-secondary {
+    position: absolute;
+    bottom: -30%;
+    left: 50%;
+    width: min(560px, 110vw);
+    height: min(320px, 45vh);
+    border-radius: 999px;
+    transform: translateX(-50%);
+    background: radial-gradient(
+      ellipse at center,
+      var(--glow-secondary) 0%,
+      transparent 70%
+    );
+    filter: blur(48px);
+    opacity: 0.8;
+  }
+
+  .auth-grid {
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(var(--grid-dot) 1px, transparent 1px);
+    background-size: 26px 26px;
+    opacity: 0.4;
+    -webkit-mask-image: radial-gradient(
+      ellipse 58% 52% at 50% 50%,
+      black,
+      transparent 74%
+    );
+    mask-image: radial-gradient(
+      ellipse 58% 52% at 50% 50%,
+      black,
+      transparent 74%
+    );
+  }
+
+  .auth-vignette {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+      ellipse 90% 80% at 50% 50%,
+      transparent 55%,
+      rgba(3, 2, 6, 0.55) 100%
+    );
+  }
+
+  @keyframes authGlowPulse {
+    0%,
+    100% {
+      opacity: 0.78;
+      transform: translate(-50%, -50%) scale(1);
+    }
+    50% {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1.06);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .auth-glow-primary {
+      animation: none !important;
+    }
+  }
+</style>

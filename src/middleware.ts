@@ -3,7 +3,7 @@ import { getSession } from "auth-astro/server";
 import { getSessionById } from "./utils/user";
 import { createHash, randomUUID } from "crypto";
 
-const ENABLE_MAINTENANCE = true //import.meta.env.MAINTENANCE_MODE === "true";
+const ENABLE_MAINTENANCE = import.meta.env.MAINTENANCE_MODE === "true";
 const BOT_REGEX = /googlebot|bingbot|slurp|duckduckbot|yandexbot|baiduspider/i;
 const PUBLIC_FILE_EXTS = /\.(jpg|jpeg|png|gif|svg|ico|css|js|woff|woff2|ttf|map|json)$/i;
 

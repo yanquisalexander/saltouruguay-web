@@ -3,9 +3,10 @@ import "@/assets/styles/global.css";
 
 export interface Props {
   title: string;
+  tone?: "violet" | "rose";
 }
 
-const { title } = Astro.props;
+const { title, tone = "violet" } = Astro.props;
 ---
 
 <!doctype html>
@@ -17,17 +18,174 @@ const { title } = Astro.props;
     <title>{title}</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   </head>
-  <body class="bg-[#050505] text-white font-rubik antialiased">
-    <div class="fixed inset-0 -z-10">
-      <div class="absolute inset-0 bg-[url('/images/pattern-grid.svg')] opacity-[0.03]"></div>
-      <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-purple-900/10 blur-[150px] rounded-full pointer-events-none"></div>
+  <body class="text-white font-rubik antialiased">
+    {/* Fondo aislado para pantallas de consentimiento OAuth (sin UI del sitio) */}
+    <div class="oauth-backdrop" data-tone={tone} aria-hidden="true">
+      <div class="oauth-aurora"></div>
+      <div class="oauth-aurora-secondary"></div>
+      <div class="oauth-grid"></div>
     </div>
-    <main class="mx-auto flex justify-center items-center min-h-screen h-full px-4">
-      <div class="w-full max-w-md p-4 animate-in fade-in zoom-in-95 duration-500">
-        <div class="relative bg-[#0a0a0a] border border-white/5 rounded-2xl p-5 md:border-white/10 md:rounded-3xl md:p-8 shadow-2xl shadow-purple-900/20 overflow-hidden">
-          <slot />
-        </div>
+
+    <main class="oauth-main">
+      <div class="oauth-card">
+        <span class="oauth-card-sheen" aria-hidden="true"></span>
+        <slot />
       </div>
     </main>
   </body>
 </html>
+
+<style>
+  body {
+    background: #060109;
+  }
+
+  .oauth-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+    --aurora-primary: rgba(139, 92, 246, 0.26);
+    --aurora-secondary: rgba(124, 58, 237, 0.12);
+    --grid-dot: rgba(196, 181, 253, 0.22);
+  }
+  .oauth-backdrop[data-tone="rose"] {
+    --aurora-primary: rgba(244, 63, 94, 0.2);
+    --aurora-secondary: rgba(139, 92, 246, 0.12);
+    --grid-dot: rgba(253, 164, 175, 0.18);
+  }
+
+  .oauth-aurora {
+    position: absolute;
+    top: -18%;
+    left: 50%;
+    width: min(900px, 140vw);
+    height: min(560px, 75vh);
+    border-radius: 999px;
+    transform: translateX(-50%);
+    background: radial-gradient(
+      ellipse at center,
+      var(--aurora-primary) 0%,
+      rgba(124, 58, 237, 0.06) 46%,
+      transparent 72%
+    );
+    filter: blur(44px);
+    opacity: 0.62;
+    animation: oauthAurora 9s ease-in-out infinite;
+  }
+
+  .oauth-aurora-secondary {
+    position: absolute;
+    bottom: -26%;
+    left: 50%;
+    width: min(720px, 115vw);
+    height: min(400px, 52vh);
+    border-radius: 999px;
+    transform: translateX(-50%);
+    background: radial-gradient(
+      ellipse at center,
+      var(--aurora-secondary) 0%,
+      transparent 70%
+    );
+    filter: blur(52px);
+    opacity: 0.55;
+    animation: oauthAurora 12s ease-in-out infinite reverse;
+  }
+
+  .oauth-grid {
+    position: absolute;
+    inset: 0 -6vw;
+    background-image: radial-gradient(var(--grid-dot) 1px, transparent 1px);
+    background-size: 26px 26px;
+    opacity: 0.3;
+    -webkit-mask-image: radial-gradient(
+      ellipse 62% 58% at 50% 42%,
+      black,
+      transparent 74%
+    );
+    mask-image: radial-gradient(
+      ellipse 62% 58% at 50% 42%,
+      black,
+      transparent 74%
+    );
+  }
+
+  .oauth-main {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100dvh;
+    padding: 40px 16px;
+  }
+
+  .oauth-card {
+    position: relative;
+    width: 100%;
+    max-width: 28rem;
+    padding: 28px 24px 24px;
+    border-radius: 24px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: linear-gradient(
+      160deg,
+      rgba(18, 11, 31, 0.88),
+      rgba(10, 7, 18, 0.96)
+    );
+    backdrop-filter: blur(16px) saturate(150%);
+    -webkit-backdrop-filter: blur(16px) saturate(150%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.07),
+      0 24px 54px -24px rgba(0, 0, 0, 0.8);
+    overflow: hidden;
+    animation: oauthCardIn 0.55s var(--ease-out-expo) both;
+  }
+
+  .oauth-card-sheen {
+    position: absolute;
+    top: 0;
+    left: 14%;
+    right: 14%;
+    height: 1px;
+    border-radius: 999px;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgba(255, 255, 255, 0.22),
+      transparent
+    );
+    pointer-events: none;
+  }
+
+  @keyframes oauthAurora {
+    0%,
+    100% {
+      opacity: 0.74;
+      transform: translateX(-50%) scale(1);
+    }
+    50% {
+      opacity: 1;
+      transform: translateX(-50%) scale(1.06);
+    }
+  }
+
+  @keyframes oauthCardIn {
+    from {
+      opacity: 0;
+      transform: translateY(14px) scale(0.99);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .oauth-aurora,
+    .oauth-aurora-secondary,
+    .oauth-card {
+      animation: none !important;
+    }
+  }
+</style>
