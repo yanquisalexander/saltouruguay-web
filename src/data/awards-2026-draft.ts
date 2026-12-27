@@ -52,7 +52,7 @@ export const AWARDS_2026_DRAFT: DraftCategory[] = [
     categoryName: "Streamer destacado",
     isNew: false,
     nominees: [
-      { slug: "shadowmax", displayName: "shadowmax" },
+      { slug: "shadowmaxuy", displayName: "shadowmaxuy" },
       { slug: "donmostacho", displayName: "DonMostacho" },
       { slug: "alexbritos47", displayName: "alexbritos47" },
       { slug: "valeriamjj", displayName: "Valeria" },
@@ -71,8 +71,8 @@ export const AWARDS_2026_DRAFT: DraftCategory[] = [
       { slug: "girl_gamer0__", displayName: "girl_gamer0__" },
       { slug: "charly7", displayName: "Charly" },
       { slug: "alexitoo_uy", displayName: "Alexitoo" },
-      { slug: "brad", displayName: "brad" },
-      { slug: "queen", displayName: "Queen" },
+      { slug: "bradterra", displayName: "Brad Terra" },
+      { slug: "queen_judith", displayName: "Queen Judith" },
     ],
   },
   {
@@ -81,12 +81,12 @@ export const AWARDS_2026_DRAFT: DraftCategory[] = [
     isNew: false,
     nominees: [
       { slug: "lettodina", displayName: "lettodina" },
-      { slug: "midori", displayName: "Midori" },
+      { slug: "m1dorito", displayName: "m1dorito" },
       { slug: "yosoysecond", displayName: "YoSoySecond" },
-      { slug: "lachunni", displayName: "lachunni", twitchSkipped: true },
+      { slug: "lachunnii", displayName: "lachunnii" },
       { slug: "lizfix94", displayName: "lizfix94" },
       { slug: "airinsitaa", displayName: "airinsitaa" },
-      { slug: "cuervoking", displayName: "cuervoking" },
+      { slug: "cuervolking", displayName: "cuervolking" },
     ],
   },
   {
@@ -108,7 +108,7 @@ export const AWARDS_2026_DRAFT: DraftCategory[] = [
     categoryName: "Más tryhard",
     isNew: false,
     nominees: [
-      { slug: "thiagcd_modific", displayName: "thiagcd (modific)", twitchSkipped: true },
+      { slug: "thiagcd", displayName: "thiagcd" },
       { slug: "zfredezdexgame", displayName: "zfredezdexgame" },
       { slug: "garl1x", displayName: "garl1x" },
       { slug: "itzherlan", displayName: "Itzherlan" },
@@ -141,7 +141,7 @@ export const AWARDS_2026_DRAFT: DraftCategory[] = [
       { slug: "yunsker", displayName: "yunsker" },
       { slug: "juliantoloza7", displayName: "juliantoloza7" },
       { slug: "boyfriendarg2004", displayName: "boyfriendarg2004" },
-      { slug: "leuhanwav", displayName: "LeuhanWAV", twitchSkipped: true },
+      { slug: "leuhan_mp3", displayName: "leuhan_mp3" },
       { slug: "plaxs331", displayName: "plaxs331" },
       { slug: "nawuel_gd", displayName: "nawuel_gd" },
     ],
@@ -172,6 +172,7 @@ export const AWARDS_2026_DRAFT: DraftCategory[] = [
       { slug: "ssl4y", displayName: "ssl4y" },
       { slug: "slaven_rip_leon_leolee", displayName: "slaven_rip_leon_leolee" },
       { slug: "nenemalo2509", displayName: "nenemalo2509" },
+      { slug: "presstart_x", displayName: "PresStart_x" },
     ],
   },
   {
