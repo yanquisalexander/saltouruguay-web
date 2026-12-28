@@ -20,6 +20,7 @@ const username = session?.user?.username ?? null;
 const displayName = session?.user?.name ?? null;
 const avatar = session?.user?.image ?? null;
 const twitchId = session?.user?.twitchId ?? null;
+console.log("[wrapped] sesión: username=", username, "twitchId=", twitchId, "user.id=", session?.user?.id);
 
 // Contenido 2026 sin Awards: clips del año del canal (los más vistos) + emotes.
 // MP4 propio: 1º vía oficial (helix/clips/downloads, portrait > landscape),

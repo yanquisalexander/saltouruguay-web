@@ -975,8 +975,10 @@ export default function WrappedExperience(props: Props) {
   }, [reduced]);
 
   /* Música de fondo (track nuevo según seed): arranca con el primer tap.
-     Si el archivo todavía no está en el CDN, el botón se oculta solo.
-     En un clip baja el volumen y al salir lo restaura (sin cortes de audio). */
+     Si el archivo asignado no existe, cae a wrapped-cinema.mp3 y si ninguno
+     existe, el botón se oculta solo. En un clip baja el volumen. */
+  const MUSIC_FALLBACKS = ["wrapped-cinema.mp3", "wrapped-gala.mp3", "wrapped-pulse.mp3"];
+
   useEffect(() => {
     if (!started) {
       audioRef.current?.pause();
@@ -984,13 +986,31 @@ export default function WrappedExperience(props: Props) {
     }
     if (!audioRef.current) {
       const soundBase = import.meta.env.DEV ? "/sounds/" : CDN_PREFIX;
-      const audio = new Audio(`${soundBase}${cutRef.current.music.src}`);
-      audio.loop = true;
-      audio.volume = 0.3;
-      audio.preload = "auto";
-      audio.addEventListener("error", () => setMusicReady(false), { once: true });
-      audio.addEventListener("canplay", () => setMusicReady(true), { once: true });
-      audioRef.current = audio;
+      const tryTrack = (src: string): HTMLAudioElement | null => {
+        const audio = new Audio(`${soundBase}${src}`);
+        audio.loop = true;
+        audio.volume = 0.3;
+        audio.preload = "auto";
+        let resolved = false;
+        const onCanPlay = () => { if (!resolved) { resolved = true; setMusicReady(true); } };
+        const onError = () => {
+          if (!resolved) {
+            resolved = true;
+            const next = MUSIC_FALLBACKS.find((s) => s !== src);
+            if (next) {
+              const fb = tryTrack(next);
+              if (fb) audioRef.current = fb;
+            } else {
+              setMusicReady(false);
+            }
+          }
+        };
+        audio.addEventListener("canplay", onCanPlay, { once: true });
+        audio.addEventListener("error", onError, { once: true });
+        return audio;
+      };
+      const first = tryTrack(cutRef.current.music.src);
+      audioRef.current = first;
     }
     const audio = audioRef.current;
     if (musicOn) {

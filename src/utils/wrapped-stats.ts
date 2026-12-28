@@ -93,6 +93,8 @@ export async function getWrappedUserStats(
 
   // 1) Eventos propios procesados (follows, subs, cheers, raids, etc.)
   const numericTwitchId = twitchId ? Number(twitchId) : null;
+  console.log("[wrapped-stats] twitchId:", twitchId, "-> numeric:", numericTwitchId, "username:", username, "year:", year);
+
   if (numericTwitchId && !Number.isNaN(numericTwitchId)) {
     try {
       const start = new Date(Date.UTC(year, 0, 1));
@@ -111,6 +113,8 @@ export async function getWrappedUserStats(
           ),
         )
         .groupBy(TwitchProcessedEventsTable.eventType);
+
+      console.log("[wrapped-stats] eventos encontrados:", rows.length, Object.fromEntries(rows.map((r) => [r.eventType, Number(r.count)])));
 
       for (const r of rows) {
         result.eventsByType[r.eventType] = Number(r.count);
