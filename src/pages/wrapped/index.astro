@@ -4,39 +4,64 @@ import "@/assets/styles/global.css";
 import "@fontsource/anton";
 import "@fontsource-variable/rubik";
 import WrappedExperience from "@/components/wrapped/WrappedExperience";
-import { WRAPPED_YEAR, type WrappedClip } from "@/lib/wrapped";
-import { getClipVideoUrl, getClipsDownloadUrls, getWrappedClips } from "@/utils/twitch-event-clips";
+import { WRAPPED_YEAR, type WrappedClip, type WrappedEmote, type WrappedStats } from "@/lib/wrapped";
+import { getClipsDownloadUrls, getClipsVideoUrlsGraphql, getWrappedClips } from "@/utils/twitch-event-clips";
+import { getChannelEmotes } from "@/utils/twitch-emotes";
+import { getWrappedUserStats } from "@/utils/wrapped-stats";
 
 export const prerender = false;
 
 const latestYear = WRAPPED_YEAR;
 
 // Seed estable: el username de la sesión. Mismo usuario ⇒ mismo Wrapped siempre.
+// El nombre, @usuario y foto salen de la sesión actual (Twitch).
 const session = await getSession(Astro.request);
 const username = session?.user?.username ?? null;
+const displayName = session?.user?.name ?? null;
+const avatar = session?.user?.image ?? null;
+const twitchId = session?.user?.twitchId ?? null;
 
-// Contenido 2026 sin Awards: clips del año del canal (los más vistos).
-// MP4 por la vía oficial (helix/clips/downloads, portrait > landscape);
-// si no hay grant de editor, fallback a og:video y luego al embed.
+// Contenido 2026 sin Awards: clips del año del canal (los más vistos) + emotes.
+// MP4 propio: 1º vía oficial (helix/clips/downloads, portrait > landscape),
+// 2º vía GraphQL público (ShareClipRenderStatus, sin scopes). El embed
+// queda solo como último fallback.
+// Emotes: Helix /chat/emotes (app token, cache 12 h); si falla, la experiencia
+// sigue andando sin stickers.
 let clips: WrappedClip[] = [];
 try {
   const raw = await getWrappedClips(WRAPPED_YEAR, 12);
   const downloads = await getClipsDownloadUrls(raw.map((c) => c.slug));
-  clips = await Promise.all(
-    raw.map(async (c, i) => ({
-      slug: c.slug,
-      title: c.title,
-      creatorName: c.creatorName,
-      thumbnailUrl: c.thumbnailUrl,
-      url: c.url,
-      durationSeconds: c.durationSeconds,
-      videoUrl:
-        downloads.get(c.slug) ??
-        (i < 6 ? ((await getClipVideoUrl(c.slug)) ?? undefined) : undefined),
-    })),
-  );
+  const missingDownloads = raw.filter((c) => !downloads.has(c.slug)).map((c) => c.slug);
+  const graphql = await getClipsVideoUrlsGraphql(missingDownloads);
+  clips = raw.map((c) => ({
+    slug: c.slug,
+    title: c.title,
+    creatorName: c.creatorName,
+    thumbnailUrl: c.thumbnailUrl,
+    url: c.url,
+    durationSeconds: c.durationSeconds,
+    videoUrl: downloads.get(c.slug) ?? graphql.get(c.slug),
+  }));
 } catch {
   clips = [];
+}
+
+let emotes: WrappedEmote[] = [];
+try {
+  console.log("[wrapped] fetching emotes...");
+  emotes = (await getChannelEmotes(36)).map((e) => ({ name: e.name, url: e.url }));
+  console.log("[wrapped] emotes loaded:", emotes.length);
+  if (emotes.length === 0) console.warn("[wrapped] No se cargaron emotes del canal.");
+} catch (e) {
+  emotes = [];
+  console.error("[wrapped] Error cargando emotes del canal:", e);
+}
+
+let stats: WrappedStats = { eventsByType: {}, chatMessages: null, totalChannelMessages: null, uniqueChatters: null, subMonths: null, bits: null };
+try {
+  stats = await getWrappedUserStats(twitchId, username, WRAPPED_YEAR);
+} catch {
+  stats = { eventsByType: {}, chatMessages: null, totalChannelMessages: null, uniqueChatters: null };
 }
 ---
 
@@ -59,7 +84,15 @@ try {
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   </head>
   <body class="bg-[#030308] text-white antialiased">
-    <WrappedExperience client:only="preact" username={username} clips={clips} />
+    <WrappedExperience
+      client:only="preact"
+      username={username}
+      displayName={displayName}
+      avatar={avatar}
+      clips={clips}
+      emotes={emotes}
+      stats={stats}
+    />
     <noscript>
       <p style="padding:2rem;font-family:sans-serif">
         Salto Wrapped necesita JavaScript para reproducir la experiencia.

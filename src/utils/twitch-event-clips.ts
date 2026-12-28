@@ -1,6 +1,7 @@
 import { SALTO_BROADCASTER_ID } from "@/config";
-import { appApiClient, appAuthProvider } from "@/lib/Twitch";
+import { appApiClient } from "@/lib/Twitch";
 import { TWITCH_CLIENT_ID } from "astro:env/server";
+import { getAppAccessToken } from "@/utils/twitch-app-token";
 import cacheService from "@/services/cache";
 
 const WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -25,7 +26,7 @@ export type EventClip = {
 
 // En desarrollo se usa el canal de prueba, igual que en LiveStream.astro.
 const getBroadcasterId = () =>
-  import.meta.env.DEV ? "277624494" : SALTO_BROADCASTER_ID;
+  SALTO_BROADCASTER_ID;
 
 async function fetchWindow(
   broadcasterId: string,
@@ -206,7 +207,7 @@ export async function getClipsDownloadUrls(slugs: string[]): Promise<Map<string,
   if (missing.length === 0) return result;
 
   try {
-    const token = await appAuthProvider.getAccessToken();
+    const token = await getAppAccessToken();
     const params = new URLSearchParams({
       editor_id: broadcasterId,
       broadcaster_id: broadcasterId,
@@ -231,6 +232,86 @@ export async function getClipsDownloadUrls(slugs: string[]): Promise<Map<string,
         await clipsCache.set(`twitch:clip-dl:v1:${item.clip_id}`, url, 6 * 60 * 60);
       }
     }
+    return result;
+  } catch {
+    return result;
+  }
+}
+
+/**
+ * MP4 vía GraphQL público de Twitch (la misma ruta que usa yt-dlp):
+ * persisted query `ShareClipRenderStatus` → playbackAccessToken + assets
+ * landscape/portrait con `videoQualities[].sourceURL`. Sin OAuth ni scopes:
+ * funciona para cualquier clip público. El token caduca rápido (cache 1 h).
+ * Nunca lanza. Verificado en vivo contra gql.twitch.tv.
+ */
+const TWITCH_WEB_CLIENT_ID = "ue6666qo983tsx6so1t0vnawi233wa";
+const SHARE_CLIP_HASH = "2db6a3b20eabf510bd3cf465ae2408834b59eb6b8af89ca73ab1486cacecfb63";
+
+export async function getClipsVideoUrlsGraphql(slugs: string[]): Promise<Map<string, string>> {
+  const result = new Map<string, string>();
+  const ids = [...new Set(slugs.filter((s) => s && /^[\w-]+$/.test(s)))].slice(0, 10);
+  if (ids.length === 0) return result;
+
+  const missing: string[] = [];
+  for (const slug of ids) {
+    const cached = await clipsCache.get<string>(`twitch:clip-gql:v1:${slug}`);
+    if (cached) result.set(slug, cached);
+    else missing.push(slug);
+  }
+  if (missing.length === 0) return result;
+
+  try {
+    const ops = missing.map((slug) => ({
+      operationName: "ShareClipRenderStatus",
+      variables: { slug },
+      extensions: { persistedQuery: { version: 1, sha256Hash: SHARE_CLIP_HASH } },
+    }));
+    const res = await fetch("https://gql.twitch.tv/gql", {
+      method: "POST",
+      headers: {
+        "Content-Type": "text/plain;charset=UTF-8",
+        "Client-Id": TWITCH_WEB_CLIENT_ID,
+      },
+      body: JSON.stringify(ops),
+    });
+    if (!res.ok) return result;
+
+    const json = (await res.json()) as {
+      data?: {
+        clip?: {
+          playbackAccessToken?: { value?: string; signature?: string };
+          assets?: {
+            aspectRatio?: number;
+            videoQualities?: { quality?: string; sourceURL?: string }[];
+          }[];
+        };
+      };
+    }[];
+    if (!Array.isArray(json)) return result;
+
+    json.forEach(async (entry, idx) => {
+      const clip = entry?.data?.clip;
+      const token = clip?.playbackAccessToken;
+      if (!clip || !token?.value || !token?.signature) return;
+
+      // assets[0] = landscape, assets[1] = portrait (cuando existe)
+      const asset = clip.assets?.[1]?.videoQualities?.length ? clip.assets[1] : clip.assets?.[0];
+      const qualities = asset?.videoQualities ?? [];
+      const best = [...qualities].sort(
+        (a, b) => (parseInt(b.quality ?? "0", 10) || 0) - (parseInt(a.quality ?? "0", 10) || 0),
+      )[0];
+      if (!best?.sourceURL) return;
+
+      const url = new URL(best.sourceURL);
+      url.searchParams.set("sig", token.signature);
+      url.searchParams.set("token", token.value);
+      const finalUrl = url.toString();
+      result.set(missing[idx], finalUrl);
+      void clipsCache.set(`twitch:clip-gql:v1:${missing[idx]}`, finalUrl, 60 * 60);
+    });
+    // Las respuestas de cache se escriben en segundo plano; el resultado en
+    // memoria ya quedó poblado de forma síncrona arriba vía forEach.
     return result;
   } catch {
     return result;

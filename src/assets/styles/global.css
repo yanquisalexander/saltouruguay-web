@@ -574,8 +574,72 @@
     will-change: opacity, transform, filter;
   }
 
+  /* Intro cinemática del Wrapped (estilo presentación SaltoAwards) */
+  @keyframes wr-cine-in {
+    0% { opacity: 0; transform: translateY(18px) scale(0.97); filter: blur(10px); }
+    100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+  }
+  .wr-cine-in {
+    animation: wr-cine-in 0.8s var(--ease-out-expo) both;
+  }
+  @keyframes wr-progress-fill {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
+  }
+  .wr-progress-fill {
+    transform-origin: left center;
+    animation-name: wr-progress-fill;
+    animation-timing-function: linear;
+    animation-fill-mode: forwards;
+  }
+  @keyframes wr-float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-9px); }
+  }
+  .wr-float {
+    animation: wr-float 5s ease-in-out infinite;
+  }
+  @keyframes wr-cine-ring {
+    0% { opacity: 0.5; transform: scale(0.85); }
+    100% { opacity: 0; transform: scale(1.4); }
+  }
+  .wr-cine-ring {
+    animation: wr-cine-ring 3.4s var(--ease-out-expo) infinite;
+  }
+  @keyframes wr-cine-halo {
+    0%, 100% { opacity: 0.72; transform: scale(1); }
+    50% { opacity: 1; transform: scale(1.06); }
+  }
+  .wr-cine-halo {
+    animation: wr-cine-halo 5.5s ease-in-out infinite;
+  }
+  @keyframes wr-dust {
+    0%, 100% { opacity: 0; transform: translateY(0) translateX(0); }
+    20%, 80% { opacity: var(--dust-op, 0.35); }
+    50% { transform: translateY(-28px) translateX(8px); }
+  }
+  .wr-dust {
+    position: absolute;
+    border-radius: 9999px;
+    pointer-events: none;
+    background: radial-gradient(circle, #fff7df 0%, var(--wr-b, #e5be6a) 65%, transparent 100%);
+    animation-name: wr-dust;
+    animation-timing-function: ease-in-out;
+    animation-iteration-count: infinite;
+  }
+  @keyframes wr-emote-pop {
+    0% { opacity: 0; transform: scale(0.35) translateY(16px) rotate(var(--rot, 0deg)); }
+    62% { opacity: 1; transform: scale(1.12) translateY(0) rotate(var(--rot, 0deg)); }
+    100% { opacity: 1; transform: scale(1) translateY(0) rotate(var(--rot, 0deg)); }
+  }
+  .wr-emote-pop {
+    animation: wr-emote-pop 0.72s var(--ease-spring) both;
+    animation-delay: calc(var(--i, 0) * 85ms + 160ms);
+  }
+
   @media (prefers-reduced-motion: reduce) {
-    .wr-kenburns, .wr-rise, .wr-letterbox-top, .wr-letterbox-bottom, .wr-grain, .wr-fade-in, .wr-fade-out {
+    .wr-kenburns, .wr-rise, .wr-letterbox-top, .wr-letterbox-bottom, .wr-grain, .wr-fade-in, .wr-fade-out,
+    .wr-cine-in, .wr-float, .wr-cine-ring, .wr-cine-halo, .wr-dust, .wr-emote-pop {
       animation: none !important;
       opacity: 1 !important;
       filter: none !important;
