@@ -1,46 +1,714 @@
 ---
-import Layout from '@/layouts/Layout.astro';
-import { getSession } from 'auth-astro/server';
-import { SALTO_BROADCASTER_ID } from '@/config';
-import { EXTENDED_TWITCH_SCOPES, setupEventSub } from '@/lib/Twitch';
+import Layout from "@/layouts/Layout.astro";
+import { getSession } from "auth-astro/server";
+import { SALTO_BROADCASTER_ID } from "@/config";
+import { EXTENDED_TWITCH_SCOPES, setupEventSub } from "@/lib/Twitch";
+import { getLinkedAccount } from "@/lib/linked-accounts";
+import {
+  LucideAlertTriangle,
+  LucideCheck,
+  LucideClapperboard,
+  LucideClock,
+  LucideMessageSquare,
+  LucideRadio,
+  LucideRefreshCw,
+  LucideShieldCheck,
+  LucideTrophy,
+} from "lucide-preact";
 
 const session = await getSession(Astro.request);
 if (!session) return Astro.redirect('/auth/twitch');
-if (session.user.twitchId !== SALTO_BROADCASTER_ID) return new Response(null, { status: 403 });
+
+const isChannelAccount = session.user.twitchId === SALTO_BROADCASTER_ID;
+
+// Scopes que Twitch nos concedió la última vez que se autorizó la cuenta
+// del canal (se persisten en el login, ver auth.config.mjs). `null` =
+// todavía no lo sabemos: hay que reconectar para verificarlo.
+const grantedScopes: string[] | null =
+  typeof session.user.id === "number"
+    ? ((await getLinkedAccount(session.user.id, "twitch")?.catch(() => null))?.scopes ?? null)
+    : null;
+
+const missingScopes = grantedScopes
+  ? EXTENDED_TWITCH_SCOPES.filter((s) => !grantedScopes.includes(s))
+  : EXTENDED_TWITCH_SCOPES;
+const isReady = grantedScopes !== null && missingScopes.length === 0;
+const clipsScopeMissing = !grantedScopes?.includes("channel:manage:clips");
+
+type BenefitState = "granted" | "missing" | "unknown";
+const benefits: {
+  icon: typeof LucideRadio;
+  title: string;
+  description: string;
+  scopes: string[];
+  badge?: string;
+}[] = [
+  {
+    icon: LucideRadio,
+    title: "Avisos de suscripciones en vivo",
+    description: "Nos enteramos al instante cuando alguien se suscribe al canal.",
+    scopes: ["channel:read:subscriptions", "moderator:read:followers"],
+  },
+  {
+    icon: LucideTrophy,
+    title: "Logros para la comunidad",
+    description: "Las suscripciones acumuladas suman logros y reconocimientos.",
+    scopes: ["user:read:subscriptions", "bits:read"],
+  },
+  {
+    icon: LucideClapperboard,
+    title: "Clips oficiales del canal",
+    description: "Descargamos los clips para usarlos en experiencias como el Wrapped, con video propio.",
+    scopes: ["channel:manage:clips"],
+    badge: "Nuevo",
+  },
+  {
+    icon: LucideMessageSquare,
+    title: "Chat del canal",
+    description: "La cuenta puede responder en el chat cuando la plataforma lo necesita.",
+    scopes: ["channel:bot", "user:bot", "user:read:chat"],
+  },
+];
+const benefitState = (b: (typeof benefits)[number]): BenefitState =>
+  !grantedScopes ? "unknown" : b.scopes.every((s) => grantedScopes.includes(s)) ? "granted" : "missing";
+
 let registered = false;
 let registrationFailed = false;
 if (Astro.url.searchParams.get('authorized') === '1') {
     try { await setupEventSub(); registered = true; }
     catch { registrationFailed = true; }
 }
+
+const accountName = session.user.name || session.user.username || "Cuenta de Twitch";
+const accountHandle = session.user.username ? `@${session.user.username}` : null;
+const accountAvatar = session.user.image || "/favicon.svg";
 ---
-<Layout title="Autorizar eventos de Twitch" noindex>
-    <section class="max-w-xl mx-auto py-20 font-rubik">
-        <h1 class="font-anton text-3xl text-white uppercase">Eventos del canal</h1>
-        <p class="mt-5 text-sm text-white/70 leading-relaxed">Conectá la cuenta de SaltoUruguayServer para recibir los avisos de suscripción del chat y reconocer los logros por meses acumulados.</p>
-        {registered && <p class="mt-5 text-green-300" role="status">Twitch aceptó las suscripciones del canal. Si alguna es nueva, debe completar la verificación del webhook.</p>}
-        {registrationFailed && <p class="mt-5 text-amber-300" role="alert">No se pudo completar el registro. Autorizá los permisos de la cuenta del canal y volvé a intentarlo.</p>}
-        <button type="button" id="authorize-channel-events" data-scopes={EXTENDED_TWITCH_SCOPES.join(' ')} class="mt-7 px-5 py-3 rounded-full border border-purple-400/40 bg-purple-500/10 text-purple-100">Autorizar con Twitch</button>
-        <p id="eventsub-auth-error" class="mt-4 text-sm text-rose-300" role="alert" hidden>No se pudo iniciar la autorización. Volvé a intentarlo.</p>
-    </section>
+
+<Layout
+  title="Conectar la cuenta del canal — SaltoUruguayServer"
+  description="Autorizá a SaltoUruguayServer a usar la cuenta oficial del canal de Twitch."
+  hideHeader
+  hideFooter
+  noindex
+  mainClassname="relative flex min-h-dvh w-full items-center justify-center overflow-hidden px-5 py-10 sm:px-6"
+>
+  <noscript>
+    <style>
+      .hero-in { opacity: 1 !important; transform: none !important; animation: none !important; }
+    </style>
+  </noscript>
+
+  {/* Fondo propio del flujo auth: resplandor centrado + grilla suave */}
+  <div class="auth-backdrop" aria-hidden="true">
+    <div class="auth-glow-primary"></div>
+    <div class="auth-glow-secondary"></div>
+    <div class="auth-grid"></div>
+    <div class="auth-vignette"></div>
+  </div>
+
+  <section class="relative z-10 flex w-full max-w-md flex-col items-center text-center md:max-w-5xl">
+  <div class="auth-grid-layout w-full" role="status">
+    <div class="auth-left">
+    {/* Visual de conexión: logo de Salto → avatar de la cuenta */}
+    <div class="connection hero-in" style="--hero-delay:0ms">
+      <div class="connection-glow" aria-hidden="true"></div>
+
+      <div class="connection-node" data-node="salto">
+        <span class="connection-ring" aria-hidden="true"></span>
+        <img
+          src="/favicon.svg"
+          alt="Logo de SaltoUruguayServer"
+          width="64"
+          height="64"
+          fetchpriority="high"
+          class="connection-logo"
+        />
+      </div>
+
+      <div class="connection-link" aria-hidden="true">
+        <span class="connection-track"><span class="connection-beam"></span></span>
+        <span class="connection-dots"><span></span><span></span><span></span></span>
+        <LucideShieldCheck size={16} class="connection-shield" />
+      </div>
+
+      <div class="connection-node" data-node="cuenta">
+        <span class="connection-ring" aria-hidden="true"></span>
+        <img
+          src={accountAvatar}
+          alt={`Foto de perfil de ${accountName}`}
+          width="64"
+          height="64"
+          fetchpriority="high"
+          class="connection-avatar"
+        />
+      </div>
+    </div>
+
+    {/* Cuenta detectada */}
+    <div class="hero-in mt-4" style="--hero-delay:80ms">
+      <p class="account-name">{accountName}</p>
+      {accountHandle && <p class="account-handle">{accountHandle}</p>}
+      <p class:list={["account-chip", isChannelAccount ? "is-channel" : "is-other"]}>
+        {isChannelAccount ? (
+          <>
+            <LucideCheck size={12} aria-hidden="true" />
+            <span>Es la cuenta oficial del canal</span>
+          </>
+        ) : (
+          <>
+            <LucideAlertTriangle size={12} aria-hidden="true" />
+            <span>Esta no es la cuenta del canal: Twitch te va a pedir elegir la correcta</span>
+          </>
+        )}
+      </p>
+    </div>
+
+    {/* Badge + título */}
+    <div class="status-badge hero-in" style="--hero-delay:150ms">
+      <LucideShieldCheck size={14} aria-hidden="true" />
+      <span>Cuenta del canal · Twitch</span>
+    </div>
+
+    <h1 class="auth-title font-anton hero-in" style="--hero-delay:220ms">
+      Conectá el canal con<br />
+      <span class="text-transparent bg-clip-text bg-linear-to-r from-violet-300 via-purple-300 to-cyan-300">SaltoUruguayServer</span>
+    </h1>
+
+    <p class="auth-description hero-in" style="--hero-delay:300ms">
+      Al autorizar, Twitch le permite a la plataforma usar la cuenta oficial
+      del canal. Solo se pide una vez y sirve para lo de abajo: nada se publica
+      en tu nombre y podés revocar el acceso cuando quieras desde Twitch.
+    </p>
+
+    {/* Resultado de la autorización anterior */}
+    {registered && (
+      <p class="auth-banner is-success hero-in" style="--hero-delay:360ms" role="status">
+        <LucideCheck size={16} aria-hidden="true" />
+        <span>¡Listo! Twitch aceptó la conexión y el canal quedó escuchando suscripciones en vivo.</span>
+      </p>
+    )}
+    {registrationFailed && (
+      <p class="auth-banner is-error hero-in" style="--hero-delay:360ms" role="alert">
+        <LucideAlertTriangle size={16} aria-hidden="true" />
+        <span>No pudimos completar la conexión. Revisá los permisos de abajo y volvé a intentarlo.</span>
+      </p>
+    )}
+    </div>
+
+    <div class="auth-right">
+    {/* Qué permite esta autorización */}
+    <div class="permissions hero-in" style="--hero-delay:380ms">
+      <p class="permissions-title">Qué va a poder hacer SaltoUruguayServer</p>
+      <ul>
+        {benefits.map((b) => {
+          const state = benefitState(b);
+          const Icon = b.icon;
+          return (
+            <li>
+              <span class="permission-icon" aria-hidden="true"><Icon size={17} /></span>
+              <span class="permission-text">
+                <span class="permission-name">
+                  {b.title}
+                  {b.badge && <span class="permission-badge">{b.badge}</span>}
+                </span>
+                <span class="permission-desc">{b.description}</span>
+              </span>
+              <span
+                class:list={["permission-state", `is-${state}`]}
+                title={state === "granted" ? "Permiso activo" : state === "missing" ? "Falta autorizar" : "Todavía no verificado"}
+              >
+                {state === "granted" && <LucideCheck size={15} aria-label="Permiso activo" />}
+                {state === "missing" && <LucideAlertTriangle size={15} aria-label="Falta autorizar" />}
+                {state === "unknown" && <LucideClock size={15} aria-label="Sin verificar" />}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+
+    {/* Acción */}
+    <div class="hero-in" style="--hero-delay:460ms">
+      <button
+        type="button"
+        id="authorize-channel-events"
+        data-scopes={EXTENDED_TWITCH_SCOPES.join(' ')}
+        class:list={["auth-btn-connection", "spring-press", isReady ? "is-secondary" : "is-primary"]}
+      >
+        <LucideRefreshCw size={16} aria-hidden="true" />
+        <span>{isReady ? "Todo listo · Reconectar igualmente" : "Conectar cuenta del canal"}</span>
+      </button>
+
+      <p class="auth-hint">
+        {isReady
+          ? "Los permisos ya están al día. Reconectar solo sirve si Twitch actualizó tu sesión."
+          : clipsScopeMissing && grantedScopes
+            ? "Falta el permiso nuevo para descargar clips: al reconectar, Twitch te lo va a pedir."
+            : "Si ya habías conectado antes, reconectá una vez para activar el permiso de clips."}
+      </p>
+      <p id="eventsub-auth-error" class="auth-error" role="alert" hidden>
+        No pudimos abrir la ventana de Twitch. Volvé a intentarlo en unos segundos.
+      </p>
+    </div>
+    </div>
+  </div>
+  </section>
 </Layout>
-<script>
-    import { signIn } from 'auth-astro/client';
-    function setupAuthorization() {
-        const button = document.querySelector<HTMLButtonElement>('#authorize-channel-events');
-        if (!button || button.dataset.bound) return;
-        button.dataset.bound = 'true';
-        button.addEventListener('click', async () => {
-            button.disabled = true;
-            try {
-                const options = { prefix: '/api/auth', callbackUrl: new URL('/auth/twitch/eventsub?authorized=1', location.origin).href };
-                await signIn('twitch', options, { scope: button.dataset.scopes!, force_verify: 'true' });
-            } catch {
-                document.querySelector<HTMLElement>('#eventsub-auth-error')!.hidden = false;
-                button.disabled = false;
-            }
-        });
+
+<style>
+  /* ── Fondo auth: resplandor centrado + grilla suave ── */
+  .auth-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+    background: #060109;
+    --glow-primary: rgba(145, 70, 255, 0.26);
+    --glow-secondary: rgba(139, 92, 246, 0.14);
+    --grid-dot: rgba(196, 181, 253, 0.2);
+  }
+  .auth-glow-primary {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: min(640px, 120vw);
+    height: min(480px, 70vh);
+    border-radius: 999px;
+    transform: translate(-50%, -50%);
+    background: radial-gradient(ellipse at center, var(--glow-primary) 0%, rgba(124, 58, 237, 0.06) 48%, transparent 72%);
+    filter: blur(40px);
+    opacity: 0.9;
+    animation: authGlowPulse 7s ease-in-out infinite;
+  }
+  .auth-glow-secondary {
+    position: absolute;
+    bottom: -30%;
+    left: 50%;
+    width: min(560px, 110vw);
+    height: min(320px, 45vh);
+    border-radius: 999px;
+    transform: translateX(-50%);
+    background: radial-gradient(ellipse at center, var(--glow-secondary) 0%, transparent 70%);
+    filter: blur(48px);
+    opacity: 0.8;
+  }
+  .auth-grid {
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(var(--grid-dot) 1px, transparent 1px);
+    background-size: 26px 26px;
+    opacity: 0.4;
+    -webkit-mask-image: radial-gradient(ellipse 58% 52% at 50% 50%, black, transparent 74%);
+    mask-image: radial-gradient(ellipse 58% 52% at 50% 50%, black, transparent 74%);
+  }
+  .auth-vignette {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse 90% 80% at 50% 50%, transparent 55%, rgba(3, 2, 6, 0.55) 100%);
+  }
+  @keyframes authGlowPulse {
+    0%, 100% { opacity: 0.78; transform: translate(-50%, -50%) scale(1); }
+    50% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .auth-glow-primary { animation: none !important; }
+  }
+
+  /* ── Visual de conexión: logo de Salto → avatar de la cuenta ── */
+  .connection {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+  .connection-glow {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: min(420px, 90vw);
+    height: 190px;
+    transform: translate(-50%, -58%);
+    border-radius: 999px;
+    background: radial-gradient(ellipse at center, rgba(139, 92, 246, 0.3) 0%, rgba(145, 70, 255, 0.12) 48%, transparent 72%);
+    filter: blur(26px);
+    pointer-events: none;
+  }
+  .connection-node {
+    position: relative;
+    display: grid;
+    place-items: center;
+    --node-glow: rgba(139, 92, 246, 0.38);
+  }
+  .connection-node[data-node="cuenta"] { --node-glow: rgba(145, 70, 255, 0.45); }
+  .connection-ring {
+    position: absolute;
+    top: 0;
+    width: 92px;
+    height: 92px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    background: linear-gradient(145deg, rgba(18, 11, 31, 0.92), rgba(10, 7, 18, 0.96));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 18px 40px -18px rgba(0, 0, 0, 0.85), 0 0 34px -8px var(--node-glow);
+    pointer-events: none;
+  }
+  .connection-logo {
+    position: relative;
+    z-index: 1;
+    width: 56px;
+    height: 56px;
+    margin: 18px;
+    object-fit: contain;
+    filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.55));
+    animation: logoFloat 5s ease-in-out infinite;
+  }
+  .connection-avatar {
+    position: relative;
+    z-index: 1;
+    width: 56px;
+    height: 56px;
+    margin: 18px;
+    border-radius: 999px;
+    object-fit: cover;
+    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.55);
+    animation: logoFloat 5s ease-in-out infinite;
+    animation-delay: 0.9s;
+  }
+  .connection-link {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 7px;
+    color: rgba(196, 181, 253, 0.65);
+  }
+  .connection-track {
+    position: relative;
+    display: block;
+    width: 64px;
+    height: 2px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.09);
+    overflow: hidden;
+  }
+  .connection-beam {
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    background: linear-gradient(90deg, transparent, #c084fc, #9146ff, transparent);
+    transform: translateX(-100%);
+    animation: beamSweep 1.6s ease-in-out infinite;
+  }
+  .connection-dots { display: flex; gap: 5px; }
+  .connection-dots span {
+    width: 5px;
+    height: 5px;
+    border-radius: 999px;
+    background: #c084fc;
+    opacity: 0.25;
+    animation: dotPulse 1.4s ease-in-out infinite;
+  }
+  .connection-dots span:nth-child(2) { animation-delay: 0.18s; }
+  .connection-dots span:nth-child(3) { animation-delay: 0.36s; }
+
+  /* ── Cuenta detectada ── */
+  .account-name {
+    font: 600 17px var(--font-rubik);
+    color: #fff;
+    line-height: 1.25;
+  }
+  .account-handle {
+    font: 400 13px var(--font-rubik);
+    color: rgba(216, 180, 254, 0.75);
+    margin-top: 1px;
+  }
+  .account-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 10px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    background: rgba(255, 255, 255, 0.04);
+    font: 600 11px var(--font-rubik);
+    letter-spacing: 0.02em;
+    color: rgba(255, 255, 255, 0.62);
+  }
+  .account-chip.is-channel {
+    color: #86efac;
+    border-color: rgba(74, 222, 128, 0.28);
+    background: rgba(34, 197, 94, 0.08);
+  }
+  .account-chip.is-other {
+    color: #fcd34d;
+    border-color: rgba(251, 191, 36, 0.28);
+    background: rgba(245, 158, 11, 0.08);
+  }
+
+  /* ── Badge, título y copy (compartido con el resto de auth) ── */
+  .status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 22px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: #120b1f;
+    color: #d8b4fe;
+    font: 700 11px var(--font-rubik);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 12px 30px -20px rgba(139, 92, 246, 0.85);
+  }
+  .auth-title {
+    margin-top: 18px;
+    font-size: clamp(2.2rem, 7vw, 3.2rem);
+    line-height: 1.06;
+    letter-spacing: -0.01em;
+    text-transform: uppercase;
+    color: #fff;
+    text-wrap: balance;
+  }
+  .auth-description {
+    margin: 16px auto 0;
+    max-width: 44ch;
+    font-family: var(--font-rubik);
+    font-weight: 350;
+    font-size: clamp(0.95rem, 1.8vw, 1.03rem);
+    line-height: 1.72;
+    color: rgba(255, 255, 255, 0.64);
+    text-wrap: pretty;
+  }
+
+  /* ── Banners de resultado ── */
+  .auth-banner {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-top: 22px;
+    padding: 13px 16px;
+    border-radius: 16px;
+    border: 1px solid;
+    font: 400 13.5px/1.55 var(--font-rubik);
+    text-align: left;
+  }
+  .auth-banner svg { flex-shrink: 0; margin-top: 2px; }
+  .auth-banner.is-success {
+    color: #bbf7d0;
+    border-color: rgba(74, 222, 128, 0.3);
+    background: rgba(34, 197, 94, 0.09);
+  }
+  .auth-banner.is-error {
+    color: #fecdd3;
+    border-color: rgba(251, 113, 133, 0.3);
+    background: rgba(244, 63, 94, 0.09);
+  }
+
+  /* ── Tarjeta de permisos ── */
+  .permissions {
+    margin-top: 24px;
+    padding: 6px 8px;
+    border-radius: 20px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(18, 11, 31, 0.72);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 18px 44px -28px rgba(0, 0, 0, 0.9);
+    text-align: left;
+  }
+  .permissions-title {
+    padding: 12px 12px 4px;
+    font: 700 10.5px var(--font-rubik);
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    color: rgba(255, 255, 255, 0.42);
+  }
+  .permissions ul { list-style: none; }
+  .permissions li {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px;
+  }
+  .permissions li + li { border-top: 1px solid rgba(255, 255, 255, 0.05); }
+  .permission-icon {
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+    border: 1px solid rgba(192, 132, 252, 0.3);
+    background: rgba(145, 70, 255, 0.12);
+    color: #d8b4fe;
+  }
+  .permission-text { flex: 1; min-width: 0; }
+  .permission-name {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font: 600 14px var(--font-rubik);
+    color: #fff;
+    line-height: 1.3;
+  }
+  .permission-badge {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #c084fc, #9146ff);
+    color: #fff;
+    font: 700 9px var(--font-rubik);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+  .permission-desc {
+    display: block;
+    margin-top: 2px;
+    font: 400 12.5px/1.55 var(--font-rubik);
+    color: rgba(255, 255, 255, 0.52);
+  }
+  .permission-state {
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 999px;
+    margin-top: 3px;
+  }
+  .permission-state.is-granted { color: #4ade80; background: rgba(34, 197, 94, 0.12); }
+  .permission-state.is-missing { color: #fbbf24; background: rgba(245, 158, 11, 0.12); }
+  .permission-state.is-unknown { color: rgba(255, 255, 255, 0.45); background: rgba(255, 255, 255, 0.06); }
+
+  /* ── Botón de conexión ── */
+  .auth-btn-connection {
+    position: relative;
+    overflow: hidden;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    width: 100%;
+    margin-top: 26px;
+    border-radius: 999px;
+    padding: 15px 26px;
+    font: 600 14px var(--font-rubik);
+    text-decoration: none;
+    cursor: pointer;
+    transition: background 0.25s ease, border-color 0.25s ease, transform 0.35s var(--ease-spring);
+  }
+  .auth-btn-connection.is-primary {
+    color: #f6f0ff;
+    background: linear-gradient(135deg, rgba(139, 92, 246, 0.4), rgba(168, 85, 247, 0.2));
+    border: 1px solid rgba(192, 132, 252, 0.55);
+    box-shadow: 0 14px 36px -16px rgba(139, 92, 246, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  }
+  .auth-btn-connection.is-primary::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-130%) skewX(-18deg);
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+    transition: transform 0.7s var(--ease-out-expo);
+    pointer-events: none;
+  }
+  .auth-btn-connection.is-primary:hover { transform: translateY(-2px); border-color: #d8b4fe; }
+  .auth-btn-connection.is-primary:hover::after { transform: translateX(130%) skewX(-18deg); }
+  .auth-btn-connection.is-secondary {
+    color: rgba(255, 255, 255, 0.8);
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  .auth-btn-connection.is-secondary:hover { color: #fff; border-color: rgba(255, 255, 255, 0.24); transform: translateY(-2px); }
+  .auth-btn-connection:focus-visible { outline: 2px solid #d8b4fe; outline-offset: 3px; }
+  .auth-btn-connection:disabled { opacity: 0.55; cursor: wait; transform: none; }
+
+  .auth-hint {
+    margin-top: 14px;
+    font: 400 12.5px/1.65 var(--font-rubik);
+    color: rgba(255, 255, 255, 0.42);
+    text-wrap: pretty;
+  }
+  .auth-error {
+    margin-top: 12px;
+    font: 500 13px/1.6 var(--font-rubik);
+    color: #fda4af;
+  }
+
+  /* ── Layout responsive: apilado en móvil, dos columnas en pantallas anchas ── */
+  .auth-grid-layout {
+    display: grid;
+    gap: 0;
+  }
+  .auth-left,
+  .auth-right {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 0;
+  }
+  .auth-right { width: 100%; }
+  .auth-left .auth-banner { width: 100%; }
+
+  @media (min-width: 900px) {
+    .auth-grid-layout {
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 3.5rem;
+      align-items: center;
+      text-align: left;
     }
-    setupAuthorization();
-    document.addEventListener('astro:page-load', setupAuthorization);
+    .auth-left { align-items: flex-start; }
+    .auth-right { align-items: stretch; }
+    .auth-left .connection { justify-content: flex-start; }
+    .auth-left .connection-glow { left: 30%; }
+    .auth-description { margin-left: 0; margin-right: 0; }
+    .auth-title { text-wrap: pretty; }
+    .auth-hint, .auth-error { text-align: left; }
+  }
+
+  @keyframes beamSweep {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(240%); }
+  }
+  @keyframes dotPulse {
+    0%, 100% { opacity: 0.25; transform: scale(0.85); }
+    50% { opacity: 1; transform: scale(1.15); }
+  }
+  @keyframes logoFloat {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-4px); }
+  }
+
+  @media (max-width: 420px) {
+    .connection-track { width: 40px; }
+    .connection-ring { width: 80px; height: 80px; }
+    .connection-logo, .connection-avatar { width: 48px; height: 48px; margin: 16px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .connection-logo, .connection-avatar, .connection-beam, .connection-dots span { animation: none !important; }
+    .auth-btn-connection, .auth-btn-connection::after { transition: none !important; }
+  }
+</style>
+
+<script>
+  import { signIn } from 'auth-astro/client';
+  function setupAuthorization() {
+    const button = document.querySelector<HTMLButtonElement>('#authorize-channel-events');
+    if (!button || button.dataset.bound) return;
+    button.dataset.bound = 'true';
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      try {
+        const options = { prefix: '/api/auth', callbackUrl: new URL('/auth/twitch/eventsub?authorized=1', location.origin).href };
+        await signIn('twitch', options, { scope: button.dataset.scopes!, force_verify: 'true' });
+      } catch {
+        const error = document.querySelector<HTMLElement>('#eventsub-auth-error');
+        if (error) error.hidden = false;
+        button.disabled = false;
+      }
+    });
+  }
+  setupAuthorization();
+  document.addEventListener('astro:page-load', setupAuthorization);
 </script>

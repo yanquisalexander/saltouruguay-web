@@ -5,7 +5,7 @@ import { waitUntil } from "@vercel/functions";
 
 // Imports internos
 import { client } from "@/db/client";
-import { UsersTable } from "@/db/schema";
+import { UsersTable, LinkedAccountsTable } from "@/db/schema";
 import { createTwitchEventsInstance, TWITCH_SCOPES } from "@/lib/Twitch";
 import {
     getUserSubscription,
@@ -113,6 +113,36 @@ export default defineConfig({
                         twitchTier,
                         id: upsertedUser.id
                     };
+
+                    // Cuenta del canal: persistir los scopes concedidos por Twitch
+                    // para poder mostrar en /auth/twitch/eventsub qué falta
+                    // autorizar (p. ej. channel:manage:clips para descargar clips).
+                    if (twitchId === SALTO_BROADCASTER_ID && account.scope) {
+                        try {
+                            const grantedScopes = String(account.scope).split(" ").filter(Boolean);
+                            await client
+                                .insert(LinkedAccountsTable)
+                                .values({
+                                    userId: upsertedUser.id,
+                                    provider: "twitch",
+                                    providerUserId: twitchId,
+                                    username,
+                                    avatar: profile?.picture ?? null,
+                                    scopes: grantedScopes,
+                                })
+                                .onConflictDoUpdate({
+                                    target: [LinkedAccountsTable.provider, LinkedAccountsTable.providerUserId],
+                                    set: {
+                                        scopes: grantedScopes,
+                                        username,
+                                        avatar: profile?.picture ?? null,
+                                        updatedAt: new Date(),
+                                    },
+                                });
+                        } catch (scopeError) {
+                            console.error("Error saving granted Twitch scopes:", scopeError);
+                        }
+                    }
 
                     // Cacheamos datos livianos en el propio JWT para evitar
                     // golpear la DB en cada callback de session.
