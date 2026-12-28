@@ -686,6 +686,8 @@ function SlideContent(props: {
       "channel.subscribe": "Te suscribiste",
       "channel.subscription": "Te suscribiste",
       "channel.subscription.message": "Resubscripciones",
+      "channel.chat.notification": "Suscripciones (chat)",
+      "channel.subscription.end": "Suscripciones finalizadas",
       "channel.cheer": "Cheers enviados",
       "channel.raid": "Raids",
       "channel.chat.message": "Mensajes en chat",
