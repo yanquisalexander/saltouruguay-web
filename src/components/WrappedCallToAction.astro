@@ -1,0 +1,266 @@
+---
+import { getSession } from "auth-astro/server";
+import { LucidePlay } from "lucide-preact";
+import { WRAPPED_YEAR, getWrappedVariant } from "@/lib/wrapped";
+
+const session = await getSession(Astro.request);
+const isLoggedIn = !!session?.user;
+
+// El color del CTA es el de la variante que el seed va a darle en /wrapped.
+const seed = session?.user?.username ?? session?.user?.name ?? "";
+const variant = getWrappedVariant(seed);
+const displayName = session?.user?.name ?? session?.user?.username ?? "";
+const avatarUrl = session?.user?.image ?? null;
+const initials = displayName
+  .trim()
+  .split(/\s+/)
+  .slice(0, 2)
+  .map((w: string) => w.charAt(0).toUpperCase())
+  .join("") || "S";
+
+const styleVars = [
+  `--w-accent:${variant.accent}`,
+  `--w-soft:${variant.accentSoft}`,
+  `--w-deep:${variant.accentDeep}`,
+  `--w-glow:${variant.glow}`,
+].join(";");
+---
+
+{
+  isLoggedIn && (
+    <a
+      href="/wrapped"
+      class="wrapped-cta spring-press"
+      style={styleVars}
+      aria-label={`Ver tu SaltoWrapped ${WRAPPED_YEAR}`}
+    >
+      <span class="wrapped-cta__poster" aria-hidden="true">
+        <img src="/images/logo_salto.webp" alt="" class="wrapped-cta__logo" draggable="false" />
+        {avatarUrl ? (
+          <img
+            src={avatarUrl}
+            alt=""
+            class="wrapped-cta__avatar"
+            referrerpolicy="no-referrer"
+            draggable="false"
+          />
+        ) : (
+          <span class="wrapped-cta__avatar wrapped-cta__avatar--initials">{initials}</span>
+        )}
+      </span>
+
+      <span class="wrapped-cta__copy">
+        <span class="wrapped-cta__kicker">Tu película del año</span>
+        <span class="wrapped-cta__title">
+          Salto<span class="wrapped-cta__title-accent">Wrapped</span>
+          <span class="wrapped-cta__year">{WRAPPED_YEAR}</span>
+        </span>
+        <span class="wrapped-cta__line">
+          <strong>{displayName}</strong>, tu año en clips, emotes y números ya tiene función.
+        </span>
+      </span>
+
+      <span class="wrapped-cta__play" aria-hidden="true">
+        <LucidePlay size={19} class="fill-current" />
+      </span>
+
+      <span class="wrapped-cta__progress" aria-hidden="true">
+        <i class="is-on" />
+        <i class="is-on" />
+        <i class="is-on" />
+        <i />
+        <i />
+      </span>
+    </a>
+  )
+}
+
+<style>
+  .wrapped-cta {
+    --w-accent: #e5be6a;
+    --w-soft: #e5be6a;
+    --w-deep: #9f7328;
+    --w-glow: rgba(229, 190, 106, 0.35);
+
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    width: min(680px, calc(100vw - 32px));
+    margin: 0 auto 22px;
+    padding: 14px 18px 18px 14px;
+    border-radius: 20px;
+    border: 1px solid color-mix(in srgb, var(--w-soft) 38%, transparent);
+    background:
+      radial-gradient(circle at 88% 0%, var(--w-glow) 0%, transparent 46%),
+      radial-gradient(circle at 6% 108%, color-mix(in srgb, var(--w-deep) 52%, transparent) 0%, transparent 55%),
+      linear-gradient(118deg, color-mix(in srgb, var(--w-deep) 34%, #0a0618) 0%, #07040f 62%);
+    box-shadow:
+      0 22px 54px -22px var(--w-glow),
+      inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    text-align: left;
+    transition: transform 0.45s var(--ease-spring), border-color 0.25s ease, box-shadow 0.35s ease;
+  }
+  .wrapped-cta::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.1) 50%, transparent 70%);
+    transform: translateX(-120%);
+    transition: transform 0.9s var(--ease-out-expo);
+    pointer-events: none;
+  }
+  .wrapped-cta:hover {
+    transform: translateY(-2px);
+    border-color: color-mix(in srgb, var(--w-soft) 72%, transparent);
+    box-shadow:
+      0 28px 64px -22px var(--w-glow),
+      inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  }
+  .wrapped-cta:hover::after { transform: translateX(120%); }
+  .wrapped-cta:focus-visible {
+    outline: 2px solid var(--w-soft);
+    outline-offset: 4px;
+  }
+
+  .wrapped-cta__poster {
+    position: relative;
+    flex: none;
+    width: 56px;
+    aspect-ratio: 9 / 16;
+    border-radius: 10px;
+    border: 1px solid color-mix(in srgb, var(--w-soft) 45%, transparent);
+    background:
+      radial-gradient(circle at 50% 34%, var(--w-glow) 0%, transparent 68%),
+      linear-gradient(180deg, color-mix(in srgb, var(--w-deep) 58%, #0b0618), #05030c);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05), 0 10px 22px -10px rgba(0, 0, 0, 0.8);
+    display: grid;
+    place-items: center;
+    overflow: visible;
+  }
+  .wrapped-cta__logo {
+    width: 72%;
+    height: auto;
+    object-fit: contain;
+    filter: drop-shadow(0 0 10px var(--w-glow));
+    animation: wrappedCtaFloat 5s ease-in-out infinite;
+  }
+  .wrapped-cta__avatar {
+    position: absolute;
+    right: -7px;
+    bottom: -7px;
+    width: 27px;
+    height: 27px;
+    border-radius: 999px;
+    object-fit: cover;
+    border: 2px solid #0b0714;
+    background: #17102a;
+    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.55);
+  }
+  .wrapped-cta__avatar--initials {
+    display: grid;
+    place-items: center;
+    font-family: var(--font-rubik);
+    font-size: 10px;
+    font-weight: 800;
+    color: var(--w-accent);
+  }
+
+  .wrapped-cta__copy {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1;
+  }
+  .wrapped-cta__kicker {
+    font-family: var(--font-rubik);
+    font-size: 11px;
+    font-weight: 600;
+    color: color-mix(in srgb, var(--w-soft) 82%, white);
+  }
+  .wrapped-cta__title {
+    font-family: var(--font-anton);
+    font-size: clamp(30px, 8.5vw, 44px);
+    line-height: 0.98;
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+    color: #fff;
+    white-space: nowrap;
+  }
+  .wrapped-cta__title-accent { color: var(--w-soft); }
+  .wrapped-cta__year {
+    margin-left: 0.22em;
+    background: linear-gradient(180deg, var(--w-accent), var(--w-soft) 58%, var(--w-deep));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .wrapped-cta__line {
+    margin-top: 5px;
+    font-family: var(--font-rubik);
+    font-size: 13px;
+    line-height: 1.45;
+    color: rgba(255, 255, 255, 0.66);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .wrapped-cta__line strong { color: #fff; font-weight: 700; }
+
+  .wrapped-cta__play {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 999px;
+    color: #171007;
+    background: linear-gradient(135deg, var(--w-accent) 0%, var(--w-soft) 52%, var(--w-deep) 130%);
+    box-shadow: 0 12px 28px -10px var(--w-glow), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    transition: transform 0.35s var(--ease-spring);
+  }
+  .wrapped-cta:hover .wrapped-cta__play { transform: scale(1.08); }
+
+  .wrapped-cta__progress {
+    position: absolute;
+    left: 14px;
+    right: 18px;
+    bottom: 8px;
+    display: flex;
+    gap: 5px;
+    pointer-events: none;
+  }
+  .wrapped-cta__progress i {
+    height: 3px;
+    flex: 1;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+  }
+  .wrapped-cta__progress i.is-on {
+    background: linear-gradient(90deg, var(--w-deep), var(--w-soft), var(--w-accent));
+  }
+
+  @keyframes wrappedCtaFloat {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-3px); }
+  }
+
+  @media (max-width: 540px) {
+    .wrapped-cta { gap: 12px; padding: 12px 14px 16px 12px; border-radius: 18px; }
+    .wrapped-cta__poster { width: 44px; }
+    .wrapped-cta__title { font-size: clamp(26px, 8vw, 34px); }
+    .wrapped-cta__line { font-size: 12px; }
+    .wrapped-cta__play { width: 42px; height: 42px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .wrapped-cta, .wrapped-cta::after, .wrapped-cta__play, .wrapped-cta__logo {
+      animation: none !important;
+      transition: none !important;
+    }
+    .wrapped-cta:hover { transform: none; }
+    .wrapped-cta:hover .wrapped-cta__play { transform: none; }
+  }
+</style>

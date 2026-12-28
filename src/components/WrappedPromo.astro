@@ -1,0 +1,30 @@
+---
+import { getSession } from "auth-astro/server";
+import { LucidePlay, LucideArrowRight } from "lucide-preact";
+export const prerender = false;
+
+const session = await getSession(Astro.request);
+const isLoggedIn = !!session?.user;
+
+---
+
+{isLoggedIn && (
+<a
+  class="home-destination home-wrapped"
+  style="--reveal-delay:270ms"
+  href="/wrapped"
+>
+  <img src="/images/awards-fondo.webp" alt="" loading="lazy" />
+  <div class="home-destination-copy">
+    <span class="destination-icon"><LucidePlay size={23} /></span>
+    <h3>Tu Wrapped 2026</h3>
+    <p>Revive tus momentos del año en el canal: clips, emotes y tus números personales.</p>
+    <span class="destination-action">Ver tu resumen <LucideArrowRight size={16} /></span>
+  </div>
+</a>
+)}
+
+<style>
+  .home-wrapped { --accent: #d8b4fe; }
+  .home-wrapped > img { object-position: center 30%; }
+</style>

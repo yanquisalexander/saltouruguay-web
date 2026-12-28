@@ -975,8 +975,8 @@ export default function WrappedExperience(props: Props) {
   }, [reduced]);
 
   /* Música de fondo (track nuevo según seed): arranca con el primer tap.
-     Si el archivo asignado no existe, cae a wrapped-cinema.mp3 y si ninguno
-     existe, el botón se oculta solo. En un clip baja el volumen. */
+     Si el archivo asignado no existe, cae a los fallbacks en orden. Si
+     ninguno existe, el botón de música se oculta. En un clip baja el volumen. */
   const MUSIC_FALLBACKS = ["wrapped-cinema.mp3", "wrapped-gala.mp3", "wrapped-pulse.mp3"];
 
   useEffect(() => {
@@ -984,41 +984,61 @@ export default function WrappedExperience(props: Props) {
       audioRef.current?.pause();
       return;
     }
-    if (!audioRef.current) {
+
+    let cancelled = false;
+
+    const ensureAudio = async (): Promise<HTMLAudioElement | null> => {
+      if (audioRef.current) return audioRef.current;
+
       const soundBase = import.meta.env.DEV ? "/sounds/" : CDN_PREFIX;
-      const tryTrack = (src: string): HTMLAudioElement | null => {
-        const audio = new Audio(`${soundBase}${src}`);
+      const ordered = [
+        cutRef.current.music.src,
+        ...MUSIC_FALLBACKS.filter((s) => s !== cutRef.current.music.src),
+      ];
+
+      for (const src of ordered) {
+        if (cancelled) return null;
+        const audio = new Audio();
         audio.loop = true;
-        audio.volume = 0.3;
         audio.preload = "auto";
-        let resolved = false;
-        const onCanPlay = () => { if (!resolved) { resolved = true; setMusicReady(true); } };
-        const onError = () => {
-          if (!resolved) {
-            resolved = true;
-            const next = MUSIC_FALLBACKS.find((s) => s !== src);
-            if (next) {
-              const fb = tryTrack(next);
-              if (fb) audioRef.current = fb;
-            } else {
-              setMusicReady(false);
-            }
-          }
-        };
-        audio.addEventListener("canplay", onCanPlay, { once: true });
-        audio.addEventListener("error", onError, { once: true });
-        return audio;
-      };
-      const first = tryTrack(cutRef.current.music.src);
-      audioRef.current = first;
-    }
-    const audio = audioRef.current;
-    if (musicOn) {
-      audio.volume = slide.kind === "clip" ? 0.02 : 0.3;
-      audio.play().catch(() => setMusicReady(false));
-    } else {
-      audio.pause();
-    }
+        audio.src = `${soundBase}${src}`;
+
+        const ok = await new Promise<boolean>((resolve) => {
+          const onOk = () => { cleanup(); resolve(true); };
+          const onErr = () => { cleanup(); resolve(false); };
+          const cleanup = () => {
+            audio.removeEventListener("canplay", onOk);
+            audio.removeEventListener("error", onErr);
+          };
+          audio.addEventListener("canplay", onOk, { once: true });
+          audio.addEventListener("error", onErr, { once: true });
+          audio.load();
+        });
+
+        if (ok) {
+          audio.volume = slide.kind === "clip" ? 0.02 : 0.3;
+          audioRef.current = audio;
+          return audio;
+        }
+      }
+      return null;
+    };
+
+    (async () => {
+      const audio = await ensureAudio();
+      if (!audio || cancelled) return;
+      setMusicReady(true);
+      if (musicOn) {
+        audio.volume = slide.kind === "clip" ? 0.02 : 0.3;
+        audio.play().catch(() => setMusicReady(false));
+      } else {
+        audio.pause();
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
   }, [started, musicOn, slide.kind]);
 
   useEffect(() => () => {

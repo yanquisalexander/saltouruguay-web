@@ -320,6 +320,16 @@ function mulberry32(seed: number) {
   };
 }
 
+/**
+ * Variante visual que le toca a un seed: es el primer sorteo de
+ * `buildWrapped`, así un CTA puede anticipar el color del corte real.
+ */
+export function getWrappedVariant(seedInput: string): WrappedVariant {
+  const seed = seedInput.trim() || `salto-wrapped-${WRAPPED_YEAR}`;
+  const rng = mulberry32(hashSeed(`${seed}:${WRAPPED_YEAR}`));
+  return VARIANTS[Math.floor(rng() * VARIANTS.length)];
+}
+
 const cleanText = (value?: string | null): string | null => {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
@@ -341,7 +351,7 @@ export function buildWrapped(
   clips: WrappedClip[] = [],
   profile: WrappedProfile = {},
   emotes: WrappedEmote[] = [],
-  stats: WrappedStats = { eventsByType: {}, chatMessages: null, totalChannelMessages: null, uniqueChatters: null },
+  stats: WrappedStats = { eventsByType: {}, chatMessages: null, totalChannelMessages: null, uniqueChatters: null, subMonths: null, bits: null },
 ): WrappedCut {
   const seed = seedInput.trim() || `salto-wrapped-${WRAPPED_YEAR}`;
   const rng = mulberry32(hashSeed(`${seed}:${WRAPPED_YEAR}`));

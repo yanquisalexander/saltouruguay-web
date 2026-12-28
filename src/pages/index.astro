@@ -4,6 +4,8 @@ import Sponsors from "@/sections/Sponsors.astro";
 import LiveStream from "@/components/LiveStream.astro";
 import NewsOnPage from "@/sections/NewsOnPage.astro";
 import { FeaturedNews } from "@/components/FeaturedNews";
+import WrappedPromo from "@/components/WrappedPromo.astro";
+import WrappedCallToAction from "@/components/WrappedCallToAction.astro";
 import Advantages from "@/sections/Advantages.astro";
 import Required2FA from "@/components/admin/Required2FA.astro";
 import VoteCallToAction from "@/components/VoteCallToAction.astro";
@@ -142,6 +144,7 @@ const heroGlow = HALLOWEEN_MODE
 
         <header class="home-welcome">
           <div class="hero-in" style="--hero-delay:0ms; margin-bottom:22px"><VoteCallToAction server:defer /></div>
+          <WrappedCallToAction server:defer />
           <span class="home-logo-wrap hero-in" style="--hero-delay:90ms">
             <span class="home-logo-glow" aria-hidden="true"></span>
             <img src="/favicon.svg" alt="SaltoUruguayServer" width="100" height="100" fetchpriority="high" class="home-logo" />
@@ -200,6 +203,7 @@ const heroGlow = HALLOWEEN_MODE
           <a class="home-destination home-events" style="--reveal-delay:0ms" href="/eventos"><img src="/images/SaltoCraft 4.webp" alt="" loading="lazy" /><div class="home-destination-copy"><span class="destination-icon"><LucideTrophy size={23} /></span><h3>Eventos y torneos</h3><p>Conocé las ediciones, los desafíos y las historias de la comunidad.</p><span class="destination-action">Explorar eventos <LucideArrowRight size={16} /></span></div></a>
           <a class="home-destination home-games" style="--reveal-delay:90ms" href="/comunidad/juegos"><img src="/images/arcade-bg.webp" alt="" loading="lazy" /><div class="home-destination-copy"><span class="destination-icon"><LucideGamepad2 size={23} /></span><h3>Juegos con amigos</h3><p>Conga, Ruleta Loca y una excusa más para quedarse un rato.</p><span class="destination-action">Entrar al arcade <LucideArrowRight size={16} /></span></div></a>
           <a class="home-destination home-community" style="--reveal-delay:180ms" href="/comunidad"><img src="/images/member-card.webp" alt="" loading="lazy" /><div class="home-destination-copy"><span class="destination-icon"><LucideIdCard size={23} /></span><h3>Tu espacio saltano</h3><p>Tu Member Card, tus logros y todo lo que te hace parte.</p><span class="destination-action">Descubrir comunidad <LucideArrowRight size={16} /></span></div></a>
+          <WrappedPromo server:defer />
         </div>
       </section>
       <FeaturedNews client:only="preact" />
