@@ -9,7 +9,6 @@ import {
   LucideVolume2,
   LucideVolumeX,
 } from "lucide-preact";
-import { CDN_PREFIX } from "@/consts/Sounds";
 import {
   buildWrapped,
   type WrappedClip,
@@ -974,11 +973,9 @@ export default function WrappedExperience(props: Props) {
     return () => ctx.revert();
   }, [reduced]);
 
-  /* Música de fondo (track nuevo según seed): arranca con el primer tap.
-     Si el archivo asignado no existe, cae a los fallbacks en orden. Si
-     ninguno existe, el botón de música se oculta. En un clip baja el volumen. */
-  const MUSIC_FALLBACKS = ["wrapped-cinema.mp3", "wrapped-gala.mp3", "wrapped-pulse.mp3"];
-
+  /* Música de fondo: track fijo para todos (no depende del seed).
+     Arranca con el primer tap. Si el archivo no existe, el botón de
+     música se oculta. En un clip baja el volumen. */
   useEffect(() => {
     if (!started) {
       audioRef.current?.pause();
@@ -990,38 +987,28 @@ export default function WrappedExperience(props: Props) {
     const ensureAudio = async (): Promise<HTMLAudioElement | null> => {
       if (audioRef.current) return audioRef.current;
 
-      const soundBase = import.meta.env.DEV ? "/sounds/" : CDN_PREFIX;
-      const ordered = [
-        cutRef.current.music.src,
-        ...MUSIC_FALLBACKS.filter((s) => s !== cutRef.current.music.src),
-      ];
+      const audio = new Audio();
+      audio.loop = true;
+      audio.preload = "auto";
+      // La música se sirve desde public/sounds (no CDN).
+      audio.src = `/sounds/${cutRef.current.music.src}`;
 
-      for (const src of ordered) {
-        if (cancelled) return null;
-        const audio = new Audio();
-        audio.loop = true;
-        audio.preload = "auto";
-        audio.src = `${soundBase}${src}`;
+      const ok = await new Promise<boolean>((resolve) => {
+        const onOk = () => { cleanup(); resolve(true); };
+        const onErr = () => { cleanup(); resolve(false); };
+        const cleanup = () => {
+          audio.removeEventListener("canplay", onOk);
+          audio.removeEventListener("error", onErr);
+        };
+        audio.addEventListener("canplay", onOk, { once: true });
+        audio.addEventListener("error", onErr, { once: true });
+        audio.load();
+      });
 
-        const ok = await new Promise<boolean>((resolve) => {
-          const onOk = () => { cleanup(); resolve(true); };
-          const onErr = () => { cleanup(); resolve(false); };
-          const cleanup = () => {
-            audio.removeEventListener("canplay", onOk);
-            audio.removeEventListener("error", onErr);
-          };
-          audio.addEventListener("canplay", onOk, { once: true });
-          audio.addEventListener("error", onErr, { once: true });
-          audio.load();
-        });
-
-        if (ok) {
-          audio.volume = slide.kind === "clip" ? 0.02 : 0.3;
-          audioRef.current = audio;
-          return audio;
-        }
-      }
-      return null;
+      if (!ok || cancelled) return null;
+      audio.volume = slide.kind === "clip" ? 0.02 : 0.3;
+      audioRef.current = audio;
+      return audio;
     };
 
     (async () => {

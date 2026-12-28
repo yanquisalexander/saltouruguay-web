@@ -54,9 +54,8 @@ export interface WrappedVariant {
 }
 
 /**
- * Tracks nuevos para Wrapped (subir como `sounds/<src>` al CDN).
- * Estilo sugerido: piano/strings cinematográfico o pulse electrónico suave,
- * sin percusión marcada para no pelear con los clips.
+ * Música de fondo de Wrapped: un único track fijo para todos los usuarios
+ * (no depende del seed). Se sirve desde `public/sounds/<src>` (no CDN).
  */
 export interface WrappedTrack {
   id: string;
@@ -64,11 +63,13 @@ export interface WrappedTrack {
   src: string;
 }
 
-export const WRAPPED_TRACKS: WrappedTrack[] = [
-  { id: "gala", label: "Gala", src: "wrapped-gala.mp3" },
-  { id: "pulse", label: "Pulse", src: "wrapped-pulse.mp3" },
-  { id: "cinema", label: "Cinema", src: "wrapped-cinema.mp3" },
-];
+export const WRAPPED_MUSIC: WrappedTrack = {
+  id: "cinema",
+  label: "Cinema",
+  src: "wrapped-cinema.mp3",
+};
+
+export const WRAPPED_TRACKS: WrappedTrack[] = [WRAPPED_MUSIC];
 
 export type WrappedSlide =
   | { kind: "intro"; id: string; duration: number; kicker: string; line: string }
@@ -359,7 +360,10 @@ export function buildWrapped(
   const duration = () => 4400 + Math.floor(rng() * 1400);
 
   const variant = VARIANTS[Math.floor(rng() * VARIANTS.length)];
-  const music = WRAPPED_TRACKS[Math.floor(rng() * WRAPPED_TRACKS.length)];
+  // La música es fija para todos (no usa el seed). Se conserva el sorteo
+  // para no correr la secuencia RNG del resto del corte.
+  rng();
+  const music = WRAPPED_MUSIC;
   const resolvedProfile = resolveProfile(profile);
 
   // Emotes del canal barajados por seed: mismos stickers para el mismo usuario.
