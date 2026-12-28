@@ -1,0 +1,70 @@
+---
+import { getSession } from "auth-astro/server";
+import "@/assets/styles/global.css";
+import "@fontsource/anton";
+import "@fontsource-variable/rubik";
+import WrappedExperience from "@/components/wrapped/WrappedExperience";
+import { WRAPPED_YEAR, type WrappedClip } from "@/lib/wrapped";
+import { getClipVideoUrl, getClipsDownloadUrls, getWrappedClips } from "@/utils/twitch-event-clips";
+
+export const prerender = false;
+
+const latestYear = WRAPPED_YEAR;
+
+// Seed estable: el username de la sesión. Mismo usuario ⇒ mismo Wrapped siempre.
+const session = await getSession(Astro.request);
+const username = session?.user?.username ?? null;
+
+// Contenido 2026 sin Awards: clips del año del canal (los más vistos).
+// MP4 por la vía oficial (helix/clips/downloads, portrait > landscape);
+// si no hay grant de editor, fallback a og:video y luego al embed.
+let clips: WrappedClip[] = [];
+try {
+  const raw = await getWrappedClips(WRAPPED_YEAR, 12);
+  const downloads = await getClipsDownloadUrls(raw.map((c) => c.slug));
+  clips = await Promise.all(
+    raw.map(async (c, i) => ({
+      slug: c.slug,
+      title: c.title,
+      creatorName: c.creatorName,
+      thumbnailUrl: c.thumbnailUrl,
+      url: c.url,
+      durationSeconds: c.durationSeconds,
+      videoUrl:
+        downloads.get(c.slug) ??
+        (i < 6 ? ((await getClipVideoUrl(c.slug)) ?? undefined) : undefined),
+    })),
+  );
+} catch {
+  clips = [];
+}
+---
+
+<!doctype html>
+<html lang="es" class="bg-[#030308]" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#030308" />
+    <meta name="robots" content="noindex, follow" />
+    <title>Salto Wrapped {latestYear} — La película de tu año</title>
+    <meta
+      name="description"
+      content="El resumen cinematográfico de la comunidad en 2026: los clips y momentos del año, en formato vertical 9:16."
+    />
+    <meta property="og:title" content={`Salto Wrapped ${latestYear}`} />
+    <meta property="og:description" content="Luces, cámara, comunidad. Tu corte del año en 9:16." />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="/images/awards-fondo.webp" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body class="bg-[#030308] text-white antialiased">
+    <WrappedExperience client:only="preact" username={username} clips={clips} />
+    <noscript>
+      <p style="padding:2rem;font-family:sans-serif">
+        Salto Wrapped necesita JavaScript para reproducir la experiencia.
+        Volvé a <a href="/" style="color:#f5e1a4">saltoUruguay</a>.
+      </p>
+    </noscript>
+  </body>
+</html>

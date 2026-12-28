@@ -55,6 +55,8 @@ export const EXTENDED_TWITCH_SCOPES = [
     'user:read:chat',
     'user:bot',
     'channel:bot',
+    // Descarga de clips del canal (helix/clips/downloads) para Wrapped
+    'channel:manage:clips',
 ];
 
 export const createTwitchEventsInstance = () => {

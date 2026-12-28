@@ -13,6 +13,7 @@ import { ProgressDots } from "./cinematic/ProgressDots";
 import { CinematicTimer } from "./cinematic/CinematicTimer";
 import { itemVariants, itemTransition } from "./cinematic/transitions";
 import { MOOD_STYLES, type Mood } from "./cinematic/moods";
+import { CornerBrackets, FilmOverlay, LetterboxBars } from "./cinematic/CinematicChrome";
 
 interface InmersiveInstructionsProps {
   players?: Players[];
@@ -146,8 +147,35 @@ export const InmersiveInstructions = ({ players }: InmersiveInstructionsProps) =
           className={`fixed inset-0 z-9000 transition-shadow duration-500 ${moodStyle.bg} ${moodStyle.glow}`}
         >
           {/* BACKGROUND ATMOSPHERE */}
+          <FilmOverlay
+            glowColor={
+              mood === "danger"
+                ? "rgba(239,68,68,0.1)"
+                : mood === "warning"
+                  ? "rgba(234,179,8,0.09)"
+                  : "rgba(180,205,2,0.09)"
+            }
+            scanBeam={!currentItem.fullScreen}
+            zIndex="z-0"
+          />
           {currentItem.atmosphere && currentItem.atmosphere !== "none" && (
             <Atmosphere type={currentItem.atmosphere} />
+          )}
+
+          {/* VIEWFINDER CORNER BRACKETS & BRAND */}
+          {!currentItem.fullScreen && (
+            <>
+              <CornerBrackets
+                inset={currentItem.letterbox ? "inset-x-6 inset-y-20 md:inset-x-10 md:inset-y-28" : "inset-6 md:inset-10"}
+                colorClass={mood === "danger" ? "border-red-500/35" : mood === "warning" ? "border-yellow-500/35" : "border-[#b4cd02]/35"}
+                zIndex="z-30"
+              />
+              <div className="pointer-events-none fixed top-5 md:top-7 left-6 md:left-10 z-40 flex items-center gap-2.5 opacity-70">
+                <span className="font-atomic italic text-base md:text-lg tracking-[0.18em] text-[#b4cd02]">
+                  Guerra de Streamers
+                </span>
+              </div>
+            </>
           )}
 
           {/* TIMER */}
@@ -155,10 +183,7 @@ export const InmersiveInstructions = ({ players }: InmersiveInstructionsProps) =
 
           {/* LETTERBOX BARS */}
           {currentItem.letterbox && (
-            <>
-              <div className="fixed top-0 left-0 right-0 h-16 md:h-24 bg-black z-20" />
-              <div className="fixed bottom-0 left-0 right-0 h-16 md:h-24 bg-black z-20" />
-            </>
+            <LetterboxBars size="lg" accent={!currentItem.fullScreen} zIndex="z-20" />
           )}
 
           {/* FULLSCREEN MODE */}
@@ -192,9 +217,20 @@ export const InmersiveInstructions = ({ players }: InmersiveInstructionsProps) =
 
                   {/* TEXT WITH TYPEWRITER */}
                   {currentItem?.text && (
-                    <div className="mt-12 fixed bottom-16 bg-neutral-900/40 px-2 py-1 max-w-2xl w-full mx-auto">
+                    <div
+                      className={`fixed ${currentItem.letterbox ? "bottom-24 md:bottom-32" : "bottom-16 md:bottom-20"} max-w-[92vw] md:max-w-3xl w-full mx-auto px-6 py-3.5 text-center bg-linear-to-r from-transparent via-black/80 to-transparent border-y ${
+                        mood === "danger"
+                          ? "border-red-500/35"
+                          : mood === "warning"
+                            ? "border-yellow-500/35"
+                            : "border-[#b4cd02]/30"
+                      }`}
+                    >
                       {currentItem.textAnimation === "none" ? (
-                        <p className="font-mono text-center text-white text-md leading-relaxed">
+                        <p
+                          className="font-mono text-center text-white text-base md:text-lg leading-relaxed tracking-wide"
+                          style={{ textShadow: "0 2px 12px rgba(0,0,0,0.95)" }}
+                        >
                           {currentItem.text}
                         </p>
                       ) : (

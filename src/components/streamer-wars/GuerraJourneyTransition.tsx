@@ -3,6 +3,7 @@ import { useEffect, useState } from "preact/hooks";
 import { playSound, playSoundWithReverb, CDN_PREFIX, STREAMER_WARS_SOUNDS } from "@/consts/Sounds";
 import { toast } from "sonner";
 import { $ } from "@/lib/dom-selector";
+import { CornerBrackets, FilmOverlay, LetterboxBars, SquidMarks } from "./cinematic/CinematicChrome";
 
 interface ScriptItem {
     text?: string;
@@ -372,11 +373,26 @@ export const GuerraJourneyTeaser = () => {
 
     return (
         <div
-            className={`fixed inset-0 bg-[#050505] flex min-h-screen h-full flex-col justify-center items-center z-99999 transition-opacity duration-500 ${fadeClass}`}
+            className={`fixed inset-0 bg-[#030502] flex min-h-screen h-full flex-col justify-center items-center overflow-hidden z-99999 transition-opacity duration-500 ${fadeClass}`}
         >
+            <FilmOverlay glowColor="rgba(180,205,2,0.06)" grainOpacity="opacity-[0.06]" zIndex="z-0" />
+            <LetterboxBars size="md" accent zIndex="z-20" />
+            <CornerBrackets inset="inset-x-6 inset-y-16 md:inset-x-10 md:inset-y-24" colorClass="border-[#b4cd02]/30" zIndex="z-30" />
+
             {/* Timer Ominoso */}
-            <div className="fixed font-mono top-0 right-8 mt-6 text-xl text-red-600/70 z-10001 animate-pulse">
-                {minutes.toString().padStart(2, "0")}:{seconds.toString().padStart(2, "0")}
+            <div className="fixed top-4 md:top-6 right-6 md:right-10 z-10001 flex items-center gap-2.5 px-3 py-1.5 bg-black/60 border border-red-500/30 font-mono text-sm tracking-[0.2em] text-red-500 tabular-nums">
+                <span className="size-2 rounded-full bg-red-500 animate-pulse shadow-[0_0_8px_rgba(239,68,68,0.85)]" aria-hidden="true" />
+                <span>
+                    {minutes.toString().padStart(2, "0")}:{seconds.toString().padStart(2, "0")}
+                </span>
+            </div>
+
+            {/* Clasificación superior */}
+            <div className="pointer-events-none fixed top-16 md:top-24 inset-x-0 z-30 flex flex-col items-center gap-2 opacity-75">
+                <SquidMarks size={14} strokeColor="#b4cd02" />
+                <span className="font-mono text-[10px] tracking-[0.45em] text-[#b4cd02]/70 uppercase">
+                    Archivo Clasificado // Solo Personal Autorizado
+                </span>
             </div>
 
             {/* Cassette — siempre visible */}
@@ -384,7 +400,7 @@ export const GuerraJourneyTeaser = () => {
 
             {/* Per-item component */}
             {script[currentIndex]?.component && (() => (
-                <div className="mt-6">
+                <div className="mt-6 relative z-20">
                     {typeof script[currentIndex].component === "function"
                         ? cloneElement(script[currentIndex].component({}), { key: currentIndex })
                         : cloneElement(script[currentIndex].component as JSX.Element, { key: currentIndex })}
@@ -393,19 +409,22 @@ export const GuerraJourneyTeaser = () => {
 
             {/* Subtítulo estilo Cine */}
             {script[currentIndex]?.text && (
-                <div className="absolute bottom-32 w-max max-w-full md:max-w-[60ch] px-4 font-mono text-center text-white text-xl tracking-widest" style={{ textShadow: "0px 2px 10px rgba(0,0,0,0.8)" }}>
+                <div
+                    className="fixed bottom-28 md:bottom-36 z-30 max-w-[92vw] md:max-w-[64ch] px-6 py-3 font-mono text-center text-white text-lg md:text-xl tracking-[0.14em] bg-linear-to-r from-transparent via-black/85 to-transparent border-y border-[#b4cd02]/25"
+                    style={{ textShadow: "0px 2px 14px rgba(0,0,0,0.95)" }}
+                >
                     {script[currentIndex].text}
                 </div>
             )}
 
             {/* Watermarks */}
-            <h2 className="z-[9998!important] text-2xl fixed bottom-16 inset-x-0 font-atomic text-center mx-auto text-neutral-800 select-none -skew-y-6 opacity-50">
-                <span className="tracking-widest uppercase">Guerra de Streamers II</span>
+            <h2 className="z-30 text-xl fixed bottom-16 md:bottom-24 inset-x-0 font-atomic italic text-center mx-auto text-[#b4cd02]/35 select-none -skew-y-3 pointer-events-none">
+                <span className="tracking-[0.22em] uppercase">Guerra de Streamers II</span>
             </h2>
-            <span className="fixed bottom-32 text-5xl opacity-10 rotate-32 select-none right-16 font-atomic-extras text-red-500">
+            <span className="pointer-events-none fixed bottom-28 text-5xl opacity-[0.12] rotate-12 select-none right-12 md:right-16 font-atomic-extras text-[#b4cd02] z-10" aria-hidden="true">
                 &#x0055;
             </span>
-            <span className="fixed bottom-48 text-5xl opacity-10 rotate-[-16deg] select-none left-16 font-atomic-extras text-red-500">
+            <span className="pointer-events-none fixed bottom-44 text-5xl opacity-[0.12] -rotate-12 select-none left-12 md:left-16 font-atomic-extras text-[#b4cd02] z-10" aria-hidden="true">
                 &#x0050;
             </span>
         </div>

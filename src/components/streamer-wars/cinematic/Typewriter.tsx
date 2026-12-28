@@ -4,10 +4,18 @@ import { playTick } from "@/consts/Sounds";
 interface TypewriterProps {
   text: string;
   speed?: number;
+  className?: string;
+  cursorClassName?: string;
   onComplete?: () => void;
 }
 
-export const Typewriter = ({ text, speed = 35, onComplete }: TypewriterProps) => {
+export const Typewriter = ({
+  text,
+  speed = 35,
+  className = "font-mono text-center text-white text-base md:text-lg leading-relaxed tracking-wide",
+  cursorClassName = "bg-[#b4cd02] shadow-[0_0_8px_rgba(180,205,2,0.8)]",
+  onComplete,
+}: TypewriterProps) => {
   const [displayedCount, setDisplayedCount] = useState(0);
   const intervalRef = useRef<number | null>(null);
   const onCompleteRef = useRef(onComplete);
@@ -42,10 +50,13 @@ export const Typewriter = ({ text, speed = 35, onComplete }: TypewriterProps) =>
   const done = displayedCount >= text.length;
 
   return (
-    <span className="font-mono text-center text-white text-md leading-relaxed">
+    <span className={className} style={{ textShadow: "0 2px 12px rgba(0,0,0,0.9)" }}>
       {visible}
       {!done && (
-        <span className="inline-block w-[2px] h-[1em] bg-white/70 align-middle ml-0.5 animate-pulse" />
+        <span
+          aria-hidden="true"
+          className={`inline-block w-[3px] h-[1em] align-middle ml-1 animate-pulse ${cursorClassName}`}
+        />
       )}
     </span>
   );

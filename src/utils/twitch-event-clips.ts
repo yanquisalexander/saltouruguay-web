@@ -1,5 +1,6 @@
 import { SALTO_BROADCASTER_ID } from "@/config";
-import { appApiClient } from "@/lib/Twitch";
+import { appApiClient, appAuthProvider } from "@/lib/Twitch";
+import { TWITCH_CLIENT_ID } from "astro:env/server";
 import cacheService from "@/services/cache";
 
 const WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -121,4 +122,142 @@ export async function getEventClips(
   }
 
   return clips;
+}
+
+/** Clips recientes del canal (para Wrapped). Cache corta, mejor esfuerzo. */
+export async function getRecentClips(windowHours = 72, limit = 8): Promise<EventClip[]> {
+  const broadcasterId = getBroadcasterId();
+  const cacheKey = `twitch:wrapped-clips:v1:${broadcasterId}:${windowHours}`;
+  try {
+    const cached = await clipsCache.get<EventClip[]>(cacheKey);
+    if (cached) return cached;
+
+    const now = Date.now();
+    const clips = await fetchWindow(
+      broadcasterId,
+      new Date(now - windowHours * 60 * 60 * 1000),
+      new Date(now),
+    );
+    const top = clips.sort((a, b) => b.viewCount - a.viewCount).slice(0, limit);
+    await clipsCache.set(cacheKey, top, 5 * 60);
+    return top;
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Clips de todo un año (Wrapped): ventanas mensuales del canal, cache 24 h.
+ * La API de Twitch no expone un MP4; ver getClipVideoUrl para eso.
+ */
+export async function getWrappedClips(year: number, limit = 12): Promise<EventClip[]> {
+  const broadcasterId = getBroadcasterId();
+  const cacheKey = `twitch:wrapped-clips:year:${broadcasterId}:${year}`;
+  try {
+    const cached = await clipsCache.get<EventClip[]>(cacheKey);
+    if (cached) return cached;
+
+    const now = Date.now();
+    const startOfYear = Date.UTC(year, 0, 1);
+    const end = Math.min(now, Date.UTC(year, 11, 31, 23, 59, 59));
+    if (end <= startOfYear) return [];
+
+    const windows: { from: Date; to: Date }[] = [];
+    for (let t = startOfYear; t < end; t = Date.UTC(new Date(t).getUTCFullYear(), new Date(t).getUTCMonth() + 1, 1)) {
+      windows.push({ from: new Date(t), to: new Date(Math.min(Date.UTC(new Date(t).getUTCFullYear(), new Date(t).getUTCMonth() + 1, 1) - 1, end)) });
+    }
+
+    const results = await Promise.allSettled(
+      windows.map((w) => fetchWindow(broadcasterId, w.from, w.to)),
+    );
+    const byId = new Map<string, EventClip>();
+    for (const r of results) {
+      if (r.status !== "fulfilled") continue;
+      for (const clip of r.value) byId.set(clip.id, clip);
+    }
+    const top = [...byId.values()].sort((a, b) => b.viewCount - a.viewCount).slice(0, limit);
+    await clipsCache.set(cacheKey, top, 24 * 60 * 60);
+    return top;
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * URLs de descarga oficiales de Twitch (`GET /helix/clips/downloads`):
+ * landscape + portrait, pensadas justo para autoplay en <video> propio.
+ * Links temporarios (cache 6 h). Requiere que la cuenta del canal haya
+ * autorizado a la app con `channel:manage:clips` (scope en
+ * EXTENDED_TWITCH_SCOPES + re-autorizar en /auth/twitch/eventsub).
+ * Devuelve slug → mejor URL (portrait > landscape). Nunca lanza.
+ */
+export async function getClipsDownloadUrls(slugs: string[]): Promise<Map<string, string>> {
+  const result = new Map<string, string>();
+  const ids = [...new Set(slugs.filter(Boolean))].slice(0, 10);
+  if (ids.length === 0) return result;
+  const broadcasterId = getBroadcasterId();
+
+  const missing: string[] = [];
+  for (const slug of ids) {
+    const cached = await clipsCache.get<string>(`twitch:clip-dl:v1:${slug}`);
+    if (cached) result.set(slug, cached);
+    else missing.push(slug);
+  }
+  if (missing.length === 0) return result;
+
+  try {
+    const token = await appAuthProvider.getAccessToken();
+    const params = new URLSearchParams({
+      editor_id: broadcasterId,
+      broadcaster_id: broadcasterId,
+    });
+    for (const slug of missing) params.append("clip_id", slug);
+
+    const res = await fetch(`https://api.twitch.tv/helix/clips/downloads?${params.toString()}`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Client-Id": TWITCH_CLIENT_ID,
+      },
+    });
+    if (!res.ok) return result;
+
+    const json = (await res.json()) as {
+      data?: { clip_id: string; landscape_download_url: string | null; portrait_download_url: string | null }[];
+    };
+    for (const item of json.data ?? []) {
+      const url = item.portrait_download_url ?? item.landscape_download_url;
+      if (url) {
+        result.set(item.clip_id, url);
+        await clipsCache.set(`twitch:clip-dl:v1:${item.clip_id}`, url, 6 * 60 * 60);
+      }
+    }
+    return result;
+  } catch {
+    return result;
+  }
+}
+
+export async function getClipVideoUrl(slug: string): Promise<string | null> {
+  if (!slug || !/^[\w-]+$/.test(slug)) return null;
+  const cacheKey = `twitch:clip-video:${slug}`;
+  try {
+    const cached = await clipsCache.get<string>(cacheKey);
+    if (cached) return cached;
+
+    const res = await fetch(`https://clips.twitch.tv/${encodeURIComponent(slug)}`, {
+      headers: { "user-agent": "Mozilla/5.0 (compatible; SaltoWrapped/1.0)" },
+      redirect: "follow",
+    });
+    if (!res.ok) return null;
+    const html = await res.text();
+    const match =
+      html.match(/property="og:video"[^>]*content="([^"]+\.mp4[^"]*)"/) ||
+      html.match(/content="([^"]+\.mp4[^"]*)"[^>]*property="og:video"/) ||
+      html.match(/"contentUrl"\s*:\s*"(https:[^"]+\.mp4)"/);
+    const url = match?.[1]?.replace(/&amp;/g, "&") ?? null;
+    if (url) await clipsCache.set(cacheKey, url, 7 * 24 * 60 * 60);
+    return url;
+  } catch {
+    return null;
+  }
 }

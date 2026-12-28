@@ -6,6 +6,7 @@ import type { Players } from "../admin/streamer-wars/Players";
 import { actions } from "astro:actions";
 import { gsap } from "gsap";
 import { LogoWithSponsorsReveal } from "./LogoWithSponsorsReveal";
+import { CornerBrackets, FilmOverlay, LetterboxBars, SquidMarks } from "./cinematic/CinematicChrome";
 
 const CreditsRoll = ({ duration, players }: { duration: number, players?: Players[] }) => {
     const MODERATORS = ["TitoLeproso", "BradTerra", "xDiegoUY", "tapitabal", "Charly7"]
@@ -473,16 +474,30 @@ export const JourneyTransition = ({ phase, executeOnMount, players }: JourneyTra
     return (
         <div
             ref={containerRef}
-            className={`fixed inset-0 bg-black animate-fade-in ${isCreditsRoll ? "" : "flex"} min-h-screen h-full flex-col justify-center items-center z-9000`}
+            className={`fixed inset-0 bg-[#030502] overflow-hidden animate-fade-in ${isCreditsRoll ? "" : "flex"} min-h-screen h-full flex-col justify-center items-center z-9000`}
         >
-            <div className="fixed font-mono top-0 right-8 mt-6 text-lg text-gray-300 z-10001">
-                {minutes.toString().padStart(2, "0")}:{seconds.toString().padStart(2, "0")}
+            <FilmOverlay glowColor="rgba(180,205,2,0.09)" zIndex="z-0" />
+            {!script[currentIndex]?.fullScreen && (
+                <>
+                    <LetterboxBars size="md" accent zIndex="z-20" />
+                    <CornerBrackets inset="inset-x-6 inset-y-16 md:inset-x-10 md:inset-y-24" zIndex="z-30" />
+                </>
+            )}
+
+            {/* Timer / REC viewfinder badge */}
+            <div className="fixed top-4 md:top-6 right-6 md:right-10 z-10001 flex items-center gap-2.5 px-3 py-1.5 bg-black/60 backdrop-blur-xs border border-[#b4cd02]/25 font-mono text-sm tracking-[0.2em] text-neutral-200 tabular-nums">
+                <span className="size-2 rounded-full bg-[#b4cd02] animate-pulse shadow-[0_0_8px_#b4cd02]" aria-hidden="true" />
+                <span>
+                    {minutes.toString().padStart(2, "0")}:{seconds.toString().padStart(2, "0")}
+                </span>
             </div>
+
             {import.meta.env.DEV && (
-                <div className="fixed top-0 left-8 mt-6 z-10001 font-mono text-[10px] text-neutral-600 tracking-wider uppercase">
-                    Presiona espacio para omitir
+                <div className="fixed top-4 md:top-6 left-6 md:left-10 z-10001 font-mono text-[10px] text-neutral-500 tracking-[0.25em] uppercase px-2.5 py-1.5 bg-black/50 border border-white/10">
+                    Espacio para omitir
                 </div>
             )}
+
             {script[currentIndex]?.fullScreen ? (
                 <div
                     ref={componentRef}
@@ -495,15 +510,20 @@ export const JourneyTransition = ({ phase, executeOnMount, players }: JourneyTra
                     })()}
                 </div>
             ) : (
-                <div className="p-8 backdrop-blur-xs text-white text-center">
-                    <header>
-                        <h1 className="text-3xl font-mono font-bold bg-linear-to-r from-white to-gray-300 text-transparent bg-clip-text">
-                            {phase === "start" ? `Día #0${CURRENT_DAY}` : `Día #0${CURRENT_DAY} finalizado`}
+                <div className="relative z-20 p-8 text-white text-center flex flex-col items-center">
+                    <header className="flex flex-col items-center gap-3">
+                        <SquidMarks size={16} strokeColor="#b4cd02" className="opacity-70" />
+                        <span className="font-atomic italic text-base md:text-lg tracking-[0.28em] text-[#b4cd02]/80 uppercase">
+                            Guerra de Streamers
+                        </span>
+                        <h1 className="text-4xl sm:text-5xl md:text-6xl font-squids tracking-[0.22em] text-white uppercase drop-shadow-[0_0_24px_rgba(255,255,255,0.22)]">
+                            {phase === "start" ? `Día #0${CURRENT_DAY}` : `Día #0${CURRENT_DAY} Finalizado`}
                         </h1>
+                        <div className="w-48 sm:w-64 h-px bg-linear-to-r from-transparent via-[#b4cd02]/75 to-transparent mt-1 shadow-[0_0_12px_rgba(180,205,2,0.5)]" />
                     </header>
                     <div
                         ref={componentRef}
-                        className={`mt-8 ${isCreditsRoll ? "fixed inset-0 z-9999 h-screen w-full" : ""}`}
+                        className={`mt-10 ${isCreditsRoll ? "fixed inset-0 z-9999 h-screen w-full" : ""}`}
                     >
                         {script[currentIndex]?.component && (() => {
                             return typeof script[currentIndex].component === "function"
@@ -513,22 +533,28 @@ export const JourneyTransition = ({ phase, executeOnMount, players }: JourneyTra
                     </div>
                 </div>
             )}
+
             {!script[currentIndex]?.fullScreen && (
                 <>
-                    <div ref={textRef} className="absolute bottom-56 w-max max-w-full md:max-w-[60ch] px-4 font-mono text-center bg-neutral-900 text-white text-lg">
+                    {/* Subtítulo estilo cine */}
+                    <div
+                        ref={textRef}
+                        className="fixed bottom-28 md:bottom-36 z-30 max-w-[90vw] md:max-w-[64ch] px-6 py-3 font-mono text-center text-white text-base sm:text-lg tracking-wider leading-relaxed bg-linear-to-r from-transparent via-black/80 to-transparent border-y border-[#b4cd02]/25"
+                        style={{ textShadow: "0 2px 14px rgba(0,0,0,0.95)" }}
+                    >
                         {script[currentIndex]?.text || ''}
                     </div>
 
                     {!isCreditsRoll && (
-                        <h2 className="z-[9998!important] text-2xl fixed bottom-16 inset-x-0 font-atomic text-center mx-auto text-neutral-500 select-none -skew-y-6">
-                            <span className="tracking-wider">Guerra de Streamers</span>
+                        <h2 className="z-30 text-xl fixed bottom-16 md:bottom-24 inset-x-0 font-atomic italic text-center mx-auto text-[#b4cd02]/45 select-none -skew-y-3 pointer-events-none">
+                            <span className="tracking-[0.22em]">Guerra de Streamers</span>
                         </h2>
                     )}
 
-                    <span className="fixed bottom-32 text-5xl opacity-30 rotate-32 select-none right-16 font-atomic-extras">
+                    <span className="pointer-events-none fixed bottom-28 md:bottom-36 text-5xl opacity-[0.14] rotate-12 select-none right-10 md:right-16 font-atomic-extras text-[#b4cd02] z-10" aria-hidden="true">
                         &#x0055;
                     </span>
-                    <span className="fixed bottom-48 text-5xl opacity-30 rotate-[-16deg] select-none left-16 font-atomic-extras">
+                    <span className="pointer-events-none fixed bottom-36 md:bottom-48 text-5xl opacity-[0.14] -rotate-12 select-none left-10 md:left-16 font-atomic-extras text-[#b4cd02] z-10" aria-hidden="true">
                         &#x0050;
                     </span>
                 </>

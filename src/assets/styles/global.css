@@ -404,4 +404,184 @@
   }
 }
 
+/* ── Streamer Wars: Cinematic Squid-Game Theme ── */
+@layer utilities {
+  @keyframes sw-scanline-sweep {
+    0%   { transform: translateY(-100%); opacity: 0; }
+    10%  { opacity: 1; }
+    90%  { opacity: 1; }
+    100% { transform: translateY(100vh); opacity: 0; }
+  }
+  @keyframes sw-line-expand {
+    from { transform: scaleX(0); opacity: 0; }
+    to   { transform: scaleX(1); opacity: 1; }
+  }
+  @keyframes sw-letterbox-in-top {
+    from { transform: translateY(-100%); }
+    to   { transform: translateY(0); }
+  }
+  @keyframes sw-letterbox-in-bottom {
+    from { transform: translateY(100%); }
+    to   { transform: translateY(0); }
+  }
+  @keyframes sw-glow-breathe {
+    0%, 100% { opacity: 0.45; }
+    50%      { opacity: 0.9; }
+  }
+  @keyframes sw-shape-drift {
+    0%, 100% { transform: translateY(0) rotate(0deg); opacity: 0.16; }
+    50%      { transform: translateY(-4px) rotate(2deg); opacity: 0.34; }
+  }
+  @keyframes sw-flash-subtle {
+    0%   { opacity: 0; }
+    15%  { opacity: 0.16; }
+    100% { opacity: 0; }
+  }
+  @keyframes sw-flicker {
+    0%, 94%, 100% { opacity: 1; }
+    95%           { opacity: 0.72; }
+    96%           { opacity: 1; }
+    98%           { opacity: 0.85; }
+  }
+
+  .sw-scanline-sweep {
+    animation: sw-scanline-sweep 7s linear infinite;
+  }
+  .sw-line-expand {
+    transform-origin: center;
+    animation: sw-line-expand 0.9s var(--ease-out-expo) both;
+  }
+  .sw-letterbox-top {
+    animation: sw-letterbox-in-top 0.8s var(--ease-out-expo) both;
+  }
+  .sw-letterbox-bottom {
+    animation: sw-letterbox-in-bottom 0.8s var(--ease-out-expo) both;
+  }
+  .sw-glow-breathe {
+    animation: sw-glow-breathe 3.2s ease-in-out infinite;
+  }
+  .sw-shape-drift {
+    animation: sw-shape-drift 5.5s ease-in-out infinite;
+  }
+  .sw-flash-subtle {
+    animation: sw-flash-subtle 0.9s ease-out both;
+  }
+  .sw-flicker {
+    animation: sw-flicker 6s infinite;
+  }
+  .sw-film-grain {
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+  }
+  .sw-scanlines {
+    background-image: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 3px,
+      rgba(0, 0, 0, 0.28) 3px,
+      rgba(0, 0, 0, 0.28) 4px
+    );
+  }
+  .sw-text-glow {
+    text-shadow: 0 0 18px rgba(180, 205, 2, 0.45), 0 0 40px rgba(180, 205, 2, 0.16);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sw-scanline-sweep,
+    .sw-line-expand,
+    .sw-letterbox-top,
+    .sw-letterbox-bottom,
+    .sw-glow-breathe,
+    .sw-shape-drift,
+    .sw-flash-subtle,
+    .sw-flicker {
+      animation: none !important;
+    }
+  }
+}
+
+/* ── Wrapped: experiencia 9:16 cinematográfica (estilo Stories) ── */
+@layer utilities {
+  @keyframes wr-kenburns {
+    from { transform: scale(1.02) translateY(0); }
+    to   { transform: scale(1.14) translateY(-1.5%); }
+  }
+  @keyframes wr-rise {
+    from { opacity: 0; transform: translateY(26px); filter: blur(6px); }
+    to   { opacity: 1; transform: translateY(0); filter: blur(0); }
+  }
+  @keyframes wr-letterbox-top {
+    from { transform: translateY(-100%); }
+    to   { transform: translateY(0); }
+  }
+  @keyframes wr-letterbox-bottom {
+    from { transform: translateY(100%); }
+    to   { transform: translateY(0); }
+  }
+  @keyframes wr-grain-shift {
+    0%, 100% { transform: translate(0, 0); }
+    20% { transform: translate(-3%, 2%); }
+    40% { transform: translate(2%, -3%); }
+    60% { transform: translate(-2%, -1%); }
+    80% { transform: translate(3%, 1%); }
+  }
+  /* Crossfade continuo entre planos (estilo Spotify): sin cortes secos */
+  @keyframes wr-fade-in {
+    from {
+      opacity: 0;
+      transform: translateX(calc(var(--wr-dir, 1) * 5%)) scale(1.035);
+      filter: blur(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0) scale(1);
+      filter: blur(0);
+    }
+  }
+  @keyframes wr-fade-out {
+    from { opacity: 1; transform: translateX(0) scale(1); filter: blur(0); }
+    to {
+      opacity: 0;
+      transform: translateX(calc(var(--wr-dir, 1) * -4%)) scale(0.985);
+      filter: blur(6px);
+    }
+  }
+
+  .wr-kenburns {
+    animation: wr-kenburns 7s var(--ease-out-expo) both;
+  }
+  .wr-rise {
+    opacity: 0;
+    animation: wr-rise 0.7s var(--ease-out-expo) both;
+    animation-delay: calc(var(--i, 0) * 0.14s + 0.1s);
+  }
+  .wr-letterbox-top {
+    animation: wr-letterbox-top 0.9s var(--ease-out-expo) both;
+  }
+  .wr-letterbox-bottom {
+    animation: wr-letterbox-bottom 0.9s var(--ease-out-expo) both;
+  }
+  .wr-grain {
+    /* Relleno que sobresale para poder desplazar el grano sin dejar bordes.
+       Estático a propósito: el grano que salta se nota como corte. */
+    inset: -6%;
+  }
+  .wr-fade-in {
+    animation: wr-fade-in 0.65s var(--ease-out-expo) both;
+    will-change: opacity, transform, filter;
+  }
+  .wr-fade-out {
+    animation: wr-fade-out 0.65s var(--ease-out-expo) both;
+    will-change: opacity, transform, filter;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .wr-kenburns, .wr-rise, .wr-letterbox-top, .wr-letterbox-bottom, .wr-grain, .wr-fade-in, .wr-fade-out {
+      animation: none !important;
+      opacity: 1 !important;
+      filter: none !important;
+      transform: none !important;
+    }
+  }
+}
+
 

@@ -1,11 +1,11 @@
 export const MOOD_STYLES = {
   neutral: {
-    bg: "bg-black/90",
-    accent: "text-neutral-500",
-    glow: "",
-    timerColor: "text-neutral-400",
-    progressActive: "bg-neutral-500",
-    progressPast: "bg-neutral-600",
+    bg: "bg-[#040603]/95",
+    accent: "text-[#b4cd02]",
+    glow: "shadow-[inset_0_0_120px_rgba(180,205,2,0.06)]",
+    timerColor: "text-neutral-300",
+    progressActive: "bg-[#b4cd02] shadow-[0_0_10px_rgba(180,205,2,0.75)]",
+    progressPast: "bg-[#b4cd02]/35",
     progressFuture: "bg-neutral-800",
   },
   warning: {

@@ -36,13 +36,22 @@ export const CinematicTimer = ({ totalSeconds, mood = "neutral" }: CinematicTime
   }, [totalSeconds]);
 
   const colorClass = MOOD_STYLES[mood].timerColor;
+  const dotColor =
+    mood === "danger"
+      ? "bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.9)]"
+      : mood === "warning"
+        ? "bg-yellow-500 shadow-[0_0_8px_rgba(234,179,8,0.9)]"
+        : "bg-[#b4cd02] shadow-[0_0_8px_rgba(180,205,2,0.85)]";
 
   return (
     <div
-      className={`fixed font-mono top-0 right-8 mt-6 text-lg z-10001 tabular-nums ${colorClass}`}
+      className={`fixed top-4 md:top-6 right-6 md:right-10 z-10001 flex items-center gap-2.5 px-3 py-1.5 bg-black/50 backdrop-blur-xs border border-white/10 font-mono text-sm tracking-[0.2em] tabular-nums ${colorClass}`}
     >
-      {display.minutes.toString().padStart(2, "0")}:
-      {display.seconds.toString().padStart(2, "0")}
+      <span className={`size-2 rounded-full animate-pulse ${dotColor}`} aria-hidden="true" />
+      <span>
+        {display.minutes.toString().padStart(2, "0")}:
+        {display.seconds.toString().padStart(2, "0")}
+      </span>
     </div>
   );
 };

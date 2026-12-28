@@ -40,6 +40,7 @@ import { Models3DPreloader } from "@/components/Models3DPreloader";
 import { PUSHER_EVENTS } from "@/consts/pusher";
 import { swToast } from "./swToast";
 import { TabletFrame } from "./TabletFrame";
+import { CornerBrackets, FilmOverlay, LetterboxBars, SquidMarks } from "./cinematic/CinematicChrome";
 
 
 
@@ -84,69 +85,98 @@ const SplashScreen = ({ onEnd }: { onEnd: () => void }) => {
         onEnd();
     };
 
+    const statusLabel =
+        progress < 35
+            ? "Inicializando transmisión"
+            : progress < 75
+              ? "Sincronizando señal"
+              : progress < 100
+                ? "Verificando jugadores"
+                : "Acceso concedido";
+
     return (
         <div
             onClick={skip}
             title="Click para saltar"
-            className={`fixed inset-0 bg-[#050505] z-80 flex items-center justify-center transition-all duration-700 cursor-pointer ${fadingOut ? 'opacity-0 pointer-events-none' : 'opacity-100'
-                }`}
+            className={`fixed inset-0 bg-[#030502] z-80 flex items-center justify-center overflow-hidden transition-opacity duration-700 cursor-pointer ${fadingOut ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
         >
-            {/* AMBIENTE: Sutil resplandor verde en el fondo */}
-            <div className="absolute inset-0 opacity-[0.05] pointer-events-none bg-[radial-gradient(circle_at_center,#b4cd02_0%,transparent_70%)]" />
+            <FilmOverlay glowColor="rgba(180,205,2,0.11)" zIndex="z-0" />
+            <LetterboxBars size="sm" accent zIndex="z-20" />
+            <CornerBrackets inset="inset-x-6 inset-y-12 md:inset-x-10 md:inset-y-16" zIndex="z-30" />
 
-            {/* LÍNEAS DE ESCANEO SUTILES */}
-            <div className="absolute inset-0 overflow-hidden pointer-events-none opacity-20">
-                <div className="w-full h-full bg-[linear-gradient(rgba(18,16,16,0)_50%,rgba(0,0,0,0.25)_50%)] bg-size-[100%_4px]" />
+            {/* TELEMETRÍA SUPERIOR */}
+            <div className="pointer-events-none fixed top-12 md:top-16 inset-x-0 z-30 flex items-center justify-center">
+                <div className="flex items-center gap-3 font-mono text-[10px] tracking-[0.45em] text-[#b4cd02]/60 uppercase">
+                    <span className="size-1.5 rounded-full bg-[#b4cd02] animate-pulse shadow-[0_0_8px_#b4cd02]" />
+                    <span>Salto Uruguay // Transmisión Oficial</span>
+                </div>
             </div>
 
-            {/* CONTENEDOR CENTRAL (Sin animaciones de zoom) */}
-            <div className="relative flex flex-col items-center">
+            {/* CONTENEDOR CENTRAL */}
+            <div className="relative z-20 flex flex-col items-center px-6">
+                {/* Símbolos geométricos */}
+                <SquidMarks size={20} strokeColor="#b4cd02" className="mb-8 opacity-75" />
 
-                {/* LOGO: Mix de Atomic y Anton */}
-                <div className="relative mb-12 text-center">
-                    <h3 className="text-7xl font-atomic italic  text-white leading-none select-none">
+                {/* LOGO: Atomic + Anton */}
+                <div className="relative mb-8 text-center">
+                    <h3 className="text-5xl sm:text-7xl md:text-8xl font-atomic italic text-white leading-none select-none tracking-wide drop-shadow-[0_4px_24px_rgba(0,0,0,0.9)]">
                         GUERRA DE
                     </h3>
-                    <h3 className="text-7xl font-atomic italic  text-[#b4cd02] leading-none -mt-2 ml-12 select-none">
+                    <h3 className="text-5xl sm:text-7xl md:text-8xl font-atomic italic text-[#b4cd02] leading-none -mt-1 md:-mt-2 ml-6 md:ml-14 select-none sw-text-glow">
                         STREAMERS
                     </h3>
 
                     {/* Acento visual con Anton */}
-                    <div className="absolute -right-8 -top-4 opacity-10">
-                        <span className="font-anton text-8xl text-white">II</span>
+                    <div className="absolute -right-6 md:-right-12 -top-6 md:-top-8 opacity-[0.07] pointer-events-none select-none">
+                        <span className="font-anton text-8xl md:text-[11rem] leading-none text-white">II</span>
                     </div>
                 </div>
 
-                {/* BARRA DE CARGA REFINADA */}
-                <div className="relative w-72">
-                    <div className="flex justify-between mb-3 font-anton text-xs tracking-[0.2em] text-[#b4cd02] uppercase opacity-80">
-                        <span>Loading</span>
-                        <span>{progress}%</span>
+                {/* Línea arquitectónica divisoria */}
+                <div className="w-[70vw] max-w-sm h-px bg-linear-to-r from-transparent via-[#b4cd02]/70 to-transparent mb-8 sw-line-expand shadow-[0_0_16px_rgba(180,205,2,0.5)]" />
+
+                {/* BARRA DE CARGA */}
+                <div className="relative w-72 sm:w-80">
+                    <div className="flex justify-between items-baseline mb-2.5">
+                        <span className="font-mono text-[10px] tracking-[0.28em] text-[#b4cd02]/85 uppercase">
+                            {statusLabel}
+                        </span>
+                        <span className="font-anton text-sm tracking-[0.18em] text-white tabular-nums">
+                            {progress.toString().padStart(3, '0')}%
+                        </span>
                     </div>
 
-                    <div className="h-[3px] w-full bg-neutral-900 rounded-full overflow-hidden">
+                    <div className="relative h-[3px] w-full bg-neutral-900/90 overflow-hidden border border-white/5">
                         <div
-                            className="h-full bg-[#b4cd02] transition-all duration-100 ease-out shadow-[0_0_15px_rgba(180,205,2,0.4)]"
+                            className="h-full bg-[#b4cd02] transition-all duration-100 ease-out shadow-[0_0_16px_rgba(180,205,2,0.75)]"
                             style={{ width: `${progress}%` }}
                         />
+                    </div>
+
+                    <div className="mt-2 flex justify-between font-mono text-[9px] tracking-[0.3em] text-neutral-600 uppercase">
+                        <span>CH-01</span>
+                        <span>SEQ {Math.min(4, Math.floor(progress / 25) + 1)}/4</span>
                     </div>
                 </div>
             </div>
 
-            {/* ELEMENTOS ATOMIC-EXTRAS REPOSICIONADOS */}
-            <div className="fixed inset-0 pointer-events-none select-none">
-                <span className="absolute top-1/2 left-12 -translate-y-1/2 text-7xl opacity-[0.05] rotate-12 font-atomic-extras text-[#b4cd02]">
+            {/* ELEMENTOS ATOMIC-EXTRAS */}
+            <div className="fixed inset-0 pointer-events-none select-none z-10">
+                <span className="absolute top-1/2 left-8 md:left-16 -translate-y-1/2 text-7xl md:text-8xl opacity-[0.06] rotate-12 font-atomic-extras text-[#b4cd02]">
                     &#x0055;
                 </span>
-                <span className="absolute top-1/2 right-12 -translate-y-1/2 text-7xl opacity-[0.05] -rotate-12 font-atomic-extras text-[#b4cd02]">
+                <span className="absolute top-1/2 right-8 md:right-16 -translate-y-1/2 text-7xl md:text-8xl opacity-[0.06] -rotate-12 font-atomic-extras text-[#b4cd02]">
                     &#x0050;
                 </span>
             </div>
 
-            {/* TEXTO INFERIOR CON FONT-TEKO */}
-            <div className="fixed bottom-12 w-full text-center">
-                <span className="font-teko text-xl tracking-[0.5em] text-neutral-700 uppercase">
+            {/* TEXTO INFERIOR */}
+            <div className="fixed bottom-12 md:bottom-16 inset-x-0 z-30 flex flex-col items-center gap-1 pointer-events-none">
+                <span className="font-teko text-xl tracking-[0.55em] text-neutral-500 uppercase">
                     Temporada 2026
+                </span>
+                <span className="font-mono text-[9px] tracking-[0.35em] text-neutral-700 uppercase">
+                    Click para omitir
                 </span>
             </div>
         </div>
