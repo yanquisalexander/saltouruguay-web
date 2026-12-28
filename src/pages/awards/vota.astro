@@ -5,6 +5,7 @@ import { VoteSystem } from "@/components/VoteSystem";
 import { IS_VOTES_OPEN, VOTES_CLOSE_TIMESTAMP } from "@/config";
 import Layout from "@/layouts/Layout.astro";
 import AwardsStage from "@/components/awards/AwardsStage.astro";
+import AwardsToast from "@/components/awards/AwardsToast.astro";
 import { currentUserVotes } from "@/utils/awards-vote-system";
 import { getSession } from "auth-astro/server";
 import TwitchIcon from "@/icons/Twitch.astro";
@@ -12,7 +13,7 @@ import {
   LucideLock,
   LucideCheckCircle2,
   LucideHourglass,
-  LucideSparkles,
+  LucidePlayCircle,
   LucideArrowLeft,
   LucideTicketCheck,
 } from "lucide-preact";
@@ -38,13 +39,14 @@ const closeLabel = closeDt.toFormat("d 'de' LLLL");
 
 <Layout title="Votación SaltoAwards" customId="awards-voting-layout" noindex>
   <AwardsStage />
+  <AwardsToast />
 
   <div
     class="flex flex-col max-w-6xl mx-auto min-h-screen pt-20 md:pt-24 px-4 pb-24 relative z-10"
     id="awards-voting-page"
   >
-    {/* Volver */}
-    <nav class="hero-in mb-6" aria-label="Ruta de navegación">
+    {/* Volver + Reproducir intro */}
+    <nav class="hero-in mb-6 flex items-center justify-between gap-4" aria-label="Ruta de navegación">
       <a
         href="/awards"
         class="spring-press inline-flex items-center gap-1.5 text-sm font-rubik text-white/55 hover:text-[#f5e1a4] transition-colors rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5be6a]"
@@ -52,6 +54,17 @@ const closeLabel = closeDt.toFormat("d 'de' LLLL");
         <LucideArrowLeft size={14} />
         <span>Volver a SaltoAwards</span>
       </a>
+
+      {votesOpen && session && !votes && (
+        <button
+          id="awards-replay-intro"
+          type="button"
+          class="spring-press inline-flex items-center gap-1.5 text-xs sm:text-sm font-rubik text-white/55 hover:text-[#f5e1a4] transition-colors rounded cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5be6a]"
+        >
+          <LucidePlayCircle size={15} />
+          <span>Ver presentación</span>
+        </button>
+      )}
     </nav>
 
     {/* --- HEADER --- */}
@@ -180,12 +193,6 @@ const closeLabel = closeDt.toFormat("d 'de' LLLL");
           ) : (
             /* SUB-CASO: USUARIO LISTO PARA VOTAR (Formulario) */
             <div class="mx-auto w-full flex flex-col items-center reveal">
-              <div class="mb-8 text-center">
-                <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#e5be6a]/12 border border-[#e5be6a]/30 text-[#f5e1a4] text-[11px] font-rubik font-semibold uppercase tracking-[0.22em]">
-                  <LucideSparkles size={14} class="text-[#e5be6a]" />
-                  <span>Votación Activa · hasta el {closeLabel}</span>
-                </div>
-              </div>
               <AwardsInmersiveIntro client:only />
 
               {/* El VoteSystem se encarga de su propio renderizado, le damos un contenedor limpio */}
@@ -242,6 +249,11 @@ const closeLabel = closeDt.toFormat("d 'de' LLLL");
     const $awardsLogin = $("#awards-login");
     $awardsLogin?.addEventListener("click", () => {
       showSignInDialog();
+    });
+
+    const $replayIntro = $("#awards-replay-intro");
+    $replayIntro?.addEventListener("click", () => {
+      window.dispatchEvent(new CustomEvent("awards:replay-intro"));
     });
   });
 </script>

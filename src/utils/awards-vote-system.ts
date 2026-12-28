@@ -24,6 +24,12 @@ export const submitVotes = async (votes: Votes, user: Session['user']) => {
     console.log({ votes })
     console.log("Votos enviados")
 
+    // Solo desarrollo local: no persistir votos de prueba en la base real.
+    if (import.meta.env.DEV) {
+        console.log("[dev] submitVotes omitido: no se escribe en la base")
+        return true;
+    }
+
 
 
 

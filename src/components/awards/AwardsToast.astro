@@ -1,0 +1,389 @@
+---
+interface Props {
+  position?: "bottom-center" | "top-center" | "bottom-right";
+}
+
+const { position = "bottom-center" } = Astro.props;
+
+const positionClass =
+  position === "top-center"
+    ? "top-20 left-1/2 -translate-x-1/2 items-center"
+    : position === "bottom-right"
+      ? "bottom-6 right-6 items-end"
+      : "bottom-6 left-1/2 -translate-x-1/2 items-center";
+---
+
+<div
+  id="awards-toast-viewport"
+  class={`fixed z-9999 flex flex-col gap-2.5 w-[min(92vw,420px)] pointer-events-none ${positionClass}`}
+  aria-live="polite"
+  aria-atomic="true"
+  data-awards-toast-root
+></div>
+
+<style is:global>
+  .awards-toast {
+    position: relative;
+    width: 100%;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.85rem 1rem;
+    border-radius: 1rem;
+    pointer-events: auto;
+    color: #f5f2eb;
+    background:
+      radial-gradient(circle at 0% 0%, rgba(229, 190, 106, 0.14), transparent 55%),
+      rgba(11, 9, 16, 0.94);
+    border: 1px solid rgba(229, 190, 106, 0.28);
+    backdrop-filter: blur(18px);
+    box-shadow:
+      0 22px 50px -18px rgba(0, 0, 0, 0.92),
+      0 0 36px -18px rgba(229, 190, 106, 0.28),
+      inset 0 1px 0 rgba(255, 247, 223, 0.18);
+    font-family: var(--font-rubik, "Rubik Variable", sans-serif);
+    animation: awards-toast-in 0.42s var(--ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)) both;
+    transition:
+      transform 0.28s var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)),
+      opacity 0.26s ease,
+      border-color 0.25s ease;
+  }
+
+  .awards-toast[data-type="success"] {
+    border-color: rgba(245, 225, 164, 0.45);
+  }
+  .awards-toast[data-type="warning"] {
+    border-color: rgba(234, 179, 8, 0.4);
+  }
+  .awards-toast[data-type="error"] {
+    border-color: rgba(248, 113, 113, 0.42);
+    background:
+      radial-gradient(circle at 0% 0%, rgba(248, 113, 113, 0.13), transparent 55%),
+      rgba(13, 9, 12, 0.95);
+  }
+
+  .awards-toast.is-leaving {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+    pointer-events: none;
+  }
+
+  .awards-toast-sheen {
+    position: absolute;
+    inset: 0 1.25rem auto 1.25rem;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255, 247, 223, 0.55), transparent);
+    pointer-events: none;
+  }
+
+  .awards-toast-icon {
+    flex-shrink: 0;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 0.65rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(229, 190, 106, 0.12);
+    border: 1px solid rgba(229, 190, 106, 0.26);
+    color: #f5e1a4;
+  }
+
+  .awards-toast[data-type="success"] .awards-toast-icon {
+    background: linear-gradient(135deg, #fff3c9 0%, #e5be6a 55%, #be8e36 100%);
+    border-color: transparent;
+    color: #140f04;
+    box-shadow: 0 8px 20px -8px rgba(229, 190, 106, 0.7);
+  }
+
+  .awards-toast[data-type="warning"] .awards-toast-icon {
+    background: rgba(234, 179, 8, 0.14);
+    border-color: rgba(234, 179, 8, 0.34);
+    color: #facc15;
+  }
+
+  .awards-toast[data-type="error"] .awards-toast-icon {
+    background: rgba(248, 113, 113, 0.14);
+    border-color: rgba(248, 113, 113, 0.34);
+    color: #fca5a5;
+  }
+
+  .awards-toast-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.12rem;
+  }
+
+  .awards-toast-message {
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.35;
+    color: #fffdf8;
+  }
+
+  .awards-toast-desc {
+    font-size: 0.75rem;
+    font-weight: 300;
+    line-height: 1.35;
+    color: rgba(245, 242, 235, 0.65);
+  }
+
+  .awards-toast-close {
+    flex-shrink: 0;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 0.5rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: rgba(255, 255, 255, 0.45);
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+    transition: color 0.18s ease, background-color 0.18s ease;
+  }
+  .awards-toast-close:hover {
+    color: #fff7df;
+    background: rgba(255, 255, 255, 0.08);
+  }
+  .awards-toast-close:focus-visible {
+    outline: 2px solid #e5be6a;
+    outline-offset: 1px;
+  }
+
+  .awards-toast-progress {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    transform-origin: left center;
+    background: linear-gradient(90deg, #9f7328 0%, #e5be6a 60%, #fff3c9 100%);
+    animation-name: awards-toast-timer;
+    animation-timing-function: linear;
+    animation-fill-mode: forwards;
+  }
+  .awards-toast[data-type="error"] .awards-toast-progress {
+    background: linear-gradient(90deg, #991b1b 0%, #f87171 100%);
+  }
+  .awards-toast:hover .awards-toast-progress {
+    animation-play-state: paused;
+  }
+
+  .awards-toast-spinner {
+    width: 1rem;
+    height: 1rem;
+    border-radius: 9999px;
+    border: 2px solid rgba(245, 225, 164, 0.25);
+    border-top-color: #f5e1a4;
+    animation: spin 0.75s linear infinite;
+  }
+
+  @keyframes awards-toast-in {
+    from {
+      opacity: 0;
+      transform: translateY(14px) scale(0.95);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  @keyframes awards-toast-timer {
+    from {
+      transform: scaleX(1);
+    }
+    to {
+      transform: scaleX(0);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .awards-toast,
+    .awards-toast-progress {
+      animation: none !important;
+      transition: opacity 0.15s ease !important;
+    }
+  }
+</style>
+
+<script>
+  import {
+    AWARDS_TOAST_EVENT,
+    AWARDS_TOAST_DISMISS_EVENT,
+    type AwardsToastPayload,
+    type AwardsToastType,
+  } from "@/utils/awards-toast";
+
+  const MAX_TOASTS = 3;
+
+  const ICONS: Record<AwardsToastType, string> = {
+    success: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>`,
+    warning: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>`,
+    error: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg>`,
+    info: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>`,
+    loading: `<span class="awards-toast-spinner" aria-hidden="true"></span>`,
+  };
+
+  interface ActiveEntry {
+    el: HTMLElement;
+    timer: number | null;
+    remaining: number;
+    startedAt: number;
+  }
+
+  const win = window as unknown as {
+    __awardsToastBound?: boolean;
+    __awardsToastEntries?: Map<string, ActiveEntry>;
+  };
+
+  const entries = (win.__awardsToastEntries ??= new Map<string, ActiveEntry>());
+
+  const getViewport = () => document.getElementById("awards-toast-viewport");
+
+  const clearEntryTimer = (entry: ActiveEntry) => {
+    if (entry.timer !== null) {
+      window.clearTimeout(entry.timer);
+      entry.timer = null;
+    }
+  };
+
+  const dismissById = (id: string) => {
+    const entry = entries.get(id);
+    if (!entry) return;
+    clearEntryTimer(entry);
+    entries.delete(id);
+    entry.el.classList.add("is-leaving");
+    window.setTimeout(() => {
+      entry.el.remove();
+    }, 280);
+  };
+
+  const scheduleDismiss = (id: string, duration: number) => {
+    const entry = entries.get(id);
+    if (!entry) return;
+    clearEntryTimer(entry);
+    entry.remaining = duration;
+    if (duration <= 0) return;
+
+    entry.startedAt = Date.now();
+    entry.timer = window.setTimeout(() => dismissById(id), duration);
+  };
+
+  const renderToast = (payload: AwardsToastPayload) => {
+    const viewport = getViewport();
+    if (!viewport) return;
+
+    const existing = entries.get(payload.id);
+    const el = existing?.el ?? document.createElement("div");
+
+    el.className = "awards-toast";
+    el.dataset.type = payload.type;
+    el.dataset.toastId = payload.id;
+    el.setAttribute("role", payload.type === "error" ? "alert" : "status");
+
+    el.innerHTML = "";
+
+    const sheen = document.createElement("div");
+    sheen.className = "awards-toast-sheen";
+    sheen.setAttribute("aria-hidden", "true");
+    el.appendChild(sheen);
+
+    const icon = document.createElement("span");
+    icon.className = "awards-toast-icon";
+    icon.innerHTML = ICONS[payload.type] ?? ICONS.info;
+    el.appendChild(icon);
+
+    const body = document.createElement("div");
+    body.className = "awards-toast-body";
+
+    const messageEl = document.createElement("p");
+    messageEl.className = "awards-toast-message";
+    messageEl.textContent = payload.message;
+    body.appendChild(messageEl);
+
+    if (payload.description) {
+      const descEl = document.createElement("p");
+      descEl.className = "awards-toast-desc";
+      descEl.textContent = payload.description;
+      body.appendChild(descEl);
+    }
+    el.appendChild(body);
+
+    if (payload.dismissible !== false) {
+      const closeBtn = document.createElement("button");
+      closeBtn.type = "button";
+      closeBtn.className = "awards-toast-close";
+      closeBtn.setAttribute("aria-label", "Cerrar notificación");
+      closeBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`;
+      closeBtn.addEventListener("click", () => dismissById(payload.id));
+      el.appendChild(closeBtn);
+    }
+
+    const duration = payload.duration ?? 0;
+    if (duration > 0) {
+      const progress = document.createElement("div");
+      progress.className = "awards-toast-progress";
+      progress.style.animationDuration = `${duration}ms`;
+      progress.setAttribute("aria-hidden", "true");
+      el.appendChild(progress);
+    }
+
+    if (!existing) {
+      while (entries.size >= MAX_TOASTS) {
+        const oldestKey = entries.keys().next().value;
+        if (!oldestKey) break;
+        dismissById(oldestKey);
+      }
+
+      const entry: ActiveEntry = {
+        el,
+        timer: null,
+        remaining: duration,
+        startedAt: Date.now(),
+      };
+
+      el.addEventListener("pointerenter", () => {
+        if (entry.timer !== null) {
+          entry.remaining = Math.max(250, entry.remaining - (Date.now() - entry.startedAt));
+          clearEntryTimer(entry);
+        }
+      });
+
+      el.addEventListener("pointerleave", () => {
+        if (entry.remaining > 0 && entries.has(payload.id)) {
+          scheduleDismiss(payload.id, entry.remaining);
+        }
+      });
+
+      entries.set(payload.id, entry);
+      viewport.appendChild(el);
+    }
+
+    scheduleDismiss(payload.id, duration);
+  };
+
+  if (!win.__awardsToastBound) {
+    win.__awardsToastBound = true;
+
+    window.addEventListener(AWARDS_TOAST_EVENT, (e) => {
+      const event = e as CustomEvent<AwardsToastPayload>;
+      if (!event.detail) return;
+      renderToast(event.detail);
+    });
+
+    window.addEventListener(AWARDS_TOAST_DISMISS_EVENT, (e) => {
+      const event = e as CustomEvent<{ id?: string }>;
+      const id = event.detail?.id;
+      if (id) {
+        dismissById(id);
+      } else {
+        Array.from(entries.keys()).forEach((key) => dismissById(key));
+      }
+    });
+  }
+</script>

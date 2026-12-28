@@ -37,7 +37,7 @@ const now = nowInUruguay();
 const EVENT_DURATION_MS = 4 * 60 * 60 * 1000; // 4 Horas aprox
 const eventEndTime = EVENT_TIMESTAMP + EVENT_DURATION_MS;
 
-const isBeforeVoting = now < VOTES_OPEN_TIMESTAMP;
+const isBeforeVoting = !votesOpen && now < VOTES_OPEN_TIMESTAMP;
 const isPreEvent = now < EVENT_TIMESTAMP;
 const isLive = now >= EVENT_TIMESTAMP && now < eventEndTime;
 const isFinished = now >= eventEndTime;

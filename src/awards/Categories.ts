@@ -68,7 +68,7 @@ export const CATEGORIES: Category[] = [
         id: "streamer-destacado",
         name: "Streamer destacado",
         nominees: [
-            { id: NOMINEES["shadowmax"].username },
+            { id: NOMINEES["shadowmaxuy"].username },
             { id: NOMINEES["donmostacho"].username },
             { id: NOMINEES["alexbritos47"].username },
             { id: NOMINEES["valeriamjj"].username },
@@ -86,8 +86,8 @@ export const CATEGORIES: Category[] = [
             { id: NOMINEES["girl_gamer0__"].username },
             { id: NOMINEES["charly7"].username },
             { id: NOMINEES["alexitoo_uy"].username },
-            { id: NOMINEES["brad"].username },
-            { id: NOMINEES["queen"].username },
+            { id: NOMINEES["bradterra"].username },
+            { id: NOMINEES["queen_judith"].username },
         ]
     },
     {
@@ -95,12 +95,12 @@ export const CATEGORIES: Category[] = [
         name: "Más fachero",
         nominees: [
             { id: NOMINEES["lettodina"].username },
-            { id: NOMINEES["midori"].username },
+            { id: NOMINEES["m1dorito"].username },
             { id: NOMINEES["yosoysecond"].username },
-            { id: NOMINEES["lachunni"].username },
+            { id: NOMINEES["lachunnii"].username },
             { id: NOMINEES["lizfix94"].username },
             { id: NOMINEES["airinsitaa"].username },
-            { id: NOMINEES["cuervoking"].username },
+            { id: NOMINEES["cuervolking"].username },
         ]
     },
     {
@@ -120,7 +120,7 @@ export const CATEGORIES: Category[] = [
         id: "mas-tryhard",
         name: "Más tryhard",
         nominees: [
-            { id: NOMINEES["thiagcd_modific"].username },
+            { id: NOMINEES["thiagcd"].username },
             { id: NOMINEES["zfredezdexgame"].username },
             { id: NOMINEES["garl1x"].username },
             { id: NOMINEES["itzherlan"].username },
@@ -151,7 +151,7 @@ export const CATEGORIES: Category[] = [
             { id: NOMINEES["yunsker"].username },
             { id: NOMINEES["juliantoloza7"].username },
             { id: NOMINEES["boyfriendarg2004"].username },
-            { id: NOMINEES["leuhanwav"].username },
+            { id: NOMINEES["leuhan_mp3"].username },
             { id: NOMINEES["plaxs331"].username },
             { id: NOMINEES["nawuel_gd"].username },
         ]
@@ -180,6 +180,7 @@ export const CATEGORIES: Category[] = [
             { id: NOMINEES["ssl4y"].username },
             { id: NOMINEES["slaven_rip_leon_leolee"].username },
             { id: NOMINEES["nenemalo2509"].username },
+            { id: NOMINEES["presstart_x"].username },
         ]
     },
     {

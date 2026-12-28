@@ -239,12 +239,110 @@ const goldParticles = [
     }
   }
 
+  /* Utilidades cinematográficas para Intro & Votación */
+  @keyframes awards-cine-in {
+    0% {
+      opacity: 0;
+      transform: translateY(18px) scale(0.975);
+      filter: blur(8px);
+    }
+    100% {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      filter: blur(0);
+    }
+  }
+  .awards-cine-in {
+    animation: awards-cine-in 0.85s var(--ease-out-expo) both;
+  }
+
+  @keyframes awards-progress-fill {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+  .awards-progress-fill {
+    transform-origin: left center;
+    animation-name: awards-progress-fill;
+    animation-timing-function: linear;
+    animation-fill-mode: forwards;
+  }
+
+  @keyframes awards-ring-expand {
+    0% {
+      opacity: 0.55;
+      transform: scale(0.86);
+    }
+    100% {
+      opacity: 0;
+      transform: scale(1.38);
+    }
+  }
+  .awards-ring-expand {
+    animation: awards-ring-expand 3.6s var(--ease-out-expo) infinite;
+  }
+
+  @keyframes awards-sheen {
+    0% {
+      transform: translateX(-140%) skewX(-20deg);
+    }
+    100% {
+      transform: translateX(240%) skewX(-20deg);
+    }
+  }
+  .awards-sheen-line {
+    animation: awards-sheen 4.2s var(--ease-out-expo) infinite;
+  }
+
+  @keyframes awards-pop-badge {
+    0% {
+      opacity: 0;
+      transform: scale(0.55) translateY(-6px);
+    }
+    70% {
+      opacity: 1;
+      transform: scale(1.08) translateY(0);
+    }
+    100% {
+      opacity: 1;
+      transform: scale(1) translateY(0);
+    }
+  }
+  .awards-pop-badge {
+    animation: awards-pop-badge 0.35s var(--ease-spring) both;
+  }
+
+  @keyframes awards-card-rise {
+    from {
+      opacity: 0;
+      transform: translateY(14px) scale(0.985);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+  .awards-card-rise {
+    animation: awards-card-rise 0.5s var(--ease-out-expo) both;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .awards-spotlight-beam,
     .awards-trophy-float,
     .awards-halo,
-    .awards-dust {
+    .awards-dust,
+    .awards-cine-in,
+    .awards-ring-expand,
+    .awards-sheen-line,
+    .awards-pop-badge,
+    .awards-card-rise {
       animation: none !important;
+      opacity: 1 !important;
+      filter: none !important;
+      transform: none !important;
     }
     .awards-trophy-stage {
       transition: none !important;

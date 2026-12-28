@@ -667,4 +667,28 @@ export const NOMINEES = {
         username: "denver17_",
         displayName: "denver17_"
     },
+    m1dorito: {
+        username: "m1dorito",
+        displayName: "m1dorito"
+    },
+    lachunnii: {
+        username: "lachunnii",
+        displayName: "lachunnii"
+    },
+    cuervolking: {
+        username: "cuervolking",
+        displayName: "cuervolking"
+    },
+    thiagcd: {
+        username: "thiagcd",
+        displayName: "thiagcd"
+    },
+    leuhan_mp3: {
+        username: "leuhan_mp3",
+        displayName: "leuhan_mp3"
+    },
+    presstart_x: {
+        username: "presstart_x",
+        displayName: "PresStart_x"
+    },
 };
