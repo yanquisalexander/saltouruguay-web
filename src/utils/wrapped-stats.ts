@@ -1,4 +1,4 @@
-import { db } from "@/db/client";
+import { client as db } from "@/db/client";
 import { TwitchProcessedEventsTable } from "@/db/schema";
 import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { getLinkedAccountByProviderId } from "@/lib/linked-accounts";
