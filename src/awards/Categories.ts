@@ -199,6 +199,7 @@ export const CATEGORIES: Category[] = [
     {
         id: "reconocimientos",
         name: "Reconocimientos",
+        isInternal: true,
         nominees: [
             { id: NOMINEES["bypolaquito"].username },
             { id: NOMINEES["julianmartinr"].username },
@@ -207,3 +208,9 @@ export const CATEGORIES: Category[] = [
         ]
     },
 ];
+
+/** Categorías públicas: las únicas votables y mostrables fuera del admin. */
+export const PUBLIC_CATEGORIES: Category[] = CATEGORIES.filter((c) => !c.isInternal);
+
+export const isInternalCategory = (categoryId: string): boolean =>
+    CATEGORIES.some((c) => c.id === categoryId && c.isInternal);

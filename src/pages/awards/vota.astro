@@ -1,5 +1,5 @@
 ---
-import { CATEGORIES } from "@/awards/Categories";
+import { PUBLIC_CATEGORIES } from "@/awards/Categories";
 import VotesSummary from "@/components/VotesSummary.astro";
 import { VoteSystem } from "@/components/VoteSystem";
 import { IS_VOTES_OPEN, VOTES_CLOSE_TIMESTAMP } from "@/config";
@@ -197,7 +197,7 @@ const closeLabel = closeDt.toFormat("d 'de' LLLL");
 
               {/* El VoteSystem se encarga de su propio renderizado, le damos un contenedor limpio */}
               <VoteSystem
-                categories={CATEGORIES}
+                categories={PUBLIC_CATEGORIES}
                 user={session.user}
                 client:load
               />

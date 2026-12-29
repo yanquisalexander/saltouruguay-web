@@ -4,6 +4,7 @@ export const prerender = false;
 import Layout from "@/layouts/Layout.astro";
 import AwardsStage from "@/components/awards/AwardsStage.astro";
 import { AWARDS_VOTES_RESULT } from "@/data/awards-winners";
+import { isInternalCategory } from "@/awards/Categories";
 import {
   IS_VOTES_OPEN,
   VOTES_OPEN_TIMESTAMP,
@@ -107,7 +108,10 @@ const vodId = getTwitchVideoId(LAST_EDITION_VOD_URL);
 const historyEditions = Object.entries(AWARDS_VOTES_RESULT)
   .map(([yearKey, categoriesMap]) => {
     const year = Number(yearKey);
-    const categories = Object.values(categoriesMap);
+    // Las categorías internas no cuentan ni se muestran en el historial público.
+    const categories = Object.entries(categoriesMap)
+      .filter(([categoryId]) => !isInternalCategory(categoryId))
+      .map(([, nominees]) => nominees);
     const categoriesCount = categories.length;
     const editionVotes = categories.reduce(
       (acc, nominees) => acc + nominees.reduce((sum, n) => sum + (n.votes ?? 0), 0),

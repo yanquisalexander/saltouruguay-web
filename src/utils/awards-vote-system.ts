@@ -1,4 +1,4 @@
-import { CATEGORIES } from "@/awards/Categories";
+import { CATEGORIES, isInternalCategory } from "@/awards/Categories";
 import { NOMINEES } from "@/awards/Nominees";
 import { client } from "@/db/client";
 import { VotesTable } from "@/db/schema";
@@ -33,17 +33,23 @@ export const submitVotes = async (votes: Votes, user: Session['user']) => {
 
 
 
+    // Las categorías internas no son votables: se descartan aunque lleguen por API.
+    const votableEntries = Object.entries(votes).filter(([categoryId]) => !isInternalCategory(categoryId));
+    const rows = votableEntries.flatMap(([categoryId, categoryVotes]) =>
+        categoryVotes.map((vote, index) => ({
+            nomineeId: vote.nomineeId,
+            categoryId,
+            userId: user.id,
+            ranking: index,
+        }))
+    );
+
+    if (rows.length === 0) {
+        return true;
+    }
+
     try {
-        await client.insert(VotesTable).values(
-            Object.entries(votes).map(([categoryId, votes]) =>
-                votes.map((vote, index) => ({
-                    nomineeId: vote.nomineeId,
-                    categoryId,
-                    userId: user.id,
-                    ranking: index,
-                }))
-            ).flat()
-        ).onConflictDoNothing().execute();
+        await client.insert(VotesTable).values(rows).onConflictDoNothing().execute();
     } catch (error) {
         console.error(error);
         throw new Error("Error al guardar los votos");

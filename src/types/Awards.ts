@@ -7,6 +7,8 @@ export interface Category {
     id: string;
     name: string;
     isEventsCategory?: boolean;
+    /** Interna: no es votable ni mostrable públicamente (solo admin). */
+    isInternal?: boolean;
     nominees: CategoryNominee[];
 }
 

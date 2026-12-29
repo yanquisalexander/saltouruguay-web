@@ -2,7 +2,7 @@
 // Source: Google Sheet 'Ternas 2026'
 
 export interface DraftNominee { slug: string; displayName: string; twitchSkipped?: boolean; }
-export interface DraftCategory { categoryId: string; categoryName: string; isNew: boolean; nominees: DraftNominee[]; }
+export interface DraftCategory { categoryId: string; categoryName: string; isNew: boolean; isInternal?: boolean; nominees: DraftNominee[]; }
 
 export const AWARDS_2026_DRAFT: DraftCategory[] = [
   {
@@ -192,6 +192,7 @@ export const AWARDS_2026_DRAFT: DraftCategory[] = [
     categoryId: "reconocimientos",
     categoryName: "RECONOCIMIENTOS",
     isNew: true,
+    isInternal: true,
     nominees: [
       { slug: "bypolaquito", displayName: "ByPolaquito" },
       { slug: "julianmartinr", displayName: "Julian Martin" },

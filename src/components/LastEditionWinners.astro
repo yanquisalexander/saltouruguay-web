@@ -1,7 +1,7 @@
 ---
 import { AWARDS_VOTES_RESULT } from "@/data/awards-winners";
 import { AWARDS_CATEGORY_NAMES } from "@/data/awards-category-names";
-import { CATEGORIES } from "@/awards/Categories";
+import { CATEGORIES, isInternalCategory } from "@/awards/Categories";
 import { LucideTrophy, LucideCrown } from "lucide-preact";
 
 interface Props {
@@ -21,7 +21,8 @@ const votesForYear = AWARDS_VOTES_RESULT[renderYear as keyof typeof AWARDS_VOTES
 // Si no hay datos, no renderizamos nada
 if (!votesForYear) return null;
 
-const entries = Object.entries(votesForYear);
+// Las categorías internas (p. ej. Reconocimientos) no se muestran.
+const entries = Object.entries(votesForYear).filter(([category]) => !isInternalCategory(category));
 const totalVotesEdition = entries.reduce(
   (acc, [, nominees]) => acc + nominees.reduce((s, n) => s + (n.votes ?? 0), 0),
   0

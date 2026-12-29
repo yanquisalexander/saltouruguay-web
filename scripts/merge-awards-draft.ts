@@ -98,6 +98,7 @@ function parseHistoricalNames(src: string): Array<[string, string]> {
 interface ExistingCategoryInfo {
   name: string;
   isEventsCategory: boolean;
+  isInternal: boolean;
   clips: Record<string, string>; // lowercase nominee id -> clip
 }
 
@@ -109,6 +110,7 @@ function parseExistingCategories(src: string, keyToUsername: Map<string, string>
     const body = m[2];
     const name = /name\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(body)?.[1] ?? "";
     const isEventsCategory = /isEventsCategory\s*:\s*true/.test(body);
+    const isInternal = /isInternal\s*:\s*true/.test(body);
     const clips: Record<string, string> = {};
     const nomRe = /id\s*:\s*NOMINEES\[\s*"((?:[^"\\]|\\.)*)"\s*\]\.username(?:\s*,\s*clip\s*:\s*"([^"]+)")?/g;
     let c: RegExpExecArray | null;
@@ -116,7 +118,7 @@ function parseExistingCategories(src: string, keyToUsername: Map<string, string>
       const username = keyToUsername.get(c[1]) ?? c[1];
       if (c[2]) clips[username.toLowerCase()] = c[2];
     }
-    map.set(m[1], { name, isEventsCategory, clips });
+    map.set(m[1], { name, isEventsCategory, isInternal, clips });
   }
   return map;
 }
@@ -206,11 +208,15 @@ function categoriesFileSource(): string {
     const eventsLine = (existing?.isEventsCategory ?? cat.categoryId === "mejor-evento")
       ? `        isEventsCategory: true,\n`
       : "";
+    const internalLine = (cat.isInternal ?? existing?.isInternal)
+      ? `        isInternal: true,\n`
+      : "";
     return (
       `    {\n` +
       `        id: ${tsStr(cat.categoryId)},\n` +
       `        name: ${tsStr(normalizeCategoryName(cat.categoryName))},\n` +
       eventsLine +
+      internalLine +
       `        nominees: [\n${nomineeLines.join("\n")}\n        ]\n` +
       `    },`
     );
@@ -220,7 +226,11 @@ function categoriesFileSource(): string {
     `import type { Category } from "@/types/Awards";\n` +
     `import { NOMINEES } from "./Nominees";\n\n` +
     `export const HISTORICAL_CATEGORIES_NAMES: Record<string, string> = {\n${nameLines}\n};\n\n` +
-    `export const CATEGORIES: Category[] = [\n${catBlocks.join("\n")}\n];\n`
+    `export const CATEGORIES: Category[] = [\n${catBlocks.join("\n")}\n];\n\n` +
+    `/** Categorías públicas: las únicas votables y mostrables fuera del admin. */\n` +
+    `export const PUBLIC_CATEGORIES: Category[] = CATEGORIES.filter((c) => !c.isInternal);\n\n` +
+    `export const isInternalCategory = (categoryId: string): boolean =>\n` +
+    `    CATEGORIES.some((c) => c.id === categoryId && c.isInternal);\n`
   );
 }
 
