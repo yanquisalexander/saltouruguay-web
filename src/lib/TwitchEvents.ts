@@ -262,6 +262,29 @@ export class TwitchEvents {
                     })
                 },
                 {
+                    // Cheers: alimenta el Wrapped (bits enviados / recibidos).
+                    name: "channel.cheer",
+                    fn: this.client.eventSub.createSubscription('channel.cheer', '1', {
+                        broadcaster_user_id: broadcasterId,
+                    }, {
+                        callback: `https://${this.hostName}${this.callbackPath}`,
+                        method: 'webhook',
+                        secret: this.secret,
+                    })
+                },
+                {
+                    // Raids recibidos (to_broadcaster = este canal): para el
+                    // Wrapped del streamer.
+                    name: "channel.raid",
+                    fn: this.client.eventSub.createSubscription('channel.raid', '1', {
+                        to_broadcaster_user_id: broadcasterId,
+                    }, {
+                        callback: `https://${this.hostName}${this.callbackPath}`,
+                        method: 'webhook',
+                        secret: this.secret,
+                    })
+                },
+                {
                     name: "channel.subscription.end",
                     fn: this.client.eventSub.subscribeToChannelSubscriptionEndEvents(broadcasterId, {
                         callback: `https://${this.hostName}${this.callbackPath}`,

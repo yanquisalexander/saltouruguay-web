@@ -25,6 +25,7 @@ interface Props {
   clips?: WrappedClip[];
   emotes?: WrappedEmote[];
   stats?: WrappedStats;
+  isStreamer?: boolean;
 }
 
 const LOCAL_SEED_KEY = "wrapped:seed";
@@ -692,25 +693,69 @@ function SlideContent(props: {
       "channel.chat.message": "Mensajes en chat",
     };
     const statItems: { label: string; value: number }[] = [];
-    if (slide.stats.chatMessages !== null) {
-      statItems.push({ label: "Tus mensajes en chat", value: slide.stats.chatMessages });
-    }
-    if (slide.stats.subMonths !== null && slide.stats.subMonths > 0) {
-      statItems.push({ label: "Meses suscrito", value: slide.stats.subMonths });
-    }
-    if (slide.stats.bits !== null && slide.stats.bits > 0) {
-      statItems.push({ label: "Bits enviados", value: slide.stats.bits });
-    }
-    for (const [type, count] of Object.entries(slide.stats.eventsByType)) {
-      if (count > 0) {
-        statItems.push({ label: EVENT_LABELS[type] ?? type, value: count });
+
+    // ── Métricas del streamer (agregados del canal, no su actividad personal) ──
+    if (cut.profile.isStreamer) {
+      const c = slide.stats.channel;
+      if (c) {
+        if (c.newFollowers !== null && c.newFollowers > 0) {
+          statItems.push({ label: "Seguidores nuevos del año", value: c.newFollowers });
+        }
+        if (c.totalFollowers !== null && c.totalFollowers > 0) {
+          statItems.push({ label: "Seguidores totales", value: c.totalFollowers });
+        }
+        if (c.newSubs !== null && c.newSubs > 0) {
+          statItems.push({ label: "Nuevas suscripciones", value: c.newSubs });
+        }
+        if (c.resubs !== null && c.resubs > 0) {
+          statItems.push({ label: "Resubs del año", value: c.resubs });
+        }
+        if (c.giftedSubs !== null && c.giftedSubs > 0) {
+          statItems.push({ label: "Subs regaladas", value: c.giftedSubs });
+        }
+        if (c.bitsReceived !== null && c.bitsReceived > 0) {
+          statItems.push({ label: "Bits recibidos", value: c.bitsReceived });
+        }
+        if (c.cheers !== null && c.cheers > 0) {
+          statItems.push({ label: "Cheers recibidos", value: c.cheers });
+        }
+        if (c.raids !== null && c.raids > 0) {
+          statItems.push({ label: "Raids recibidos", value: c.raids });
+        }
       }
-    }
-    if (slide.stats.totalChannelMessages !== null) {
-      statItems.push({ label: "Mensajes del canal", value: slide.stats.totalChannelMessages });
-    }
-    if (slide.stats.uniqueChatters !== null) {
-      statItems.push({ label: "Chatters únicos", value: slide.stats.uniqueChatters });
+      // Fallback por si no llegaron los agregados: eventos propios guardados.
+      if (statItems.length === 0) {
+        const events = slide.stats.eventsByType;
+        const follows = events["channel.follow"] ?? 0;
+        const subs = (events["channel.subscribe"] ?? 0) + (events["channel.subscription.message"] ?? 0);
+        if (follows > 0) statItems.push({ label: "Seguidores nuevos del año", value: follows });
+        if (subs > 0) statItems.push({ label: "Nuevas suscripciones del año", value: subs });
+      }
+      if (slide.stats.totalChannelMessages !== null) {
+        statItems.push({ label: "Mensajes del canal", value: slide.stats.totalChannelMessages });
+      }
+      if (slide.stats.uniqueChatters !== null) {
+        statItems.push({ label: "Chatters únicos del canal", value: slide.stats.uniqueChatters });
+      }
+    } else {
+      // ── Métricas del espectador ──
+      if (slide.stats.chatMessages !== null) {
+        statItems.push({ label: "Tus mensajes en chat", value: slide.stats.chatMessages });
+      }
+      if (slide.stats.subMonths !== null && slide.stats.subMonths > 0) {
+        statItems.push({ label: "Meses suscrito", value: slide.stats.subMonths });
+      }
+      if (slide.stats.bits !== null && slide.stats.bits > 0) {
+        statItems.push({ label: "Bits enviados", value: slide.stats.bits });
+      }
+      for (const [type, count] of Object.entries(slide.stats.eventsByType)) {
+        // Solo tipos con etiqueta conocida: nada de strings crudos de EventSub
+        // (user.authorization.revoke, user.update, etc.) en la pantalla del usuario.
+        const label = EVENT_LABELS[type];
+        if (count > 0 && label) {
+          statItems.push({ label, value: count });
+        }
+      }
     }
 
     return (
@@ -726,7 +771,7 @@ function SlideContent(props: {
           <AccentText cut={cut}>{slide.title}</AccentText>
         </h2>
         <div className="mt-8 grid grid-cols-2 gap-3">
-          {statItems.slice(0, 6).map((item, i) => (
+          {statItems.slice(0, 8).map((item, i) => (
             <div
               key={`${item.label}-${i}`}
               className="wr-rise rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-left backdrop-blur-sm"
@@ -814,9 +859,10 @@ export default function WrappedExperience(props: Props) {
         name: props.displayName ?? guestName,
         username: props.username ?? guestName,
         avatarUrl: props.avatar,
+        isStreamer: props.isStreamer ?? false,
       },
       props.emotes ?? [],
-      props.stats ?? { eventsByType: {}, chatMessages: null, totalChannelMessages: null, uniqueChatters: null, subMonths: null, bits: null },
+      props.stats ?? { eventsByType: {}, chatMessages: null, totalChannelMessages: null, uniqueChatters: null, subMonths: null, bits: null, channel: null },
     );
   });
   const [view, setView] = useState<{ cur: number; prev: number | null; dir: 1 | -1 }>({

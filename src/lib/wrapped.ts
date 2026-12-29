@@ -26,6 +26,8 @@ export interface WrappedProfile {
   name?: string | null;
   username?: string | null;
   avatarUrl?: string | null;
+  /** Cuenta del streamer: el corte le habla como anfitrión, no como espectador. */
+  isStreamer?: boolean;
 }
 
 export interface WrappedStats {
@@ -37,12 +39,42 @@ export interface WrappedStats {
   subMonths: number | null;
   /** Bits enviados por el usuario en el año (Helix bits leaderboard). */
   bits: number | null;
+  /**
+   * Métricas agregadas del canal (año completo). Solo se completan en el
+   * corte del streamer: le hablan como anfitrión, no como espectador.
+   */
+  channel: WrappedChannelStats | null;
+}
+
+export interface WrappedChannelStats {
+  /** channel.follow recibidos en el año. */
+  newFollowers: number | null;
+  /** Seguidores totales del canal (Helix). */
+  totalFollowers: number | null;
+  /** Subs nuevas (channel.subscribe / channel.subscription). */
+  newSubs: number | null;
+  /** Resubs (channel.subscription.message). */
+  resubs: number | null;
+  /** Subs regaladas (chat notification: sub_gift / community_sub_gift). */
+  giftedSubs: number | null;
+  /** Eventos de cheer (channel.cheer) recibidos. */
+  cheers: number | null;
+  /** Bits totales recibidos en el año (suma de eventData.bits). */
+  bitsReceived: number | null;
+  /** Raids recibidas (channel.raid). */
+  raids: number | null;
+  /** Mensajes totales del canal (StreamElements). */
+  totalChannelMessages: number | null;
+  /** Chatters únicos del canal (StreamElements). */
+  uniqueChatters: number | null;
 }
 
 export interface WrappedProfileResolved {
   name: string;
   handle: string | null;
   avatarUrl: string | null;
+  /** Cuenta del streamer: el corte le habla como anfitrión, no como espectador. */
+  isStreamer: boolean;
 }
 
 export interface WrappedVariant {
@@ -295,6 +327,36 @@ const OUTRO_SIGNOFFS = [
   "Nos encontramos en el próximo clip, {name}.",
 ];
 
+/* ── Variantes para la cuenta del streamer (el que mira es el anfitrión) ── */
+
+const STREAMER_INTRO_KICKERS = [
+  "Luces, cámara... y vos:",
+  "Del otro lado:",
+  "Tu año en directo:",
+  "La otra cámara:",
+];
+
+const STREAMER_INTRO_LINES = [
+  "Esto fue tu año del otro lado del micrófono.",
+  "Del otro lado del chat también se vive un año entero.",
+  "Tu año como anfitrión, en un solo paseo.",
+  "Acá está la película que protagonizaste sin darte cuenta.",
+];
+
+const STREAMER_PERSONAS = [
+  { title: "El anfitrión del año", line: "Streamer, productor y bombero del chat: todo en una persona." },
+  { title: "Capitán de este barco", line: "El que encendió la pantalla y nunca la apagó del todo." },
+  { title: "El que armó la fiesta", line: "Cada directo empezó porque vos estabas del otro lado." },
+  { title: "El corazón del canal", line: "Detrás de cada clip hay un año tuyo de insistencia." },
+];
+
+const STREAMER_OUTRO_SIGNOFFS = [
+  "Gracias por otro año de directos, {name}.",
+  "Nos vemos en {year} en vivo, {name}.",
+  "El {year} arranca en directo, {name}.",
+  "Esto fue tu año, {name}. Lo que viene, en vivo.",
+];
+
 const GENERIC_MOMENTS = [
   { title: "Las risas en el chat", detail: "El chat nunca duerme" },
   { title: "Los gritos en directo", detail: "Se escucharon en todo Salto" },
@@ -344,6 +406,7 @@ function resolveProfile(profile: WrappedProfile): WrappedProfileResolved {
     name,
     handle: username,
     avatarUrl: cleanText(profile.avatarUrl),
+    isStreamer: !!profile.isStreamer,
   };
 }
 
@@ -352,7 +415,7 @@ export function buildWrapped(
   clips: WrappedClip[] = [],
   profile: WrappedProfile = {},
   emotes: WrappedEmote[] = [],
-  stats: WrappedStats = { eventsByType: {}, chatMessages: null, totalChannelMessages: null, uniqueChatters: null, subMonths: null, bits: null },
+  stats: WrappedStats = { eventsByType: {}, chatMessages: null, totalChannelMessages: null, uniqueChatters: null, subMonths: null, bits: null, channel: null },
 ): WrappedCut {
   const seed = seedInput.trim() || `salto-wrapped-${WRAPPED_YEAR}`;
   const rng = mulberry32(hashSeed(`${seed}:${WRAPPED_YEAR}`));
@@ -403,20 +466,21 @@ export function buildWrapped(
       }))
     : GENERIC_MOMENTS;
 
-  const introKicker = pick(INTRO_KICKERS);
-  const introLine = pick(INTRO_LINES);
+  const introKicker = profile.isStreamer ? pick(STREAMER_INTRO_KICKERS) : pick(INTRO_KICKERS);
+  const introLine = profile.isStreamer ? pick(STREAMER_INTRO_LINES) : pick(INTRO_LINES);
   const momentKicker = pick(MOMENT_KICKERS);
   const personaKicker = pick(PERSONA_KICKERS);
-  const persona = pick(PERSONAS);
+  const persona = profile.isStreamer ? pick(STREAMER_PERSONAS) : pick(PERSONAS);
   const outroLine = pick(OUTRO_LINES);
-  const outroSignoff = pick(OUTRO_SIGNOFFS)
+  const outroSignoff = pick(profile.isStreamer ? STREAMER_OUTRO_SIGNOFFS : OUTRO_SIGNOFFS)
     .replace(/\{year\}/g, String(WRAPPED_YEAR + 1))
     .replace(/\{name\}/g, resolvedProfile.name);
 
   const hasStats =
     stats.chatMessages !== null ||
     stats.totalChannelMessages !== null ||
-    Object.values(stats.eventsByType).some((n) => n > 0);
+    Object.values(stats.eventsByType).some((n) => n > 0) ||
+    Object.values(stats.channel ?? {}).some((n) => n !== null && n > 0);
 
   const statsSlide: WrappedSlide | null = hasStats
     ? {

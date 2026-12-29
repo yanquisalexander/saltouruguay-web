@@ -8,6 +8,10 @@ import { WRAPPED_YEAR, type WrappedClip, type WrappedEmote, type WrappedStats } 
 import { getClipsDownloadUrls, getClipsVideoUrlsGraphql, getWrappedClips } from "@/utils/twitch-event-clips";
 import { getChannelEmotes } from "@/utils/twitch-emotes";
 import { getWrappedUserStats } from "@/utils/wrapped-stats";
+import { client as db } from "@/db/client";
+import { UsersTable } from "@/db/schema";
+import { sql } from "drizzle-orm";
+import { SALTO_BROADCASTER_ID } from "@/config";
 
 export const prerender = false;
 
@@ -21,6 +25,54 @@ const displayName = session?.user?.name ?? null;
 const avatar = session?.user?.image ?? null;
 const twitchId = session?.user?.twitchId ?? null;
 console.log("[wrapped] sesión: username=", username, "twitchId=", twitchId, "user.id=", session?.user?.id);
+
+// [DEV] Impersonación por ?u=<username>: en desarrollo, el Wrapped se
+// comporta como si hubieras iniciado sesión con ese usuario (perfil y
+// stats). En producción este bloque nunca corre.
+const isDev = import.meta.env.DEV;
+const impersonateParam = Astro.url.searchParams.get("u") ?? Astro.url.searchParams.get("user");
+
+let effectiveUsername = username;
+let effectiveDisplayName = displayName;
+let effectiveAvatar = avatar;
+let statsTwitchId = twitchId;
+let statsUsername = username;
+
+if (isDev && impersonateParam) {
+  const target = impersonateParam.trim().toLowerCase();
+  if (target) {
+    effectiveUsername = target;
+    effectiveDisplayName = target;
+    effectiveAvatar = null;
+    statsUsername = target;
+    try {
+      const rows = await db
+        .select({
+          twitchId: UsersTable.twitchId,
+          displayName: UsersTable.displayName,
+          avatar: UsersTable.avatar,
+        })
+        .from(UsersTable)
+        .where(sql`lower(${UsersTable.username}) = ${target}`)
+        .limit(1);
+      const found = rows[0];
+      if (found) {
+        statsTwitchId = found.twitchId ?? null;
+        effectiveDisplayName = found.displayName ?? target;
+        effectiveAvatar = found.avatar ?? null;
+      }
+    } catch {
+      // Sin fila en DB: igual se impersona por username (chatstats/bits).
+    }
+    console.log(`[wrapped][dev] impersonando a @${target} (twitchId=${statsTwitchId})`);
+  }
+}
+
+// ¿Es la cuenta del streamer? (sesión o impersonación en dev): su corte
+// le habla como anfitrión, no como espectador.
+const isStreamer =
+  (statsTwitchId != null && String(statsTwitchId) === SALTO_BROADCASTER_ID) ||
+  effectiveUsername?.toLowerCase() === "saltouruguayserver";
 
 // Contenido 2026 sin Awards: clips del año del canal (los más vistos) + emotes.
 // MP4 propio: 1º vía oficial (helix/clips/downloads, portrait > landscape),
@@ -58,11 +110,15 @@ try {
   console.error("[wrapped] Error cargando emotes del canal:", e);
 }
 
-let stats: WrappedStats = { eventsByType: {}, chatMessages: null, totalChannelMessages: null, uniqueChatters: null, subMonths: null, bits: null };
+let stats: WrappedStats = { eventsByType: {}, chatMessages: null, totalChannelMessages: null, uniqueChatters: null, subMonths: null, bits: null, channel: null };
 try {
-  stats = await getWrappedUserStats(twitchId, username, WRAPPED_YEAR);
+  // includeChannel: el corte del streamer suma los agregados del canal
+  // (seguidores nuevos, subs, bits recibidos, etc.) además de lo personal.
+  stats = await getWrappedUserStats(statsTwitchId, statsUsername, WRAPPED_YEAR, {
+    includeChannel: isStreamer,
+  });
 } catch {
-  stats = { eventsByType: {}, chatMessages: null, totalChannelMessages: null, uniqueChatters: null };
+  stats = { eventsByType: {}, chatMessages: null, totalChannelMessages: null, uniqueChatters: null, subMonths: null, bits: null, channel: null };
 }
 ---
 
@@ -87,12 +143,13 @@ try {
   <body class="bg-[#030308] text-white antialiased">
     <WrappedExperience
       client:only="preact"
-      username={username}
-      displayName={displayName}
-      avatar={avatar}
+      username={effectiveUsername}
+      displayName={effectiveDisplayName}
+      avatar={effectiveAvatar}
       clips={clips}
       emotes={emotes}
       stats={stats}
+      isStreamer={isStreamer}
     />
     <noscript>
       <p style="padding:2rem;font-family:sans-serif">

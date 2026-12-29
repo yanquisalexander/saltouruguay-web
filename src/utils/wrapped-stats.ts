@@ -1,10 +1,11 @@
 import { client as db } from "@/db/client";
 import { TwitchProcessedEventsTable } from "@/db/schema";
-import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import { SALTO_BROADCASTER_ID } from "@/config";
+import { and, eq, gte, inArray, lt, ne, notLike, sql } from "drizzle-orm";
 import { getLinkedAccountByProviderId } from "@/lib/linked-accounts";
 import { decrypt } from "@/lib/linked-accounts";
 import { TWITCH_CLIENT_ID, TWITCH_CLIENT_SECRET } from "astro:env/server";
-import { type WrappedStats } from "@/lib/wrapped";
+import { type WrappedChannelStats, type WrappedStats } from "@/lib/wrapped";
 
 export type WrappedUserStats = WrappedStats;
 
@@ -15,6 +16,7 @@ const EMPTY: WrappedUserStats = {
   uniqueChatters: null,
   subMonths: null,
   bits: null,
+  channel: null,
 };
 
 const SUB_EVENT_TYPES = [
@@ -23,6 +25,23 @@ const SUB_EVENT_TYPES = [
   "channel.subscription.message",
   "channel.chat.notification",
 ];
+
+function yearWindow(year: number): { start: Date; end: Date } {
+  return {
+    start: new Date(Date.UTC(year, 0, 1)),
+    end: new Date(Date.UTC(year + 1, 0, 1)),
+  };
+}
+
+function parseEventData(raw: string | null): Record<string, any> | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? (parsed as Record<string, any>) : null;
+  } catch {
+    return null;
+  }
+}
 
 function extractMonths(eventData: unknown): number {
   if (!eventData || typeof eventData !== "object") return 0;
@@ -37,7 +56,7 @@ function extractMonths(eventData: unknown): number {
 
 async function getChannelAccessToken(): Promise<string | null> {
   try {
-    const account = await getLinkedAccountByProviderId("twitch", "238809411");
+    const account = await getLinkedAccountByProviderId("twitch", SALTO_BROADCASTER_ID);
     if (!account?.refreshToken) return null;
     const refreshToken = decrypt(account.refreshToken);
     const res = await fetch("https://id.twitch.tv/oauth2/token", {
@@ -58,6 +77,7 @@ async function getChannelAccessToken(): Promise<string | null> {
   }
 }
 
+/** Bits del año enviados por un usuario (leaderboard de Helix, token del canal). */
 async function getBitsForUser(username: string | null, year: number): Promise<number | null> {
   if (!username) return null;
   const token = await getChannelAccessToken();
@@ -84,21 +104,155 @@ async function getBitsForUser(username: string | null, year: number): Promise<nu
   }
 }
 
+/** Seguidores totales del canal (Helix /channels/followers). Requiere token. */
+async function getTotalFollowers(): Promise<number | null> {
+  const token = await getChannelAccessToken();
+  if (!token) return null;
+  try {
+    const res = await fetch(
+      `https://api.twitch.tv/helix/channels/followers?broadcaster_id=${encodeURIComponent(SALTO_BROADCASTER_ID)}&first=1`,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Client-Id": TWITCH_CLIENT_ID,
+        },
+      },
+    );
+    if (!res.ok) return null;
+    const json = (await res.json()) as { total?: number };
+    return typeof json.total === "number" ? json.total : null;
+  } catch {
+    return null;
+  }
+}
+
+/* ── Agregados del canal (corte del streamer) ── */
+
+/** Conteo por tipo de evento del canal en la ventana, sin ruido de user/*. */
+async function getChannelEventCounts(start: Date, end: Date): Promise<Record<string, number>> {
+  const rows = await db
+    .select({
+      eventType: TwitchProcessedEventsTable.eventType,
+      count: sql<number>`count(*)::int`,
+    })
+    .from(TwitchProcessedEventsTable)
+    .where(
+      and(
+        gte(TwitchProcessedEventsTable.processedAt, start),
+        lt(TwitchProcessedEventsTable.processedAt, end),
+        notLike(TwitchProcessedEventsTable.eventType, "user.%"),
+        ne(TwitchProcessedEventsTable.eventType, "channel.subscription.end"),
+      ),
+    )
+    .groupBy(TwitchProcessedEventsTable.eventType);
+  const counts: Record<string, number> = {};
+  for (const r of rows) counts[r.eventType] = Number(r.count);
+  return counts;
+}
+
+/** Bits sumados de los eventos channel.cheer en la ventana (todo el canal). */
+async function getChannelBitsReceived(start: Date, end: Date): Promise<number | null> {
+  const rows = await db
+    .select({ eventData: TwitchProcessedEventsTable.eventData })
+    .from(TwitchProcessedEventsTable)
+    .where(
+      and(
+        eq(TwitchProcessedEventsTable.eventType, "channel.cheer"),
+        gte(TwitchProcessedEventsTable.processedAt, start),
+        lt(TwitchProcessedEventsTable.processedAt, end),
+      ),
+    );
+  let total = 0;
+  let found = false;
+  for (const r of rows) {
+    const e = parseEventData(r.eventData);
+    const bits = e && Number(e.bits);
+    if (Number.isFinite(bits) && bits > 0) {
+      total += bits;
+      found = true;
+    }
+  }
+  return found ? total : null;
+}
+
+/** Bits de un usuario sumados de sus propios eventos channel.cheer. */
+async function getUserBitsFromEvents(
+  numericTwitchId: number,
+  start: Date,
+  end: Date,
+): Promise<number | null> {
+  const rows = await db
+    .select({ eventData: TwitchProcessedEventsTable.eventData })
+    .from(TwitchProcessedEventsTable)
+    .where(
+      and(
+        eq(TwitchProcessedEventsTable.eventType, "channel.cheer"),
+        eq(TwitchProcessedEventsTable.userId, numericTwitchId),
+        gte(TwitchProcessedEventsTable.processedAt, start),
+        lt(TwitchProcessedEventsTable.processedAt, end),
+      ),
+    );
+  let total = 0;
+  let found = false;
+  for (const r of rows) {
+    const e = parseEventData(r.eventData);
+    const bits = e && Number(e.bits);
+    if (Number.isFinite(bits) && bits > 0) {
+      total += bits;
+      found = true;
+    }
+  }
+  return found ? total : null;
+}
+
+/** Subs regaladas en el año (chat notification: sub_gift / community_sub_gift). */
+async function getGiftedSubs(start: Date, end: Date): Promise<number | null> {
+  const rows = await db
+    .select({ eventData: TwitchProcessedEventsTable.eventData })
+    .from(TwitchProcessedEventsTable)
+    .where(
+      and(
+        eq(TwitchProcessedEventsTable.eventType, "channel.chat.notification"),
+        gte(TwitchProcessedEventsTable.processedAt, start),
+        lt(TwitchProcessedEventsTable.processedAt, end),
+      ),
+    );
+  let gifted = 0;
+  let found = false;
+  for (const r of rows) {
+    const e = parseEventData(r.eventData);
+    const notice = e?.notice_type ?? e?.message?.notice_type;
+    if (notice === "sub_gift") {
+      const months = Number(e?.duration_months);
+      gifted += Number.isFinite(months) && months > 0 ? months : 1;
+      found = true;
+    } else if (notice === "community_sub_gift") {
+      const count = Number(e?.mass_gift_count);
+      gifted += Number.isFinite(count) && count > 0 ? count : 1;
+      found = true;
+    }
+  }
+  return found ? gifted : null;
+}
+
+/**
+ * Stats del Wrapped: métricas personales del usuario y, cuando es el corte
+ * del streamer (`includeChannel`), los agregados del canal del año.
+ */
 export async function getWrappedUserStats(
   twitchId: string | null,
   username: string | null,
   year: number,
+  opts?: { includeChannel?: boolean },
 ): Promise<WrappedUserStats> {
-  const result: WrappedUserStats = { ...EMPTY, eventsByType: {} };
+  const result: WrappedUserStats = { ...EMPTY, eventsByType: {}, channel: null };
+  const { start, end } = yearWindow(year);
 
   // 1) Eventos propios procesados (follows, subs, cheers, raids, etc.)
   const numericTwitchId = twitchId ? Number(twitchId) : null;
-  console.log("[wrapped-stats] twitchId:", twitchId, "-> numeric:", numericTwitchId, "username:", username, "year:", year);
 
   if (numericTwitchId && !Number.isNaN(numericTwitchId)) {
     try {
-      const start = new Date(Date.UTC(year, 0, 1));
-      const end = new Date(Date.UTC(year + 1, 0, 1));
       const rows = await db
         .select({
           eventType: TwitchProcessedEventsTable.eventType,
@@ -108,19 +262,21 @@ export async function getWrappedUserStats(
         .where(
           and(
             eq(TwitchProcessedEventsTable.userId, numericTwitchId),
+            // Las revocaciones de autorización no son un logro del usuario: fuera.
+            ne(TwitchProcessedEventsTable.eventType, "user.authorization.revoke"),
             gte(TwitchProcessedEventsTable.processedAt, start),
             lt(TwitchProcessedEventsTable.processedAt, end),
           ),
         )
         .groupBy(TwitchProcessedEventsTable.eventType);
 
-      console.log("[wrapped-stats] eventos encontrados:", rows.length, Object.fromEntries(rows.map((r) => [r.eventType, Number(r.count)])));
-
       for (const r of rows) {
         result.eventsByType[r.eventType] = Number(r.count);
       }
 
-      // Meses suscritos: sumar cumulative_months de los eventos de suscripción.
+      // Meses suscritos: el máximo de cumulative_months visto en el año
+      // (Twitch reporta los meses totales acumulados en cada evento de
+      // suscripción; sumarlos inflaría el número).
       const subRows = await db
         .select({ eventData: TwitchProcessedEventsTable.eventData })
         .from(TwitchProcessedEventsTable)
@@ -133,22 +289,16 @@ export async function getWrappedUserStats(
           ),
         );
 
-      let totalMonths = 0;
-      let found = false;
+      let maxMonths = 0;
+      let foundMonths = false;
       for (const r of subRows) {
-        let parsed: unknown = null;
-        try {
-          parsed = r.eventData ? JSON.parse(r.eventData) : null;
-        } catch {
-          parsed = null;
-        }
-        const m = extractMonths(parsed);
+        const m = extractMonths(parseEventData(r.eventData));
         if (m > 0) {
-          totalMonths += m;
-          found = true;
+          if (m > maxMonths) maxMonths = m;
+          foundMonths = true;
         }
       }
-      if (found) result.subMonths = totalMonths;
+      if (foundMonths) result.subMonths = maxMonths;
     } catch {
       // sin datos: seguimos con el resto
     }
@@ -178,8 +328,66 @@ export async function getWrappedUserStats(
     // SE caído: seguimos sin chatstats
   }
 
-  // 3) Bits del año (Helix bits leaderboard, requiere token del canal)
-  result.bits = await getBitsForUser(username, year);
+  // 3) Bits del año: leaderboard de Helix si el usuario no es el anfitrión
+  //    (el leaderboard es de quien envía bits, no de quien los recibe);
+  //    fallback a la suma de sus propios eventos channel.cheer.
+  if (opts?.includeChannel) {
+    result.bits = numericTwitchId
+      ? await getUserBitsFromEvents(numericTwitchId, start, end)
+      : null;
+  } else {
+    const leaderboardBits = await getBitsForUser(username, year);
+    if (leaderboardBits !== null) {
+      result.bits = leaderboardBits;
+    } else if (numericTwitchId) {
+      result.bits = await getUserBitsFromEvents(numericTwitchId, start, end);
+    }
+  }
+
+  // 4) Corte del streamer: agregados del canal del año (todos los usuarios).
+  if (opts?.includeChannel) {
+    const channel: WrappedChannelStats = {
+      newFollowers: null,
+      totalFollowers: null,
+      newSubs: null,
+      resubs: null,
+      giftedSubs: null,
+      cheers: null,
+      bitsReceived: null,
+      raids: null,
+      totalChannelMessages: result.totalChannelMessages,
+      uniqueChatters: result.uniqueChatters,
+    };
+
+    try {
+      const counts = await getChannelEventCounts(start, end);
+      const follows = counts["channel.follow"] ?? 0;
+      const subs =
+        (counts["channel.subscribe"] ?? 0) + (counts["channel.subscription"] ?? 0);
+      const resubs = counts["channel.subscription.message"] ?? 0;
+      const cheers = counts["channel.cheer"] ?? 0;
+      const raids = counts["channel.raid"] ?? 0;
+      if (follows > 0) channel.newFollowers = follows;
+      if (subs > 0) channel.newSubs = subs;
+      if (resubs > 0) channel.resubs = resubs;
+      if (cheers > 0) channel.cheers = cheers;
+      if (raids > 0) channel.raids = raids;
+
+      const [gifted, bitsReceived] = await Promise.all([
+        getGiftedSubs(start, end),
+        getChannelBitsReceived(start, end),
+      ]);
+      if (gifted !== null) channel.giftedSubs = gifted;
+      if (bitsReceived !== null) channel.bitsReceived = bitsReceived;
+    } catch {
+      // sin agregados: mostramos lo que sí tengamos (Helix / StreamElements)
+    }
+
+    const totalFollowers = await getTotalFollowers();
+    if (totalFollowers !== null) channel.totalFollowers = totalFollowers;
+
+    result.channel = channel;
+  }
 
   return result;
 }
