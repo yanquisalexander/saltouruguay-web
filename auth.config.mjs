@@ -17,6 +17,10 @@ import {
 import { getLinkedAccountsSummary } from "@/lib/linked-accounts";
 import { evaluateAchievementEvent } from "@/utils/achievements";
 import { SALTO_BROADCASTER_ID } from "@/config";
+import CryptoJS from "crypto-js";
+
+const encryptTwitchToken = (value) =>
+    CryptoJS.AES.encrypt(value, import.meta.env.AUTH_SECRET).toString();
 
 export default defineConfig({
     providers: [
@@ -120,6 +124,21 @@ export default defineConfig({
                     if (twitchId === SALTO_BROADCASTER_ID && account.scope) {
                         try {
                             const grantedScopes = String(account.scope).split(" ").filter(Boolean);
+                            // Tokens cifrados (mismo formato que espera
+                            // `decrypt` en lib/linked-accounts): sin esto no
+                            // hay forma de actuar como el canal (EventSub de
+                            // chat, bits/followers por Helix, etc.).
+                            const tokenValues = {
+                                ...(account.access_token
+                                    ? { accessToken: encryptTwitchToken(account.access_token) }
+                                    : {}),
+                                ...(account.refresh_token
+                                    ? { refreshToken: encryptTwitchToken(account.refresh_token) }
+                                    : {}),
+                                ...(account.expires_at
+                                    ? { tokenExpiresAt: new Date(account.expires_at * 1000) }
+                                    : {}),
+                            };
                             await client
                                 .insert(LinkedAccountsTable)
                                 .values({
@@ -129,6 +148,7 @@ export default defineConfig({
                                     username,
                                     avatar: profile?.picture ?? null,
                                     scopes: grantedScopes,
+                                    ...tokenValues,
                                 })
                                 .onConflictDoUpdate({
                                     target: [LinkedAccountsTable.provider, LinkedAccountsTable.providerUserId],
@@ -136,6 +156,7 @@ export default defineConfig({
                                         scopes: grantedScopes,
                                         username,
                                         avatar: profile?.picture ?? null,
+                                        ...tokenValues,
                                         updatedAt: new Date(),
                                     },
                                 });

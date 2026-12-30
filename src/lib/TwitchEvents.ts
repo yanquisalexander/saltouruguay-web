@@ -3,7 +3,9 @@ import { SALTO_BROADCASTER_ID } from "@/config";
 import { evaluateAchievementEvent } from "@/utils/achievements";
 import { getChatSubscriptionProgress, type TwitchChatSubscriptionNotification } from "@/utils/twitch-subscription-achievements";
 import { ApiClient } from "@twurple/api";
+import { StaticAuthProvider } from "@twurple/auth";
 import { TWITCH_CLIENT_ID } from "astro:env/server";
+import { decrypt, encrypt, getLinkedAccountByProviderId, updateLinkedAccount } from "@/lib/linked-accounts";
 import { client as db } from "@/db/client";
 import { eq } from "drizzle-orm";
 import { TwitchProcessedEventsTable, UsersTable } from "@/db/schema";
@@ -288,6 +290,58 @@ export class TwitchEvents {
         if (user) await evaluateAchievementEvent(user.id, { type: 'twitch.subscription', months });
     }
 
+    /**
+     * Cliente autenticado como la cuenta del canal, refrescando su token
+     * desde el refresh_token persistido (cifrado) en login. Lo requieren
+     * las suscripciones que actúan como el broadcaster — en particular
+     * `channel.chat.notification`, que con app token devuelve 401.
+     * Devuelve null si todavía no hay token guardado: hay que reconectar
+     * la cuenta en /auth/twitch/streamer-connect.
+     */
+    private async createBroadcasterUserClient(): Promise<ApiClient | null> {
+        const account = await getLinkedAccountByProviderId("twitch", SALTO_BROADCASTER_ID);
+        if (!account?.refreshToken) {
+            this.log('Sin refresh token del canal persistido: reconectar en /auth/twitch/streamer-connect.');
+            return null;
+        }
+
+        const res = await fetch("https://id.twitch.tv/oauth2/token", {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: new URLSearchParams({
+                client_id: TWITCH_CLIENT_ID,
+                client_secret: this.secret,
+                grant_type: "refresh_token",
+                refresh_token: decrypt(account.refreshToken),
+            }),
+        });
+
+        if (!res.ok) {
+            this.log(`Refresh del token del canal falló con status ${res.status}.`);
+            return null;
+        }
+
+        const json = (await res.json()) as {
+            access_token?: string;
+            refresh_token?: string;
+            expires_in?: number;
+        };
+        if (!json.access_token) return null;
+
+        // Persiste el par nuevo (Twitch puede rotar el refresh token).
+        await updateLinkedAccount(account.id, {
+            accessToken: encrypt(json.access_token),
+            ...(json.refresh_token ? { refreshToken: encrypt(json.refresh_token) } : {}),
+            ...(json.expires_in
+                ? { tokenExpiresAt: new Date(Date.now() + json.expires_in * 1000) }
+                : {}),
+        }).catch((e) => this.log(`No se pudo persistir el token refrescado: ${e}`));
+
+        return new ApiClient({
+            authProvider: new StaticAuthProvider(TWITCH_CLIENT_ID, json.access_token),
+        });
+    }
+
     async registerEventSub(broadcasterId: string): Promise<void> {
         this.log('Registering EventSub subscriptions...');
 
@@ -310,28 +364,39 @@ export class TwitchEvents {
         };
 
         try {
+            // Las suscripciones del canal van con el token del broadcaster
+            // cuando está disponible (chat.notification lo exige); el resto
+            // cae al app token como hasta ahora. revoke va siempre con app.
+            const broadcasterClient = await this.createBroadcasterUserClient().catch((e) => {
+                this.log(`No se pudo crear el cliente del canal: ${e}`);
+                return null;
+            });
+            const channelClient = broadcasterClient ?? this.client;
+
             // Definir las suscripciones con nombres descriptivos
             const subscriptions = [
                 {
                     name: "channel.chat.notification",
-                    fn: this.client.eventSub.createSubscription('channel.chat.notification', '1', {
+                    fn: broadcasterClient
+                        ? broadcasterClient.eventSub.createSubscription('channel.chat.notification', '1', {
                         broadcaster_user_id: broadcasterId,
                         user_id: broadcasterId,
                     }, {
                         callback: `https://${this.hostName}${this.callbackPath}`,
                         method: 'webhook', secret: this.secret,
                     })
+                        : Promise.reject(new Error('Sin token del canal: reconectar en /auth/twitch/streamer-connect')),
                 },
                 {
                     name: "channel.subscription.message",
-                    fn: this.client.eventSub.subscribeToChannelSubscriptionMessageEvents(broadcasterId, {
+                    fn: channelClient.eventSub.subscribeToChannelSubscriptionMessageEvents(broadcasterId, {
                         callback: `https://${this.hostName}${this.callbackPath}`,
                         method: 'webhook', secret: this.secret,
                     })
                 },
                 {
                     name: "channel.subscription",
-                    fn: this.client.eventSub.subscribeToChannelSubscriptionEvents(broadcasterId, {
+                    fn: channelClient.eventSub.subscribeToChannelSubscriptionEvents(broadcasterId, {
                         callback: `https://${this.hostName}${this.callbackPath}`,
                         method: 'webhook',
                         secret: this.secret,
@@ -347,7 +412,7 @@ export class TwitchEvents {
                 },
                 {
                     name: "channel.follow",
-                    fn: this.client.eventSub.subscribeToChannelFollowEvents(broadcasterId, {
+                    fn: channelClient.eventSub.subscribeToChannelFollowEvents(broadcasterId, {
                         callback: `https://${this.hostName}${this.callbackPath}`,
                         method: 'webhook',
                         secret: this.secret,
@@ -356,7 +421,7 @@ export class TwitchEvents {
                 {
                     // Cheers: alimenta el Wrapped (bits enviados / recibidos).
                     name: "channel.cheer",
-                    fn: this.client.eventSub.createSubscription('channel.cheer', '1', {
+                    fn: channelClient.eventSub.createSubscription('channel.cheer', '1', {
                         broadcaster_user_id: broadcasterId,
                     }, {
                         callback: `https://${this.hostName}${this.callbackPath}`,
@@ -368,7 +433,7 @@ export class TwitchEvents {
                     // Raids recibidos (to_broadcaster = este canal): para el
                     // Wrapped del streamer.
                     name: "channel.raid",
-                    fn: this.client.eventSub.createSubscription('channel.raid', '1', {
+                    fn: channelClient.eventSub.createSubscription('channel.raid', '1', {
                         to_broadcaster_user_id: broadcasterId,
                     }, {
                         callback: `https://${this.hostName}${this.callbackPath}`,
@@ -378,7 +443,7 @@ export class TwitchEvents {
                 },
                 {
                     name: "channel.subscription.end",
-                    fn: this.client.eventSub.subscribeToChannelSubscriptionEndEvents(broadcasterId, {
+                    fn: channelClient.eventSub.subscribeToChannelSubscriptionEndEvents(broadcasterId, {
                         callback: `https://${this.hostName}${this.callbackPath}`,
                         method: 'webhook',
                         secret: this.secret,
@@ -390,7 +455,7 @@ export class TwitchEvents {
                 {
                     // Para contar directos y horas en vivo (started_at en offline).
                     name: "stream.online",
-                    fn: this.client.eventSub.createSubscription('stream.online', '1', {
+                    fn: channelClient.eventSub.createSubscription('stream.online', '1', {
                         broadcaster_user_id: broadcasterId,
                     }, {
                         callback: `https://${this.hostName}${this.callbackPath}`,
@@ -399,7 +464,7 @@ export class TwitchEvents {
                 },
                 {
                     name: "stream.offline",
-                    fn: this.client.eventSub.createSubscription('stream.offline', '1', {
+                    fn: channelClient.eventSub.createSubscription('stream.offline', '1', {
                         broadcaster_user_id: broadcasterId,
                     }, {
                         callback: `https://${this.hostName}${this.callbackPath}`,
@@ -409,7 +474,7 @@ export class TwitchEvents {
                 {
                     // Cambios de título/categoría/idioma del directo.
                     name: "channel.update",
-                    fn: this.client.eventSub.createSubscription('channel.update', '2', {
+                    fn: channelClient.eventSub.createSubscription('channel.update', '2', {
                         broadcaster_user_id: broadcasterId,
                     }, {
                         callback: `https://${this.hostName}${this.callbackPath}`,
@@ -418,7 +483,7 @@ export class TwitchEvents {
                 },
                 {
                     name: "channel.hype_train.begin",
-                    fn: this.client.eventSub.createSubscription('channel.hype_train.begin', '1', {
+                    fn: channelClient.eventSub.createSubscription('channel.hype_train.begin', '1', {
                         broadcaster_user_id: broadcasterId,
                     }, {
                         callback: `https://${this.hostName}${this.callbackPath}`,
@@ -428,7 +493,7 @@ export class TwitchEvents {
                 {
                     // El end trae nivel máximo y top contributors.
                     name: "channel.hype_train.end",
-                    fn: this.client.eventSub.createSubscription('channel.hype_train.end', '1', {
+                    fn: channelClient.eventSub.createSubscription('channel.hype_train.end', '1', {
                         broadcaster_user_id: broadcasterId,
                     }, {
                         callback: `https://${this.hostName}${this.callbackPath}`,
@@ -437,7 +502,7 @@ export class TwitchEvents {
                 },
                 {
                     name: "channel.poll.begin",
-                    fn: this.client.eventSub.createSubscription('channel.poll.begin', '1', {
+                    fn: channelClient.eventSub.createSubscription('channel.poll.begin', '1', {
                         broadcaster_user_id: broadcasterId,
                     }, {
                         callback: `https://${this.hostName}${this.callbackPath}`,
@@ -446,7 +511,7 @@ export class TwitchEvents {
                 },
                 {
                     name: "channel.poll.end",
-                    fn: this.client.eventSub.createSubscription('channel.poll.end', '1', {
+                    fn: channelClient.eventSub.createSubscription('channel.poll.end', '1', {
                         broadcaster_user_id: broadcasterId,
                     }, {
                         callback: `https://${this.hostName}${this.callbackPath}`,
@@ -455,7 +520,7 @@ export class TwitchEvents {
                 },
                 {
                     name: "channel.prediction.begin",
-                    fn: this.client.eventSub.createSubscription('channel.prediction.begin', '1', {
+                    fn: channelClient.eventSub.createSubscription('channel.prediction.begin', '1', {
                         broadcaster_user_id: broadcasterId,
                     }, {
                         callback: `https://${this.hostName}${this.callbackPath}`,
@@ -464,7 +529,7 @@ export class TwitchEvents {
                 },
                 {
                     name: "channel.prediction.end",
-                    fn: this.client.eventSub.createSubscription('channel.prediction.end', '1', {
+                    fn: channelClient.eventSub.createSubscription('channel.prediction.end', '1', {
                         broadcaster_user_id: broadcasterId,
                     }, {
                         callback: `https://${this.hostName}${this.callbackPath}`,
@@ -473,7 +538,7 @@ export class TwitchEvents {
                 },
                 {
                     name: "channel.goal.begin",
-                    fn: this.client.eventSub.createSubscription('channel.goal.begin', '1', {
+                    fn: channelClient.eventSub.createSubscription('channel.goal.begin', '1', {
                         broadcaster_user_id: broadcasterId,
                     }, {
                         callback: `https://${this.hostName}${this.callbackPath}`,
@@ -483,7 +548,7 @@ export class TwitchEvents {
                 {
                     // El end trae is_achieved: metas cumplidas en el año.
                     name: "channel.goal.end",
-                    fn: this.client.eventSub.createSubscription('channel.goal.end', '1', {
+                    fn: channelClient.eventSub.createSubscription('channel.goal.end', '1', {
                         broadcaster_user_id: broadcasterId,
                     }, {
                         callback: `https://${this.hostName}${this.callbackPath}`,
@@ -493,7 +558,7 @@ export class TwitchEvents {
                 {
                     // Canjes por usuario (reward.title/cost en el payload).
                     name: "channel.channel_points_custom_reward_redemption.add",
-                    fn: this.client.eventSub.createSubscription('channel.channel_points_custom_reward_redemption.add', '1', {
+                    fn: channelClient.eventSub.createSubscription('channel.channel_points_custom_reward_redemption.add', '1', {
                         broadcaster_user_id: broadcasterId,
                     }, {
                         callback: `https://${this.hostName}${this.callbackPath}`,
@@ -512,7 +577,9 @@ export class TwitchEvents {
             this.log(`Registered ${successCount}/${subscriptions.length} EventSub subscriptions`);
 
             if (!results[0]) {
-                throw new Error('No se pudo registrar channel.chat.notification. La cuenta del canal debe autorizar user:read:chat, user:bot y channel:bot en /auth/twitch/streamer-connect.');
+                // No fatal: el resto ya quedó registrado. Solo se pierden
+                // los avisos de subs por chat hasta reconectar la cuenta.
+                console.error('No se pudo registrar channel.chat.notification. La cuenta del canal debe autorizar user:read:chat, user:bot y channel:bot en /auth/twitch/streamer-connect.');
             }
 
             if (successCount === 0) {
