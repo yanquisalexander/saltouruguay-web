@@ -176,7 +176,7 @@ export const CATEGORIES: Category[] = [
         nominees: [
             { id: NOMINEES["ravioldev"].username },
             { id: NOMINEES["vegakko"].username },
-            { id: NOMINEES["fakugamer"].username },
+            { id: NOMINEES["el_nono_javi"].username },
             { id: NOMINEES["ssl4y"].username },
             { id: NOMINEES["slaven_rip_leon_leolee"].username },
             { id: NOMINEES["nenemalo2509"].username },

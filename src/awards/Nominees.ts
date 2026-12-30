@@ -45,7 +45,7 @@ export const NOMINEES = {
     },
     itzherlan: {
         username: "itzherlan",
-        displayName: "Itzherlan"
+        displayName: "Luiz"
     },
     SrDresh: {
         username: "SrDresh",
@@ -97,7 +97,7 @@ export const NOMINEES = {
     },
     tommysl18: {
         username: "tommysl18",
-        displayName: "Tommysl18"
+        displayName: "Tommy"
     },
     ItsVortexUY: {
         username: "ItsVortexUY",
@@ -301,7 +301,7 @@ export const NOMINEES = {
     },
     the_darkmoon: {
         username: "the_darkmoon",
-        displayName: "the_darkmoon"
+        displayName: "The Darkmoon"
     },
     hayafoxuy: {
         username: "hayafoxuy",
@@ -309,7 +309,7 @@ export const NOMINEES = {
     },
     valeriamjj: {
         username: "valeriamjj",
-        displayName: "Valeria"
+        displayName: "Valeriamjj"
     },
     charruabudico: {
         username: "charruabudico",
@@ -329,7 +329,7 @@ export const NOMINEES = {
     },
     anditwm: {
         username: "anditwm",
-        displayName: "Anditwm"
+        displayName: "AndiHook"
     },
     iKombak: {
         username: "iKombak",
@@ -341,11 +341,11 @@ export const NOMINEES = {
     },
     omeguinhagg: {
         username: "omeguinhagg",
-        displayName: "omeguinhagg"
+        displayName: "OMEGA"
     },
     lockoco: {
         username: "lockoco",
-        displayName: "lockoco"
+        displayName: "Lockoco"
     },
     TheGonzuuS: {
         username: "TheGonzuuS",
@@ -353,7 +353,7 @@ export const NOMINEES = {
     },
     mativa_12: {
         username: "mativa_12",
-        displayName: "mativa_12"
+        displayName: "Mativa"
     },
     fedegimenezOC: {
         username: "fedegimenezOC",
@@ -413,7 +413,7 @@ export const NOMINEES = {
     },
     terfasde28: {
         username: "terfasde28",
-        displayName: "Terfasde28"
+        displayName: "Terfasde"
     },
     gonzaag3: {
         username: "gonzaag3",
@@ -421,11 +421,11 @@ export const NOMINEES = {
     },
     alvin_a_secas: {
         username: "alvin_a_secas",
-        displayName: "alvin_a_secas"
+        displayName: "Alvin a Secas"
     },
     "1_cae_1": {
         username: "1_cae_1",
-        displayName: "1_cae_1"
+        displayName: "Cae"
     },
     rossjtvok: {
         username: "rossjtvok",
@@ -433,7 +433,7 @@ export const NOMINEES = {
     },
     lucky_seven_7s: {
         username: "lucky_seven_7s",
-        displayName: "lucky_seven_7s"
+        displayName: "El Boina"
     },
     juniordexzx: {
         username: "juniordexzx",
@@ -441,19 +441,19 @@ export const NOMINEES = {
     },
     lil1uukz: {
         username: "lil1uukz",
-        displayName: "lil1uukz"
+        displayName: "Luukz"
     },
     luixislax: {
         username: "luixislax",
-        displayName: "luixislax"
+        displayName: "Luisito"
     },
     eligil32: {
         username: "eligil32",
-        displayName: "eligil32"
+        displayName: "Eligil"
     },
     musidemod: {
         username: "musidemod",
-        displayName: "musidemod"
+        displayName: "Little Muside"
     },
     soypipuu: {
         username: "soypipuu",
@@ -462,6 +462,10 @@ export const NOMINEES = {
     andruxnorris_: {
         username: "andruxnorris_",
         displayName: "andruxnorris_"
+    },
+    el_nono_javi: {
+        username: "el_nono_javi",
+        displayName: "El Nono Javi"
     },
     shadowmax: {
         username: "shadowmax",
@@ -477,11 +481,11 @@ export const NOMINEES = {
     },
     pipowari: {
         username: "pipowari",
-        displayName: "PIPOWARI"
+        displayName: "PIPO"
     },
     girl_gamer0__: {
         username: "girl_gamer0__",
-        displayName: "girl_gamer0__"
+        displayName: "Girl Gamer"
     },
     brad: {
         username: "brad",
@@ -501,7 +505,7 @@ export const NOMINEES = {
     },
     lachunni: {
         username: "lachunni",
-        displayName: "lachunni"
+        displayName: "La Chunni"
     },
     lizfix94: {
         username: "lizfix94",
@@ -529,7 +533,7 @@ export const NOMINEES = {
     },
     robertito_: {
         username: "robertito_",
-        displayName: "robertito_"
+        displayName: "Robertito"
     },
     "73nsh1": {
         username: "73nsh1",
@@ -537,7 +541,7 @@ export const NOMINEES = {
     },
     thiagcd_modific: {
         username: "thiagcd_modific",
-        displayName: "thiagcd (modific)"
+        displayName: "Modific"
     },
     zfredezdexgame: {
         username: "zfredezdexgame",
@@ -549,7 +553,7 @@ export const NOMINEES = {
     },
     kunitas08: {
         username: "kunitas08",
-        displayName: "kunitas08"
+        displayName: "Vassil"
     },
     itzcelk: {
         username: "itzcelk",
@@ -557,7 +561,7 @@ export const NOMINEES = {
     },
     maurimax96: {
         username: "maurimax96",
-        displayName: "maurimax96"
+        displayName: "Claymore"
     },
     tinoenvivo: {
         username: "tinoenvivo",
@@ -565,11 +569,11 @@ export const NOMINEES = {
     },
     eldeadpool__uruguayo: {
         username: "eldeadpool__uruguayo",
-        displayName: "eldeadpool__uruguayo"
+        displayName: "El Deadpool Uruguayo"
     },
     faku_zarate: {
         username: "faku_zarate",
-        displayName: "Faku_Zarate"
+        displayName: "Faku Zarate"
     },
     mochescv: {
         username: "mochescv",
@@ -581,7 +585,7 @@ export const NOMINEES = {
     },
     juliantoloza7: {
         username: "juliantoloza7",
-        displayName: "juliantoloza7"
+        displayName: "Julian Toloza"
     },
     boyfriendarg2004: {
         username: "boyfriendarg2004",
@@ -625,11 +629,11 @@ export const NOMINEES = {
     },
     ssl4y: {
         username: "ssl4y",
-        displayName: "ssl4y"
+        displayName: "!jota"
     },
     slaven_rip_leon_leolee: {
         username: "slaven_rip_leon_leolee",
-        displayName: "slaven_rip_leon_leolee"
+        displayName: "Slaven Stjepanovic"
     },
     nenemalo2509: {
         username: "nenemalo2509",
@@ -641,7 +645,7 @@ export const NOMINEES = {
     },
     innovation_8: {
         username: "innovation_8",
-        displayName: "INNOVATION 8"
+        displayName: "INNOVATION NEW GENERATION"
     },
     rustico_7: {
         username: "rustico_7",
@@ -681,11 +685,11 @@ export const NOMINEES = {
     },
     thiagcd: {
         username: "thiagcd",
-        displayName: "thiagcd"
+        displayName: "Modific"
     },
     leuhan_mp3: {
         username: "leuhan_mp3",
-        displayName: "leuhan_mp3"
+        displayName: "Leuhan"
     },
     presstart_x: {
         username: "presstart_x",
