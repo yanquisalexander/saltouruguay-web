@@ -689,8 +689,9 @@ function SlideContent(props: {
       "channel.chat.notification": "Suscripciones (chat)",
       "channel.subscription.end": "Suscripciones finalizadas",
       "channel.cheer": "Cheers enviados",
-      "channel.raid": "Raids",
+      "channel.raid": "Raids organizadas",
       "channel.chat.message": "Mensajes en chat",
+      "channel.channel_points_custom_reward_redemption.add": "Canjeos de puntos",
     };
     const statItems: { label: string; value: number }[] = [];
 
@@ -721,6 +722,33 @@ function SlideContent(props: {
         }
         if (c.raids !== null && c.raids > 0) {
           statItems.push({ label: "Raids recibidos", value: c.raids });
+        }
+        if (c.streams !== null && c.streams > 0) {
+          statItems.push({ label: "Directos en el año", value: c.streams });
+        }
+        if (c.streamHours !== null && c.streamHours > 0) {
+          statItems.push({ label: "Horas en vivo", value: c.streamHours });
+        }
+        if (c.hypeTrains !== null && c.hypeTrains > 0) {
+          statItems.push({ label: "Hype trains", value: c.hypeTrains });
+        }
+        if (c.polls !== null && c.polls > 0) {
+          statItems.push({ label: "Encuestas", value: c.polls });
+        }
+        if (c.predictions !== null && c.predictions > 0) {
+          statItems.push({ label: "Predicciones", value: c.predictions });
+        }
+        if (c.goalsAchieved !== null && c.goalsAchieved > 0) {
+          statItems.push({ label: "Metas alcanzadas", value: c.goalsAchieved });
+        }
+        if (c.pointRedemptions !== null && c.pointRedemptions > 0) {
+          statItems.push({ label: "Canjeos de puntos", value: c.pointRedemptions });
+        }
+        if (c.raidViewers !== null && c.raidViewers > 0) {
+          statItems.push({ label: "Espectadores vía raids", value: c.raidViewers });
+        }
+        if (c.hypeTrainMaxLevel !== null && c.hypeTrainMaxLevel > 0) {
+          statItems.push({ label: "Nivel máx. de hype train", value: c.hypeTrainMaxLevel });
         }
       }
       // Fallback por si no llegaron los agregados: eventos propios guardados.

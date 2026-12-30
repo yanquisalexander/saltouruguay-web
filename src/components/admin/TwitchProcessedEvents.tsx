@@ -2,17 +2,25 @@ import { actions } from "astro:actions";
 import { useState, useEffect, useRef } from "preact/hooks";
 import { toast } from "sonner";
 import {
+  BarChart3,
   Calendar,
   Check,
   ChevronDown,
   Copy,
+  Flag,
+  Flame,
   FlaskConical,
   Gift,
   Loader2,
   MessageCircle,
+  PencilLine,
   PiggyBank,
+  Radio,
   ShieldX,
+  Sparkles,
+  Target,
   UserPlus,
+  Users,
   CheckCircle2,
 } from "lucide-preact";
 
@@ -57,6 +65,71 @@ const EVENT_META: Record<
     label: "Mensaje en chat",
     icon: MessageCircle,
     badgeClass: "bg-violet-500/[0.08] text-violet-300 border-violet-400/25",
+  },
+  "stream.online": {
+    label: "Stream en vivo",
+    icon: Radio,
+    badgeClass: "bg-rose-500/[0.08] text-rose-300 border-rose-400/25",
+  },
+  "stream.offline": {
+    label: "Stream finalizado",
+    icon: Radio,
+    badgeClass: "bg-white/[0.04] text-white/60 border-white/[0.08]",
+  },
+  "channel.update": {
+    label: "Canal actualizado",
+    icon: PencilLine,
+    badgeClass: "bg-sky-500/[0.08] text-sky-300 border-sky-400/25",
+  },
+  "channel.hype_train.begin": {
+    label: "Hype train iniciado",
+    icon: Flame,
+    badgeClass: "bg-amber-500/[0.08] text-amber-300 border-amber-400/25",
+  },
+  "channel.hype_train.end": {
+    label: "Hype train finalizado",
+    icon: Flame,
+    badgeClass: "bg-amber-500/[0.08] text-amber-300 border-amber-400/25",
+  },
+  "channel.poll.begin": {
+    label: "Encuesta iniciada",
+    icon: BarChart3,
+    badgeClass: "bg-sky-500/[0.08] text-sky-300 border-sky-400/25",
+  },
+  "channel.poll.end": {
+    label: "Encuesta finalizada",
+    icon: BarChart3,
+    badgeClass: "bg-sky-500/[0.08] text-sky-300 border-sky-400/25",
+  },
+  "channel.prediction.begin": {
+    label: "Predicción iniciada",
+    icon: Target,
+    badgeClass: "bg-violet-500/[0.08] text-violet-300 border-violet-400/25",
+  },
+  "channel.prediction.end": {
+    label: "Predicción finalizada",
+    icon: Target,
+    badgeClass: "bg-violet-500/[0.08] text-violet-300 border-violet-400/25",
+  },
+  "channel.goal.begin": {
+    label: "Meta iniciada",
+    icon: Flag,
+    badgeClass: "bg-emerald-500/[0.08] text-emerald-300 border-emerald-400/25",
+  },
+  "channel.goal.end": {
+    label: "Meta finalizada",
+    icon: Flag,
+    badgeClass: "bg-emerald-500/[0.08] text-emerald-300 border-emerald-400/25",
+  },
+  "channel.channel_points_custom_reward_redemption.add": {
+    label: "Canje de puntos",
+    icon: Sparkles,
+    badgeClass: "bg-amber-500/[0.08] text-amber-300 border-amber-400/25",
+  },
+  "channel.raid": {
+    label: "Raid recibida",
+    icon: Users,
+    badgeClass: "bg-emerald-500/[0.08] text-emerald-300 border-emerald-400/25",
   },
 };
 

@@ -63,6 +63,24 @@ export interface WrappedChannelStats {
   bitsReceived: number | null;
   /** Raids recibidas (channel.raid). */
   raids: number | null;
+  /** Espectadores sumados de las raids recibidas (payload `viewers`). */
+  raidViewers: number | null;
+  /** Directos del año (stream.online). */
+  streams: number | null;
+  /** Horas en vivo (stream.offline: processedAt − started_at). */
+  streamHours: number | null;
+  /** Hype trains del año (channel.hype_train.begin). */
+  hypeTrains: number | null;
+  /** Nivel máximo alcanzado en un hype train (channel.hype_train.end). */
+  hypeTrainMaxLevel: number | null;
+  /** Encuestas realizadas (channel.poll.begin). */
+  polls: number | null;
+  /** Predicciones realizadas (channel.prediction.begin). */
+  predictions: number | null;
+  /** Metas alcanzadas (channel.goal.end con is_achieved). */
+  goalsAchieved: number | null;
+  /** Canjes de puntos del canal (channel_points...redemption.add). */
+  pointRedemptions: number | null;
   /** Mensajes totales del canal (StreamElements). */
   totalChannelMessages: number | null;
   /** Chatters únicos del canal (StreamElements). */

@@ -74,6 +74,42 @@ export class TwitchEvents {
         }
     }
 
+    /**
+     * Usuario al que se atribuye el evento guardado (para las stats por
+     * usuario del Wrapped). Null cuando el evento es del canal o anónimo:
+     * acreditar un cheer anónimo al broadcaster inflaba sus "bits enviados".
+     * Nota: `channel.chat.message` NO se suscribe a propósito — EventSub
+     * entrega un webhook por mensaje (invocación + escritura por línea);
+     * los totales de chat ya los da StreamElements.
+     */
+    private extractEventUserId(eventType: string, event: any): string | null {
+        switch (eventType) {
+            case 'channel.chat.notification':
+                return getChatSubscriptionProgress(event)?.twitchUserId ?? null;
+            case 'channel.cheer':
+                // Anónimo: user_id null a propósito.
+                return event.user_id ?? null;
+            case 'channel.raid':
+                return event.from_broadcaster_user_id ?? null;
+            case 'channel.channel_points_custom_reward_redemption.add':
+                return event.user_id ?? null;
+            case 'stream.online':
+            case 'stream.offline':
+            case 'channel.update':
+            case 'channel.hype_train.begin':
+            case 'channel.hype_train.end':
+            case 'channel.poll.begin':
+            case 'channel.poll.end':
+            case 'channel.prediction.begin':
+            case 'channel.prediction.end':
+            case 'channel.goal.begin':
+            case 'channel.goal.end':
+                return event.broadcaster_user_id ?? null;
+            default:
+                return event.user_id ?? event.broadcaster_user_id ?? null;
+        }
+    }
+
     async handleEvent(req: Request): Promise<Response> {
         try {
             const body = await req.text();
@@ -106,9 +142,7 @@ export class TwitchEvents {
             }
 
             const eventType = bodyJson.subscription.type;
-            const userId = eventType === 'channel.chat.notification'
-                ? getChatSubscriptionProgress(bodyJson.event)?.twitchUserId
-                : bodyJson.event.user_id || bodyJson.event.broadcaster_user_id;
+            const userId = this.extractEventUserId(eventType, bodyJson.event);
 
             this.log(`Processing new event: ${eventType}, ID: ${messageId}`);
 
@@ -116,7 +150,7 @@ export class TwitchEvents {
             await this.processEvent(eventType, bodyJson.event);
 
             // Store the event to prevent reprocessing
-            await this.storeProcessedEvent(messageId, eventType, userId, bodyJson.event);
+            await this.storeProcessedEvent(messageId, eventType, userId ?? undefined, bodyJson.event);
 
             return new Response("Event processed", { status: 200 });
         } catch (error) {
@@ -149,6 +183,64 @@ export class TwitchEvents {
 
             case 'channel.chat.notification':
                 await this.handleChatSubscriptionNotification(eventData);
+                break;
+
+            // ── Recolección para Wrapped: se guardan igual que el resto
+            //    (storeProcessedEvent); estos casos solo loguean ──
+            case 'channel.cheer':
+                this.log(`Cheer de ${eventData.user_name ?? 'anónimo'}: ${eventData.bits} bits`);
+                break;
+
+            case 'channel.raid':
+                this.log(`Raid de ${eventData.from_broadcaster_user_name}: ${eventData.viewers} viewers`);
+                break;
+
+            case 'stream.online':
+                this.log('Stream en vivo');
+                break;
+
+            case 'stream.offline':
+                this.log(`Stream finalizado (empezó: ${eventData.started_at})`);
+                break;
+
+            case 'channel.update':
+                this.log(`Canal actualizado: "${eventData.title}" (${eventData.category_name ?? 'sin categoría'})`);
+                break;
+
+            case 'channel.hype_train.begin':
+                this.log(`Hype train iniciado (nivel ${eventData.level})`);
+                break;
+
+            case 'channel.hype_train.end':
+                this.log(`Hype train finalizado (nivel ${eventData.level}, total ${eventData.total})`);
+                break;
+
+            case 'channel.poll.begin':
+                this.log(`Poll iniciada: ${eventData.title}`);
+                break;
+
+            case 'channel.poll.end':
+                this.log(`Poll finalizada: ${eventData.title} (${eventData.status})`);
+                break;
+
+            case 'channel.prediction.begin':
+                this.log(`Predicción iniciada: ${eventData.title}`);
+                break;
+
+            case 'channel.prediction.end':
+                this.log(`Predicción finalizada: ${eventData.title} (${eventData.status})`);
+                break;
+
+            case 'channel.goal.begin':
+                this.log(`Meta iniciada: ${eventData.description} (${eventData.current_amount}/${eventData.target_amount})`);
+                break;
+
+            case 'channel.goal.end':
+                this.log(`Meta finalizada: ${eventData.description} (alcanzada: ${eventData.is_achieved})`);
+                break;
+
+            case 'channel.channel_points_custom_reward_redemption.add':
+                this.log(`Canje de ${eventData.user_name}: ${eventData.reward?.title} (${eventData.reward?.cost} puntos)`);
                 break;
 
             case 'channel.subscription.end':
@@ -290,6 +382,122 @@ export class TwitchEvents {
                         callback: `https://${this.hostName}${this.callbackPath}`,
                         method: 'webhook',
                         secret: this.secret,
+                    })
+                },
+                // ── Recolección enriquecida para el próximo Wrapped ──
+                // Solo eventos de bajo volumen: NADA de chat.message (un
+                // webhook por mensaje) ni *.progress (ruido por avance).
+                {
+                    // Para contar directos y horas en vivo (started_at en offline).
+                    name: "stream.online",
+                    fn: this.client.eventSub.createSubscription('stream.online', '1', {
+                        broadcaster_user_id: broadcasterId,
+                    }, {
+                        callback: `https://${this.hostName}${this.callbackPath}`,
+                        method: 'webhook', secret: this.secret,
+                    })
+                },
+                {
+                    name: "stream.offline",
+                    fn: this.client.eventSub.createSubscription('stream.offline', '1', {
+                        broadcaster_user_id: broadcasterId,
+                    }, {
+                        callback: `https://${this.hostName}${this.callbackPath}`,
+                        method: 'webhook', secret: this.secret,
+                    })
+                },
+                {
+                    // Cambios de título/categoría/idioma del directo.
+                    name: "channel.update",
+                    fn: this.client.eventSub.createSubscription('channel.update', '2', {
+                        broadcaster_user_id: broadcasterId,
+                    }, {
+                        callback: `https://${this.hostName}${this.callbackPath}`,
+                        method: 'webhook', secret: this.secret,
+                    })
+                },
+                {
+                    name: "channel.hype_train.begin",
+                    fn: this.client.eventSub.createSubscription('channel.hype_train.begin', '1', {
+                        broadcaster_user_id: broadcasterId,
+                    }, {
+                        callback: `https://${this.hostName}${this.callbackPath}`,
+                        method: 'webhook', secret: this.secret,
+                    })
+                },
+                {
+                    // El end trae nivel máximo y top contributors.
+                    name: "channel.hype_train.end",
+                    fn: this.client.eventSub.createSubscription('channel.hype_train.end', '1', {
+                        broadcaster_user_id: broadcasterId,
+                    }, {
+                        callback: `https://${this.hostName}${this.callbackPath}`,
+                        method: 'webhook', secret: this.secret,
+                    })
+                },
+                {
+                    name: "channel.poll.begin",
+                    fn: this.client.eventSub.createSubscription('channel.poll.begin', '1', {
+                        broadcaster_user_id: broadcasterId,
+                    }, {
+                        callback: `https://${this.hostName}${this.callbackPath}`,
+                        method: 'webhook', secret: this.secret,
+                    })
+                },
+                {
+                    name: "channel.poll.end",
+                    fn: this.client.eventSub.createSubscription('channel.poll.end', '1', {
+                        broadcaster_user_id: broadcasterId,
+                    }, {
+                        callback: `https://${this.hostName}${this.callbackPath}`,
+                        method: 'webhook', secret: this.secret,
+                    })
+                },
+                {
+                    name: "channel.prediction.begin",
+                    fn: this.client.eventSub.createSubscription('channel.prediction.begin', '1', {
+                        broadcaster_user_id: broadcasterId,
+                    }, {
+                        callback: `https://${this.hostName}${this.callbackPath}`,
+                        method: 'webhook', secret: this.secret,
+                    })
+                },
+                {
+                    name: "channel.prediction.end",
+                    fn: this.client.eventSub.createSubscription('channel.prediction.end', '1', {
+                        broadcaster_user_id: broadcasterId,
+                    }, {
+                        callback: `https://${this.hostName}${this.callbackPath}`,
+                        method: 'webhook', secret: this.secret,
+                    })
+                },
+                {
+                    name: "channel.goal.begin",
+                    fn: this.client.eventSub.createSubscription('channel.goal.begin', '1', {
+                        broadcaster_user_id: broadcasterId,
+                    }, {
+                        callback: `https://${this.hostName}${this.callbackPath}`,
+                        method: 'webhook', secret: this.secret,
+                    })
+                },
+                {
+                    // El end trae is_achieved: metas cumplidas en el año.
+                    name: "channel.goal.end",
+                    fn: this.client.eventSub.createSubscription('channel.goal.end', '1', {
+                        broadcaster_user_id: broadcasterId,
+                    }, {
+                        callback: `https://${this.hostName}${this.callbackPath}`,
+                        method: 'webhook', secret: this.secret,
+                    })
+                },
+                {
+                    // Canjes por usuario (reward.title/cost en el payload).
+                    name: "channel.channel_points_custom_reward_redemption.add",
+                    fn: this.client.eventSub.createSubscription('channel.channel_points_custom_reward_redemption.add', '1', {
+                        broadcaster_user_id: broadcasterId,
+                    }, {
+                        callback: `https://${this.hostName}${this.callbackPath}`,
+                        method: 'webhook', secret: this.secret,
                     })
                 },
             ];

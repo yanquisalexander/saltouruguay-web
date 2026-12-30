@@ -205,6 +205,114 @@ async function getUserBitsFromEvents(
   return found ? total : null;
 }
 
+/** Suma un campo numérico del payload de un tipo de evento en la ventana. */
+async function getSumEventField(
+  eventType: string,
+  start: Date,
+  end: Date,
+  field: string,
+): Promise<number | null> {
+  const rows = await db
+    .select({ eventData: TwitchProcessedEventsTable.eventData })
+    .from(TwitchProcessedEventsTable)
+    .where(
+      and(
+        eq(TwitchProcessedEventsTable.eventType, eventType),
+        gte(TwitchProcessedEventsTable.processedAt, start),
+        lt(TwitchProcessedEventsTable.processedAt, end),
+      ),
+    );
+
+  let total = 0;
+  let found = false;
+  for (const r of rows) {
+    const e = parseEventData(r.eventData);
+    const v = e && Number(e[field]);
+    if (Number.isFinite(v) && v > 0) {
+      total += v;
+      found = true;
+    }
+  }
+  return found ? total : null;
+}
+
+/** Horas en vivo: por cada stream.offline, processedAt menos el started_at del stream. */
+async function getStreamHours(start: Date, end: Date): Promise<number | null> {
+  const rows = await db
+    .select({
+      eventData: TwitchProcessedEventsTable.eventData,
+      processedAt: TwitchProcessedEventsTable.processedAt,
+    })
+    .from(TwitchProcessedEventsTable)
+    .where(
+      and(
+        eq(TwitchProcessedEventsTable.eventType, "stream.offline"),
+        gte(TwitchProcessedEventsTable.processedAt, start),
+        lt(TwitchProcessedEventsTable.processedAt, end),
+      ),
+    );
+
+  let totalMs = 0;
+  let found = false;
+  for (const r of rows) {
+    const e = parseEventData(r.eventData);
+    const startedAt = e?.started_at ? new Date(e.started_at).getTime() : NaN;
+    const endedAt = new Date(r.processedAt).getTime();
+    if (Number.isFinite(startedAt) && Number.isFinite(endedAt) && endedAt > startedAt) {
+      totalMs += endedAt - startedAt;
+      found = true;
+    }
+  }
+  return found ? Math.round(totalMs / 3_600_000) : null;
+}
+
+/** Nivel máximo de hype train y metas alcanzadas, desde los payloads de cierre. */
+async function getHypeAndGoals(
+  start: Date,
+  end: Date,
+): Promise<{ maxHypeLevel: number | null; goalsAchieved: number | null }> {
+  const [hypeRows, goalRows] = await Promise.all([
+    db
+      .select({ eventData: TwitchProcessedEventsTable.eventData })
+      .from(TwitchProcessedEventsTable)
+      .where(
+        and(
+          eq(TwitchProcessedEventsTable.eventType, "channel.hype_train.end"),
+          gte(TwitchProcessedEventsTable.processedAt, start),
+          lt(TwitchProcessedEventsTable.processedAt, end),
+        ),
+      ),
+    db
+      .select({ eventData: TwitchProcessedEventsTable.eventData })
+      .from(TwitchProcessedEventsTable)
+      .where(
+        and(
+          eq(TwitchProcessedEventsTable.eventType, "channel.goal.end"),
+          gte(TwitchProcessedEventsTable.processedAt, start),
+          lt(TwitchProcessedEventsTable.processedAt, end),
+        ),
+      ),
+  ]);
+
+  let maxLevel = 0;
+  for (const r of hypeRows) {
+    const level = Number(parseEventData(r.eventData)?.level);
+    if (Number.isFinite(level) && level > maxLevel) maxLevel = level;
+  }
+
+  let achieved = 0;
+  let goalsFound = false;
+  for (const r of goalRows) {
+    goalsFound = true;
+    if (parseEventData(r.eventData)?.is_achieved === true) achieved++;
+  }
+
+  return {
+    maxHypeLevel: maxLevel > 0 ? maxLevel : null,
+    goalsAchieved: goalsFound ? achieved : null,
+  };
+}
+
 /** Subs regaladas en el año (chat notification: sub_gift / community_sub_gift). */
 async function getGiftedSubs(start: Date, end: Date): Promise<number | null> {
   const rows = await db
@@ -355,6 +463,15 @@ export async function getWrappedUserStats(
       cheers: null,
       bitsReceived: null,
       raids: null,
+      raidViewers: null,
+      streams: null,
+      streamHours: null,
+      hypeTrains: null,
+      hypeTrainMaxLevel: null,
+      polls: null,
+      predictions: null,
+      goalsAchieved: null,
+      pointRedemptions: null,
       totalChannelMessages: result.totalChannelMessages,
       uniqueChatters: result.uniqueChatters,
     };
@@ -373,12 +490,30 @@ export async function getWrappedUserStats(
       if (cheers > 0) channel.cheers = cheers;
       if (raids > 0) channel.raids = raids;
 
-      const [gifted, bitsReceived] = await Promise.all([
+      const streams = counts["stream.online"] ?? 0;
+      const hypeTrains = counts["channel.hype_train.begin"] ?? 0;
+      const polls = counts["channel.poll.begin"] ?? 0;
+      const predictions = counts["channel.prediction.begin"] ?? 0;
+      const redemptions = counts["channel.channel_points_custom_reward_redemption.add"] ?? 0;
+      if (streams > 0) channel.streams = streams;
+      if (hypeTrains > 0) channel.hypeTrains = hypeTrains;
+      if (polls > 0) channel.polls = polls;
+      if (predictions > 0) channel.predictions = predictions;
+      if (redemptions > 0) channel.pointRedemptions = redemptions;
+
+      const [gifted, bitsReceived, raidViewers, streamHours, hypeGoals] = await Promise.all([
         getGiftedSubs(start, end),
         getChannelBitsReceived(start, end),
+        getSumEventField("channel.raid", start, end, "viewers"),
+        getStreamHours(start, end),
+        getHypeAndGoals(start, end),
       ]);
       if (gifted !== null) channel.giftedSubs = gifted;
       if (bitsReceived !== null) channel.bitsReceived = bitsReceived;
+      if (raidViewers !== null) channel.raidViewers = raidViewers;
+      if (streamHours !== null) channel.streamHours = streamHours;
+      if (hypeGoals.maxHypeLevel !== null) channel.hypeTrainMaxLevel = hypeGoals.maxHypeLevel;
+      if (hypeGoals.goalsAchieved !== null) channel.goalsAchieved = hypeGoals.goalsAchieved;
     } catch {
       // sin agregados: mostramos lo que sí tengamos (Helix / StreamElements)
     }
