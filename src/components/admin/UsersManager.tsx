@@ -33,6 +33,10 @@ export default function UsersManager() {
     const [roleFilter, setRoleFilter] = useState<"all" | "admin" | "user">("all");
     const debouncedSearch = useDebounce(search, 400);
     const loaderRef = useRef<HTMLDivElement>(null);
+    // Guard sin estado: `loading` en las deps del efecto hacía que su cleanup
+    // cancelara el fetch en curso apenas empezaba (setLoading(true)).
+    const loadingRef = useRef(false);
+    const requestIdRef = useRef(0);
 
     // Reset pagination when search changes
     useEffect(() => {
@@ -43,46 +47,58 @@ export default function UsersManager() {
 
     // Fetch users
     useEffect(() => {
-        if (!hasMore || loading) return;
+        if (!hasMore) return;
 
         let cancelled = false;
 
         const loadMore = async () => {
+            if (loadingRef.current) return;
+            loadingRef.current = true;
             setLoading(true);
-            const { data, error } = await actions.admin.serverTools.getUsers({
-                page,
-                limit: 15,
-                search: debouncedSearch,
-            });
+            const requestId = ++requestIdRef.current;
 
-            if (cancelled) return;
-            setLoading(false);
+            try {
+                const { data, error } = await actions.admin.serverTools.getUsers({
+                    page,
+                    limit: 15,
+                    search: debouncedSearch,
+                });
 
-            if (error) {
-                toast.error("Error al cargar los usuarios");
-                console.error("Error loading users:", error);
-                return;
-            }
+                if (cancelled || requestId !== requestIdRef.current) return;
 
-            if (data) {
-                const newUsers: AdminUser[] = data.users.map((user) => ({
-                    id: user.id,
-                    avatar: user.avatar || "",
-                    name: user.displayName || user.username || "Usuario sin nombre",
-                    email: user.email,
-                    createdAt: new Date(user.createdAt),
-                    admin: !!user.admin,
-                }));
+                if (error) {
+                    toast.error("Error al cargar los usuarios");
+                    console.error("Error loading users:", error);
+                    return;
+                }
 
-                setUsers((prev) => (page === 1 ? newUsers : [...prev, ...newUsers]));
-                setHasMore(data.hasMore);
-                setPage((prev) => prev + 1);
+                if (data) {
+                    const newUsers: AdminUser[] = data.users.map((user) => ({
+                        id: user.id,
+                        avatar: user.avatar || "",
+                        name: user.displayName || user.username || "Usuario sin nombre",
+                        email: user.email,
+                        createdAt: new Date(user.createdAt),
+                        admin: !!user.admin,
+                    }));
+
+                    setUsers((prev) => (page === 1 ? newUsers : [...prev, ...newUsers]));
+                    setHasMore(data.hasMore);
+                    setPage((prev) => prev + 1);
+                }
+            } finally {
+                // Solo libera el guard si este request sigue siendo el vigente;
+                // si fue supersedido, el cleanup ya lo reseteó.
+                if (requestId === requestIdRef.current) {
+                    loadingRef.current = false;
+                    setLoading(false);
+                }
             }
         };
 
         const observer = new IntersectionObserver(
             ([entry]) => {
-                if (entry.isIntersecting && !loading && hasMore) {
+                if (entry.isIntersecting && hasMore) {
                     loadMore();
                 }
             },
@@ -92,9 +108,14 @@ export default function UsersManager() {
         if (loaderRef.current) observer.observe(loaderRef.current);
         return () => {
             cancelled = true;
+            // Un fetch viejo no debe bloquear al nuevo (p. ej. tras buscar):
+            // se invalida su requestId y se libera el guard ya.
+            requestIdRef.current++;
+            loadingRef.current = false;
+            setLoading(false);
             observer.disconnect();
         };
-    }, [page, hasMore, debouncedSearch, loading]);
+    }, [page, hasMore, debouncedSearch]);
 
     // Role filtering in memory on loaded users
     const filteredUsers = users.filter((u) => {
