@@ -246,7 +246,7 @@ const accountAvatar = session.user.image || "/favicon.svg";
             ? "Falta el permiso nuevo para descargar clips: al reconectar, Twitch te lo va a pedir."
             : "Si ya habías conectado antes, reconectá una vez para activar el permiso de clips."}
       </p>
-      <p id="eventsub-auth-error" class="auth-error" role="alert" hidden>
+      <p id="streamer-connect-auth-error" class="auth-error" role="alert" hidden>
         No pudimos abrir la ventana de Twitch. Volvé a intentarlo en unos segundos.
       </p>
     </div>
@@ -700,10 +700,10 @@ const accountAvatar = session.user.image || "/favicon.svg";
     button.addEventListener('click', async () => {
       button.disabled = true;
       try {
-        const options = { prefix: '/api/auth', callbackUrl: new URL('/auth/twitch/eventsub?authorized=1', location.origin).href };
+        const options = { prefix: '/api/auth', callbackUrl: new URL('/auth/twitch/streamer-connect?authorized=1', location.origin).href };
         await signIn('twitch', options, { scope: button.dataset.scopes!, force_verify: 'true' });
       } catch {
-        const error = document.querySelector<HTMLElement>('#eventsub-auth-error');
+        const error = document.querySelector<HTMLElement>('#streamer-connect-auth-error');
         if (error) error.hidden = false;
         button.disabled = false;
       }

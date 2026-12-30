@@ -24,6 +24,7 @@ const API_OAUTH_PATHS = [
     "/oauth/",
     "/gamecenter/oauth/"
 ];
+const DISCORD_ACTIVITY_PATH = "/services/discord/";
 
 const MAINT_BYPASS_COOKIE = "sus_maint_bypass";
 const MAINT_BYPASS_DURATION = 3600; // 1 hora
@@ -58,6 +59,20 @@ function getBypassCookie(request: Request): string | null {
     const cookies = request.headers.get("cookie") || "";
     const match = cookies.match(new RegExp(`(?:^|;)\\s*${MAINT_BYPASS_COOKIE}=([^;]+)`));
     return match ? decodeURIComponent(match[1].trim()) : null;
+}
+
+function activityCorsOrigin(request: Request): string | null {
+    const origin = request.headers.get("origin");
+    if (!origin) return null;
+
+    const configured = (process.env.DISCORD_ACTIVITY_ORIGINS || "")
+        .split(",")
+        .map(value => value.trim())
+        .filter(Boolean);
+
+    // The endpoint does not use cookies. Keep a permissive development fallback;
+    // production should set DISCORD_ACTIVITY_ORIGINS to the Activity origin(s).
+    return configured.length === 0 || configured.includes(origin) ? origin : null;
 }
 
 export const onRequest = defineMiddleware(async (context, next) => {
@@ -111,6 +126,43 @@ export const onRequest = defineMiddleware(async (context, next) => {
         return response;
     }
 
+    if (pathname.startsWith(DISCORD_ACTIVITY_PATH)) {
+        const origin = activityCorsOrigin(request);
+        if (request.method === "OPTIONS") {
+            if (request.headers.get("origin") && !origin) {
+                return new Response(null, { status: 403 });
+            }
+            const headers = new Headers({
+                "Access-Control-Allow-Methods": "POST, OPTIONS",
+                "Access-Control-Allow-Headers": "Content-Type",
+                "Access-Control-Max-Age": "600",
+            });
+            if (origin) {
+                headers.set("Access-Control-Allow-Origin", origin);
+                headers.set("Vary", "Origin");
+            } else {
+                headers.set("Access-Control-Allow-Origin", "*");
+            }
+            return new Response(null, { status: 204, headers });
+        }
+
+        if (request.headers.get("origin") && !origin) {
+            return new Response(JSON.stringify({ error: "origin_not_allowed" }), {
+                status: 403,
+                headers: { "Content-Type": "application/json" },
+            });
+        }
+
+        const response = await next();
+        if (origin) {
+            response.headers.set("Access-Control-Allow-Origin", origin);
+            response.headers.set("Vary", "Origin");
+        } else {
+            response.headers.set("Access-Control-Allow-Origin", "*");
+        }
+        return response;
+    }
+
     // 2. FILTRO RÁPIDO DE ARCHIVOS PÚBLICOS
     if (PUBLIC_FILE_EXTS.test(pathname)) {
         return next();
@@ -126,7 +178,8 @@ export const onRequest = defineMiddleware(async (context, next) => {
     const hasBearerToken = request.headers.get('authorization')?.startsWith('Bearer ');
     const isApiRequest = pathname.startsWith('/api/') ||
         hasBearerToken ||
-        API_OAUTH_PATHS.some(path => pathname.startsWith(path));
+        API_OAUTH_PATHS.some(path => pathname.startsWith(path)) ||
+        pathname.startsWith(DISCORD_ACTIVITY_PATH);
 
     if (ENABLE_MAINTENANCE && pathname !== "/500" && !context.isPrerendered && !isApiRequest) {
         // Check bypass cookie first

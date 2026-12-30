@@ -15,9 +15,19 @@ if (!id) {
 }
 ---
 
-<AdminLayout title="Edit OAuth App" session={session}>
+<AdminLayout
+  title="Detalle de aplicación OAuth"
+  session={session}
+  description="Configuración, secreto y tokens de la aplicación"
+>
     <div class="space-y-6">
-        <AdminPageHeader title="Edit Client" pathname="/admin/developer/apps" description="Edita la configuración de una aplicación OAuth." />
-        <OAuthClientEditor client:load clientId={id} />
+        <AdminPageHeader
+          title="Detalle de la aplicación"
+          description="Editá la configuración del cliente OAuth, gestioná su secreto y revocá tokens activos."
+          pathname="/admin/developer/apps/detalle"
+          badge="Developer"
+          badgeTone="violet"
+        />
+        <OAuthClientEditor client:idle clientId={id} />
     </div>
 </AdminLayout>

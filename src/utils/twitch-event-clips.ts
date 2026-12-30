@@ -189,7 +189,7 @@ export async function getWrappedClips(year: number, limit = 12): Promise<EventCl
  * landscape + portrait, pensadas justo para autoplay en <video> propio.
  * Links temporarios (cache 6 h). Requiere que la cuenta del canal haya
  * autorizado a la app con `channel:manage:clips` (scope en
- * EXTENDED_TWITCH_SCOPES + re-autorizar en /auth/twitch/eventsub).
+ * EXTENDED_TWITCH_SCOPES + re-autorizar en /auth/twitch/streamer-connect).
  * Devuelve slug → mejor URL (portrait > landscape). Nunca lanza.
  */
 export async function getClipsDownloadUrls(slugs: string[]): Promise<Map<string, string>> {

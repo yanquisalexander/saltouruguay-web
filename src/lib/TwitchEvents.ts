@@ -304,7 +304,7 @@ export class TwitchEvents {
             this.log(`Registered ${successCount}/${subscriptions.length} EventSub subscriptions`);
 
             if (!results[0]) {
-                throw new Error('No se pudo registrar channel.chat.notification. La cuenta del canal debe autorizar user:read:chat, user:bot y channel:bot en /auth/twitch/eventsub.');
+                throw new Error('No se pudo registrar channel.chat.notification. La cuenta del canal debe autorizar user:read:chat, user:bot y channel:bot en /auth/twitch/streamer-connect.');
             }
 
             if (successCount === 0) {

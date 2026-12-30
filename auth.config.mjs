@@ -115,7 +115,7 @@ export default defineConfig({
                     };
 
                     // Cuenta del canal: persistir los scopes concedidos por Twitch
-                    // para poder mostrar en /auth/twitch/eventsub qué falta
+                    // para poder mostrar en /auth/twitch/streamer-connect qué falta
                     // autorizar (p. ej. channel:manage:clips para descargar clips).
                     if (twitchId === SALTO_BROADCASTER_ID && account.scope) {
                         try {

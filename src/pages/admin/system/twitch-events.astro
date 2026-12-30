@@ -3,6 +3,7 @@ import AdminPageHeader from "@/components/admin/AdminPageHeader.astro";
 import TwitchProcessedEvents from "@/components/admin/TwitchProcessedEvents";
 import AdminLayout from "@/layouts/AdminLayout.astro";
 import { getSession } from "auth-astro/server";
+import { LucideAlertTriangle } from "lucide-preact";
 
 const session = await getSession(Astro.request);
 
@@ -13,18 +14,23 @@ if (!session?.user.isAdmin) {
 }
 ---
 
-<AdminLayout title="Eventos de Twitch" session={session}>
+<AdminLayout
+  title="Eventos de Twitch"
+  session={session}
+  description="Registro de eventos procesados de Twitch/EventSub"
+>
   <div class="space-y-6">
     <AdminPageHeader
       pathname="/admin/system/twitch-events"
       title="Eventos de Twitch"
-      description="Registro de eventos procesados del sistema. Información sensible con fines de depuración."
+      description="Registro de eventos procesados del sistema (EventSub). Información sensible con fines de depuración."
       badge="Sistema"
       badgeTone="amber"
     />
-    <div class="rounded-2xl bg-amber-500/10 border border-amber-400/25 p-4">
-      <p class="text-amber-200 text-sm">
-        Esta información es solo con <strong>fines de depuración</strong>, y
+    <div class="flex items-start gap-3 rounded-2xl bg-amber-500/[0.07] border border-amber-400/25 p-4">
+      <LucideAlertTriangle size={16} class="text-amber-300 shrink-0 mt-0.5" />
+      <p class="text-amber-200/90 font-rubik text-sm leading-relaxed">
+        Esta información es solo con <strong class="font-semibold">fines de depuración</strong> y
         puede contener información sensible. No la compartas con nadie.
       </p>
     </div>

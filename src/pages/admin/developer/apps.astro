@@ -10,9 +10,19 @@ if (!session?.user?.isAdmin) {
 }
 ---
 
-<AdminLayout title="OAuth Apps" session={session}>
+<AdminLayout
+  title="Aplicaciones OAuth"
+  session={session}
+  description="Clientes OAuth registrados y sus tokens de acceso"
+>
     <div class="space-y-6">
-        <AdminPageHeader title="OAuth Apps" pathname="/admin/developer/apps" description="Gestión de clientes OAuth del sistema." />
-        <OAuthClientsManager client:load />
+        <AdminPageHeader
+          title="Aplicaciones OAuth"
+          description="Supervisa los clientes OAuth del sistema: aprobá aplicaciones pendientes, regenerá secretos y revocá tokens comprometidos."
+          pathname="/admin/developer/apps"
+          badge="Developer"
+          badgeTone="violet"
+        />
+        <OAuthClientsManager client:idle />
     </div>
 </AdminLayout>
