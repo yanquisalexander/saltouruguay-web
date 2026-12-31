@@ -29,6 +29,8 @@ interface AwardsInmersiveIntroProps {
     nominees?: FloatingNominee[];
     /** Fuerza la apertura de la intro ignorando localStorage (p. ej. vista previa de admin). */
     forceShow?: boolean;
+    /** "social": versión neutra sin personalización ni reglas densas, lista para grabar en Instagram/Reels. */
+    variant?: "default" | "social";
 }
 
 interface ActContext {
@@ -82,7 +84,7 @@ const INTRO_ACTS: ActItem[] = [
     {
         id: "acto-1-ano",
         label: "Otro año",
-        duration: 13800,
+        duration: 13900,
         subtitle: "Se ha pasado otro año… y parece que fue ayer cuando cerrábamos el telón.",
         audioPath: "scripts/awards-2026-acto-1",
         audioVolume: 0.92,
@@ -109,7 +111,7 @@ const INTRO_ACTS: ActItem[] = [
     {
         id: "acto-2-noches",
         label: "Las noches",
-        duration: 14800,
+        duration: 15700,
         subtitle: "Directos que se estiraron de más, clips imposibles y risas que todavía suenan en el chat.",
         audioPath: "scripts/awards-2026-acto-2",
         audioVolume: 0.92,
@@ -130,7 +132,7 @@ const INTRO_ACTS: ActItem[] = [
     {
         id: "acto-3-protagonistas",
         label: "Protagonistas",
-        duration: 11800,
+        duration: 12200,
         subtitle: "Hubo quienes construyeron, quienes se animaron y quienes hicieron que esta comunidad valga la pena.",
         audioPath: "scripts/awards-2026-acto-3",
         audioVolume: 0.92,
@@ -296,7 +298,7 @@ const INTRO_ACTS: ActItem[] = [
     {
         id: "acto-6-telon",
         label: "Estreno",
-        duration: 7800,
+        duration: 8300,
         subtitle: "Sube el telón. Gracias por otro año inolvidable… ¡que comience la votación!",
         audioPath: "scripts/awards-2026-acto-6",
         audioVolume: 0.94,
@@ -312,6 +314,53 @@ const INTRO_ACTS: ActItem[] = [
                 </p>
                 <div className="relative mt-6 sm:mt-7 h-px w-32 sm:w-36 overflow-hidden bg-white/15" aria-hidden="true">
                     <div className="absolute inset-y-0 w-16 bg-linear-to-r from-transparent via-[#fff7df] to-transparent awards-sheen-line" />
+                </div>
+            </div>
+        ),
+    },
+];
+
+/** Versión neutra y ágil para redes (sin "Es tu turno" ni bloque de reglas). */
+const SOCIAL_ACTS: ActItem[] = [
+    INTRO_ACTS[0], // Acto 1: Se ha pasado otro año (13.9s / audio 13.24s)
+    INTRO_ACTS[1], // Acto 2: Las noches (15.7s / audio 14.99s)
+    INTRO_ACTS[2], // Acto 3: Los nombres de este año (12.2s / audio 11.47s)
+    {
+        id: "social-finale",
+        label: "Estreno",
+        duration: 8500, // audio 7.47s + 1.03s de respiro
+        subtitle: "Sube el telón. Gracias por otro año inolvidable… ¡que comience la votación!",
+        audioPath: "scripts/awards-2026-acto-6",
+        audioVolume: 0.94,
+        reverbAmount: 0.45,
+        showConstellation: true,
+        render: () => (
+            <div className="flex flex-col items-center max-w-2xl mx-auto">
+                <div className="relative mb-6">
+                    <div
+                        className="absolute -inset-8 rounded-full border border-[#e5be6a]/25 awards-ring-expand pointer-events-none"
+                        aria-hidden="true"
+                    />
+                    <div
+                        className="absolute -inset-6 rounded-full bg-[radial-gradient(circle,rgba(245,225,164,0.32)_0%,rgba(212,162,76,0.1)_46%,transparent_72%)] blur-2xl pointer-events-none awards-halo"
+                        aria-hidden="true"
+                    />
+                    <div className="awards-trophy-float relative">
+                        <img
+                            src="/images/trofeo-awards.webp"
+                            alt="Trofeo SaltoAwards 2026"
+                            className="h-32 sm:h-36 w-auto object-contain select-none drop-shadow-[0_22px_44px_rgba(229,190,106,0.42)]"
+                        />
+                    </div>
+                </div>
+                <p className="text-[clamp(2.5rem,7vw,4.5rem)] font-anton uppercase tracking-tight leading-[1.14] awards-gold-text text-balance">
+                    ¡Que comience la votación!
+                </p>
+                <p className="text-base sm:text-lg font-rubik font-light text-white/85 mt-3.5 max-w-md leading-relaxed">
+                    Ya puedes votar por tus favoritos de Salto Uruguay.
+                </p>
+                <div className="mt-6 inline-flex items-center px-6 py-2.5 rounded-full border border-[#e5be6a]/50 bg-[#120d06]/80 backdrop-blur-md text-[#f5e1a4] font-rubik font-semibold text-sm sm:text-base tracking-wide shadow-[0_8px_28px_-8px_rgba(229,190,106,0.35)]">
+                    saltouruguayserver.com/awards/vota
                 </div>
             </div>
         ),
@@ -391,15 +440,22 @@ type IntroPhase =
     | "opening"
     | "playing"
     | "outro-closing"
-    | "outro-opening";
+    | "outro-opening"
+    | "social-endcard";
 
 interface FloatingConstellationProps {
     items: SeededAvatarItem[];
     parallax: { x: number; y: number };
     mode: "gate" | "stage";
+    compact?: boolean;
 }
 
-const FloatingConstellation = ({ items, parallax, mode }: FloatingConstellationProps) => {
+const FloatingConstellation = ({
+    items,
+    parallax,
+    mode,
+    compact = false,
+}: FloatingConstellationProps) => {
     if (items.length === 0) return null;
 
     return (
@@ -415,24 +471,32 @@ const FloatingConstellation = ({ items, parallax, mode }: FloatingConstellationP
                     mode === "gate"
                         ? item.opacity
                         : Number((item.opacity * (item.depth === "near" ? 0.58 : 0.42)).toFixed(2));
+                const visibilityClass = compact
+                    ? item.hideOnMobile
+                        ? "hidden"
+                        : "block"
+                    : item.hideOnMobile
+                      ? "hidden sm:block"
+                      : "block";
+
+                const clampedLeft = compact ? Math.min(82, Math.max(18, item.leftPct)) : item.leftPct;
+                const clampedTop = compact ? Math.min(84, Math.max(16, item.topPct)) : item.topPct;
 
                 return (
                     <div
                         key={item.id}
-                        className={`absolute -translate-x-1/2 -translate-y-1/2 transition-transform duration-500 ease-out ${
-                            item.hideOnMobile ? "hidden sm:block" : "block"
-                        }`}
+                        className={`absolute -translate-x-1/2 -translate-y-1/2 transition-transform duration-500 ease-out ${visibilityClass}`}
                         style={{
-                            left: `${item.leftPct}%`,
-                            top: `${item.topPct}%`,
+                            left: `${clampedLeft}%`,
+                            top: `${clampedTop}%`,
                             transform: `translate(-50%, -50%) translate3d(${tx}px, ${ty}px, 0)`,
                             opacity: effectiveOpacity,
                         }}
                     >
                         <div
-                            className={`awards-avatar-float group relative scale-[0.7] sm:scale-90 lg:scale-100 ${
-                                mode === "gate" ? "pointer-events-auto" : "pointer-events-none"
-                            }`}
+                            className={`awards-avatar-float group relative ${
+                                compact ? "scale-105" : "scale-[0.7] sm:scale-90 lg:scale-100"
+                            } ${mode === "gate" ? "pointer-events-auto" : "pointer-events-none"}`}
                             style={
                                 {
                                     "--av-dur": `${item.floatDurationSec}s`,
@@ -482,7 +546,15 @@ export const AwardsInmersiveIntro = ({
     userName = null,
     nominees = [],
     forceShow = false,
+    variant = "default",
 }: AwardsInmersiveIntroProps) => {
+    const isSocial = variant === "social";
+    const acts = isSocial ? SOCIAL_ACTS : INTRO_ACTS;
+    const effectiveUserName = isSocial ? null : userName;
+
+    const [socialFormat, setSocialFormat] = useState<"vertical" | "fullscreen">("vertical");
+    const isVerticalFrame = isSocial && socialFormat === "vertical";
+
     const [phase, setPhase] = useState<IntroPhase>("hidden");
     const [curtainState, setCurtainState] = useState<CurtainVisualState>("open-wide");
     const [showSeamFlash, setShowSeamFlash] = useState(false);
@@ -504,7 +576,9 @@ export const AwardsInmersiveIntro = ({
     const playActRef = useRef<(index: number) => void>(() => {});
     const [fastCurtain, setFastCurtain] = useState(false);
 
-    const seedKey = (userName ?? "").trim() || "saltouruguay";
+    const seedKey = isSocial
+        ? "saltoawards-reel-7"
+        : (userName ?? "").trim() || "saltouruguay";
     const constellation = useMemo(
         () => buildSeededAvatarLayout(nominees, seedKey),
         [nominees, seedKey]
@@ -512,8 +586,8 @@ export const AwardsInmersiveIntro = ({
     const reel = useMemo(() => buildSeededReel(nominees, seedKey, 20), [nominees, seedKey]);
 
     const totalDurationMs = useMemo(
-        () => INTRO_ACTS.reduce((acc, act) => acc + act.duration, 0),
-        []
+        () => acts.reduce((acc, act) => acc + act.duration, 0),
+        [acts]
     );
 
     const clearActTimer = () => {
@@ -662,11 +736,15 @@ export const AwardsInmersiveIntro = ({
         transitionTimerRef.current = window.setTimeout(() => {
             setShowSeamFlash(true);
             window.setTimeout(() => setShowSeamFlash(false), 750);
+            if (isSocial) {
+                setPhase("social-endcard");
+                return;
+            }
             transitionTimerRef.current = window.setTimeout(() => {
                 revealBallot(false);
             }, 420);
         }, 1050);
-    }, [markIntroShown, revealBallot, stopBackgroundMusic]);
+    }, [isSocial, markIntroShown, revealBallot, stopBackgroundMusic]);
 
     const scheduleActAdvance = useCallback(
         (delayMs: number, nextIndex: number) => {
@@ -674,14 +752,14 @@ export const AwardsInmersiveIntro = ({
             actStartedAtRef.current = performance.now();
             actRemainingMsRef.current = delayMs;
             actTimerRef.current = window.setTimeout(() => {
-                if (nextIndex >= INTRO_ACTS.length) {
+                if (nextIndex >= acts.length) {
                     finishWithCurtainCall();
                 } else {
                     playActRef.current(nextIndex);
                 }
             }, delayMs);
         },
-        [finishWithCurtainCall]
+        [acts.length, finishWithCurtainCall]
     );
 
     const playAct = useCallback(
@@ -689,7 +767,7 @@ export const AwardsInmersiveIntro = ({
             clearActTimer();
             stopAllSounds();
 
-            if (index >= INTRO_ACTS.length) {
+            if (index >= acts.length) {
                 finishWithCurtainCall();
                 return;
             }
@@ -699,10 +777,10 @@ export const AwardsInmersiveIntro = ({
             isPausedRef.current = false;
 
             const remainingFromHere =
-                INTRO_ACTS.slice(clampedIndex).reduce((acc, act) => acc + act.duration, 0) / 1000;
+                acts.slice(clampedIndex).reduce((acc, act) => acc + act.duration, 0) / 1000;
             setRemainingSec(Math.ceil(remainingFromHere));
 
-            const act = INTRO_ACTS[clampedIndex];
+            const act = acts[clampedIndex];
             if (act.audioPath && !isMutedRef.current) {
                 playSoundWithReverb({
                     sound: act.audioPath,
@@ -715,7 +793,7 @@ export const AwardsInmersiveIntro = ({
 
             scheduleActAdvance(act.duration, clampedIndex + 1);
         },
-        [finishWithCurtainCall, scheduleActAdvance]
+        [acts, finishWithCurtainCall, scheduleActAdvance]
     );
 
     playActRef.current = playAct;
@@ -796,8 +874,8 @@ export const AwardsInmersiveIntro = ({
         }
     }, [currentIndex, phase, scheduleActAdvance]);
 
-    const toggleMute = () => {
-        const next = !isMuted;
+    const toggleMute = useCallback(() => {
+        const next = !isMutedRef.current;
         setIsMuted(next);
         isMutedRef.current = next;
         if (next) {
@@ -806,7 +884,7 @@ export const AwardsInmersiveIntro = ({
         } else if (phase === "playing" && !isPausedRef.current) {
             startBackgroundMusic();
         }
-    };
+    }, [phase, startBackgroundMusic]);
 
     const handleStagePointerMove = (e: preact.JSX.TargetedPointerEvent<HTMLDivElement>) => {
         if (reducedMotionRef.current || e.pointerType !== "mouse") return;
@@ -872,11 +950,17 @@ export const AwardsInmersiveIntro = ({
                 revealBallot(true);
                 return;
             }
+            if (phase === "social-endcard" && (e.key === "r" || e.key === "R")) {
+                openTheaterGate();
+                return;
+            }
             if (phase === "playing") {
                 if (e.key === "ArrowRight") {
                     playAct(currentIndex + 1);
                 } else if (e.key === "ArrowLeft") {
                     playAct(currentIndex - 1);
+                } else if (e.key === "m" || e.key === "M") {
+                    toggleMute();
                 } else if (e.key === " ") {
                     e.preventDefault();
                     togglePause();
@@ -890,24 +974,37 @@ export const AwardsInmersiveIntro = ({
             document.body.style.overflow = "";
             window.removeEventListener("keydown", onKeyDown);
         };
-    }, [phase, currentIndex, playAct, revealBallot, togglePause]);
+    }, [phase, currentIndex, openTheaterGate, playAct, revealBallot, toggleMute, togglePause]);
 
     if (phase === "hidden") return null;
 
-    const currentAct = INTRO_ACTS[currentIndex];
+    const currentAct = acts[currentIndex] ?? acts[0];
     const minutes = Math.floor(remainingSec / 60);
     const seconds = remainingSec % 60;
     const isCurtainCovering =
-        phase === "closing" || phase === "gate" || phase === "outro-closing";
+        phase === "closing" ||
+        phase === "gate" ||
+        phase === "outro-closing" ||
+        phase === "social-endcard";
     const isBackdropTransparent = phase === "closing" || phase === "outro-opening";
+    const hideSocialChrome = isSocial && (phase === "playing" || phase === "opening" || phase === "outro-closing" || phase === "social-endcard");
 
     return createPortal(
+        <div
+            className={`fixed inset-0 h-dvh z-10000 flex items-center justify-center ${
+                isVerticalFrame ? "bg-black" : ""
+            }`}
+        >
         <div
             role="dialog"
             aria-modal="true"
             aria-label="Presentación teatral de SaltoAwards 2026"
             onPointerMove={handleStagePointerMove}
-            className="awards-curtain-stage fixed inset-0 h-dvh z-10000 text-white flex flex-col justify-between overflow-hidden"
+            className={`awards-curtain-stage relative text-white flex flex-col justify-between overflow-hidden ${
+                isVerticalFrame
+                    ? "h-dvh aspect-[9/16] max-w-full shadow-[0_0_90px_rgba(0,0,0,0.95)] ring-1 ring-white/10"
+                    : "w-full h-dvh"
+            }`}
         >
             {/* 1. Fondo del escenario (se oculta al cerrar inicialmente y al revelar la boleta) */}
             <div
@@ -947,11 +1044,11 @@ export const AwardsInmersiveIntro = ({
             {/* 2. Barra superior (sobre la bambalina) */}
             <header
                 className={`relative z-40 h-11 md:h-12 flex items-center justify-between px-4 sm:px-8 shrink-0 transition-opacity duration-500 ${
-                    isCurtainCovering && phase !== "gate"
+                    hideSocialChrome ||
+                    (isCurtainCovering && phase !== "gate") ||
+                    phase === "outro-opening"
                         ? "opacity-0 pointer-events-none"
-                        : phase === "outro-opening"
-                          ? "opacity-0 pointer-events-none"
-                          : "opacity-100"
+                        : "opacity-100"
                 }`}
             >
                 <div className="flex items-center gap-2 text-white/80 font-rubik text-xs sm:text-sm drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]">
@@ -997,7 +1094,11 @@ export const AwardsInmersiveIntro = ({
 
             {/* 3. Escena principal (detrás del telón durante cierre/portada; visible al abrir) */}
             <main
-                className={`relative z-10 flex-1 min-h-0 flex flex-col items-center px-6 sm:px-14 md:px-28 lg:px-32 py-3 sm:py-4 overflow-y-auto text-center transition-opacity duration-500 ${
+                className={`relative z-10 flex-1 min-h-0 flex flex-col items-center py-3 sm:py-4 overflow-y-auto text-center transition-opacity duration-500 ${
+                    isVerticalFrame
+                        ? "px-7"
+                        : "px-6 sm:px-14 md:px-28 lg:px-32"
+                } ${
                     phase === "playing" ? "opacity-100" : "opacity-0 pointer-events-none"
                 }`}
             >
@@ -1006,17 +1107,22 @@ export const AwardsInmersiveIntro = ({
                         items={constellation}
                         parallax={parallax}
                         mode="stage"
+                        compact={isVerticalFrame}
                     />
                 )}
 
                 {phase === "playing" && (
-                    <div className="my-auto relative z-10 w-full flex flex-col items-center justify-center py-2">
+                    <div
+                        className={`my-auto relative z-10 w-full flex flex-col items-center justify-center py-2 ${
+                            isVerticalFrame ? "scale-[1.12] max-w-[86%]" : ""
+                        }`}
+                    >
                         <div
                             key={currentAct.id}
                             className="awards-cine-in w-full flex flex-col items-center justify-center"
                         >
                             {currentAct.render({
-                                userName,
+                                userName: effectiveUserName,
                                 constellation,
                                 reel,
                                 isPaused,
@@ -1026,9 +1132,13 @@ export const AwardsInmersiveIntro = ({
                         {/* Subtítulo cinematográfico sincronizado con la narración */}
                         <div
                             key={`sub-${currentAct.id}`}
-                            className="awards-sub-rise mt-5 sm:mt-6 max-w-2xl mx-auto px-2"
+                            className="awards-sub-rise mt-6 max-w-2xl mx-auto px-2"
                         >
-                            <p className="inline-block rounded-xl bg-black/50 border border-white/[0.06] backdrop-blur-md px-3.5 sm:px-4 py-1.5 sm:py-2 font-rubik italic font-light text-xs sm:text-sm text-[#f5f2eb]/75 leading-relaxed">
+                            <p
+                                className={`inline-block rounded-xl bg-black/55 border border-white/[0.08] backdrop-blur-md px-4 py-2 font-rubik italic font-light text-[#f5f2eb]/85 leading-relaxed ${
+                                    isVerticalFrame ? "text-[13px]" : "text-xs sm:text-sm"
+                                }`}
+                            >
                                 “{currentAct.subtitle}”
                             </p>
                         </div>
@@ -1076,6 +1186,7 @@ export const AwardsInmersiveIntro = ({
                         items={constellation}
                         parallax={parallax}
                         mode="gate"
+                        compact={isVerticalFrame}
                     />
 
                     <div className="awards-cine-in my-auto relative z-10 flex flex-col items-center max-w-xl mx-auto py-2">
@@ -1114,21 +1225,83 @@ export const AwardsInmersiveIntro = ({
                                 <LucidePlay size={17} className="fill-current" />
                                 <span>Abrir telón</span>
                             </button>
-                            <button
-                                type="button"
-                                onClick={() => revealBallot(true)}
-                                className="spring-press w-full sm:w-auto inline-flex items-center justify-center gap-1.5 text-sm font-rubik font-medium text-white/75 hover:text-white px-5 py-2.5 sm:py-3 rounded-full hover:bg-black/30 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5be6a]"
-                            >
-                                <span>Ir directo a votar</span>
-                            </button>
+                            {!isSocial && (
+                                <button
+                                    type="button"
+                                    onClick={() => revealBallot(true)}
+                                    className="spring-press w-full sm:w-auto inline-flex items-center justify-center gap-1.5 text-sm font-rubik font-medium text-white/75 hover:text-white px-5 py-2.5 sm:py-3 rounded-full hover:bg-black/30 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5be6a]"
+                                >
+                                    <span>Ir directo a votar</span>
+                                </button>
+                            )}
                         </div>
 
-                        {userName && (
-                            <p className="mt-4 inline-flex items-center gap-1.5 text-xs font-rubik text-[#f5e1a4]/70 drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
-                                <LucideSparkles size={13} />
-                                <span>Hecha para {userName}</span>
-                            </p>
+                        {isSocial ? (
+                            <div className="mt-5 flex flex-col items-center gap-2">
+                                <div className="inline-flex items-center rounded-full border border-white/15 bg-black/45 p-1 backdrop-blur-md">
+                                    <button
+                                        type="button"
+                                        onClick={() => setSocialFormat("vertical")}
+                                        className={`px-3 py-1 rounded-full text-xs font-rubik font-medium transition-colors cursor-pointer ${
+                                            socialFormat === "vertical"
+                                                ? "bg-[#e5be6a] text-[#140f04]"
+                                                : "text-white/70 hover:text-white"
+                                        }`}
+                                    >
+                                        9:16 Reel
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setSocialFormat("fullscreen")}
+                                        className={`px-3 py-1 rounded-full text-xs font-rubik font-medium transition-colors cursor-pointer ${
+                                            socialFormat === "fullscreen"
+                                                ? "bg-[#e5be6a] text-[#140f04]"
+                                                : "text-white/70 hover:text-white"
+                                        }`}
+                                    >
+                                        Pantalla completa
+                                    </button>
+                                </div>
+                                <span className="text-[11px] font-rubik text-[#f5e1a4]/60">
+                                    Sin controles durante la grabación · R repite, Esc sale
+                                </span>
+                            </div>
+                        ) : (
+                            effectiveUserName && (
+                                <p className="mt-4 inline-flex items-center gap-1.5 text-xs font-rubik text-[#f5e1a4]/70 drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
+                                    <LucideSparkles size={13} />
+                                    <span>Hecha para {effectiveUserName}</span>
+                                </p>
+                            )
                         )}
+                    </div>
+                </div>
+            )}
+
+            {/* 5b. Cierre limpio para grabación en redes (sin volver a la boleta) */}
+            {phase === "social-endcard" && (
+                <div className="absolute inset-0 z-30 flex flex-col items-center justify-center px-7 text-center">
+                    <div
+                        className="absolute inset-0 pointer-events-none bg-[radial-gradient(ellipse_55%_65%_at_50%_46%,rgba(245,225,164,0.16)_0%,rgba(68,10,22,0.18)_45%,rgba(8,2,4,0.72)_92%)]"
+                        aria-hidden="true"
+                    />
+                    <div
+                        className={`awards-cine-in relative z-10 flex flex-col items-center max-w-md mx-auto ${
+                            isVerticalFrame ? "scale-[1.22]" : ""
+                        }`}
+                    >
+                        <img
+                            src="/images/trofeo-awards.webp"
+                            alt="Trofeo SaltoAwards 2026"
+                            className="h-28 w-auto object-contain select-none mb-5 drop-shadow-[0_22px_44px_rgba(229,190,106,0.42)]"
+                        />
+                        <h2 className="text-[clamp(2.4rem,7vw,4rem)] font-anton uppercase tracking-tight leading-[1.1] drop-shadow-[0_10px_28px_rgba(0,0,0,0.85)]">
+                            <span className="text-white">#SaltoAwards</span>
+                            <span className="awards-gold-text">2026</span>
+                        </h2>
+                        <p className="mt-3 font-rubik text-sm sm:text-base text-[#f5e1a4] font-medium tracking-wide drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]">
+                            saltouruguayserver.com/awards/vota
+                        </p>
                     </div>
                 </div>
             )}
@@ -1136,7 +1309,7 @@ export const AwardsInmersiveIntro = ({
             {/* 6. Franja inferior con timeline y navegación entre actos */}
             <footer
                 className={`relative z-40 h-14 md:h-16 flex items-center justify-center px-4 sm:px-8 shrink-0 transition-opacity duration-500 ${
-                    phase === "playing" || phase === "gate"
+                    !hideSocialChrome && (phase === "playing" || phase === "gate")
                         ? "opacity-100"
                         : "opacity-0 pointer-events-none"
                 }`}
@@ -1154,7 +1327,7 @@ export const AwardsInmersiveIntro = ({
                         </button>
 
                         <div className="flex-1 flex items-center gap-1.5 sm:gap-2">
-                            {INTRO_ACTS.map((act, idx) => {
+                            {acts.map((act, idx) => {
                                 const isPast = idx < currentIndex;
                                 const isActive = idx === currentIndex;
                                 return (
@@ -1188,7 +1361,7 @@ export const AwardsInmersiveIntro = ({
                             type="button"
                             onClick={() => playAct(currentIndex + 1)}
                             aria-label={
-                                currentIndex === INTRO_ACTS.length - 1
+                                currentIndex === acts.length - 1
                                     ? "Entrar a votar"
                                     : "Siguiente acto"
                             }
@@ -1199,10 +1372,13 @@ export const AwardsInmersiveIntro = ({
                     </div>
                 ) : (
                     <span className="text-xs font-rubik text-[#f5e1a4]/55 drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]">
-                        Pulsa Esc para ir directo a votar
+                        {isSocial
+                            ? "Modo grabación neutro · sin nombre de usuario ni reglas"
+                            : "Pulsa Esc para ir directo a votar"}
                     </span>
                 )}
             </footer>
+        </div>
         </div>,
         document.body
     );

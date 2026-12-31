@@ -118,6 +118,7 @@
     "@types/speakeasy": "^2.0.10",
     "@types/three": "^0.184.1",
     "drizzle-kit": "^0.28.1",
+    "playwright": "^1.66.1",
     "rollup-plugin-node-builtins": "^2.1.2",
     "tailwindcss-animate": "^1.0.7",
     "tsx": "^4.19.2"

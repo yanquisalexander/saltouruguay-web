@@ -1,0 +1,40 @@
+---
+if (!import.meta.env.DEV) {
+  return new Response(null, { status: 404 });
+}
+
+import { PUBLIC_CATEGORIES } from "@/awards/Categories";
+import { NOMINEES } from "@/awards/Nominees";
+import AwardsStage from "@/components/awards/AwardsStage.astro";
+import { AwardsInmersiveIntro } from "@/components/streamer-wars/AwardsInmersiveIntro";
+import Layout from "@/layouts/Layout.astro";
+
+const seenNominees = new Set<string>();
+const floatingNominees = PUBLIC_CATEGORIES.filter((c) => !c.isEventsCategory).flatMap((category) =>
+  category.nominees.flatMap((n) => {
+    const key = n.id.toLowerCase();
+    if (seenNominees.has(key)) return [];
+    seenNominees.add(key);
+    const meta = Object.values(NOMINEES).find((entry) => entry.username === n.id);
+    return [
+      {
+        username: n.id,
+        displayName: meta?.displayName || n.id,
+        avatar: `/images/nominees/${(meta?.username || n.id).toLowerCase()}.webp`,
+      },
+    ];
+  })
+);
+---
+
+<Layout title="Reel Preview — SaltoAwards 2026" noindex>
+  <AwardsStage />
+  <div class="fixed inset-0 bg-[#060509]"></div>
+  <AwardsInmersiveIntro
+    userName={null}
+    nominees={floatingNominees}
+    variant="social"
+    forceShow
+    client:only
+  />
+</Layout>

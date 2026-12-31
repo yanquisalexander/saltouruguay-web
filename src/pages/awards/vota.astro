@@ -3,7 +3,12 @@ import { PUBLIC_CATEGORIES } from "@/awards/Categories";
 import { NOMINEES } from "@/awards/Nominees";
 import VotesSummary from "@/components/VotesSummary.astro";
 import { VoteSystem } from "@/components/VoteSystem";
-import { IS_VOTES_OPEN, VOTES_CLOSE_TIMESTAMP } from "@/config";
+import {
+  GET_VOTES_STATUS,
+  VOTES_OPEN_TIMESTAMP,
+  VOTES_CLOSE_TIMESTAMP,
+} from "@/config";
+import LaunchCountdown from "@/components/LaunchCountdown";
 import Layout from "@/layouts/Layout.astro";
 import AwardsStage from "@/components/awards/AwardsStage.astro";
 import AwardsToast from "@/components/awards/AwardsToast.astro";
@@ -17,6 +22,7 @@ import {
   LucidePlayCircle,
   LucideArrowLeft,
   LucideTicketCheck,
+  LucideCalendarClock,
 } from "lucide-preact";
 import { AwardsInmersiveIntro } from "@/components/streamer-wars/AwardsInmersiveIntro";
 import { DateTime } from "luxon";
@@ -29,9 +35,21 @@ if (session?.user) {
   votes = await currentUserVotes(session.user.id);
 }
 
-const votesOpen = IS_VOTES_OPEN();
+const votesStatus = GET_VOTES_STATUS();
+const votesOpen = votesStatus === "open";
+const votesUpcoming = votesStatus === "upcoming";
+const previewIntroParam = Astro.url.searchParams.get("preview_intro");
 const canPreviewIntro =
   Astro.url.searchParams.has("preview_intro") && Boolean(session?.user?.isAdmin);
+const previewVariant =
+  previewIntroParam === "reel" || previewIntroParam === "social"
+    ? "social"
+    : "default";
+const openDt = DateTime.fromMillis(VOTES_OPEN_TIMESTAMP, {
+  zone: "America/Montevideo",
+}).setLocale("es");
+const openDateLabel = openDt.toFormat("d 'de' LLLL");
+const openTimeLabel = openDt.toFormat("HH:mm");
 const closeDt = DateTime.fromMillis(VOTES_CLOSE_TIMESTAMP, {
   zone: "America/Montevideo",
 })
@@ -120,7 +138,9 @@ const floatingNominees = PUBLIC_CATEGORIES.filter((c) => !c.isEventsCategory).fl
           {
             votesOpen
               ? "Tu voz define la historia. Elige a los mejores."
-              : "La suerte está echada. Prepárate para la gala."
+              : votesUpcoming
+                ? "Todavía falta un poco. Las votaciones aún no abren."
+                : "La suerte está echada. Prepárate para la gala."
           }
         </h2>
 
@@ -133,6 +153,13 @@ const floatingNominees = PUBLIC_CATEGORIES.filter((c) => !c.isEventsCategory).fl
                   <span class="relative inline-flex rounded-full h-2 w-2 bg-[#e5be6a]" />
                 </span>
                 <span>Votación Activa · hasta el {closeLabel}</span>
+              </span>
+            </div>
+          ) : votesUpcoming ? (
+            <div class="pt-2">
+              <span class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-[#e5be6a]/35 bg-[#e5be6a]/10 text-[#f5e1a4] text-[11px] font-rubik font-semibold uppercase tracking-[0.22em]">
+                <LucideCalendarClock size={13} />
+                <span>Abre el {openDateLabel} · {openTimeLabel} UYT</span>
               </span>
             </div>
           ) : (
@@ -149,7 +176,49 @@ const floatingNominees = PUBLIC_CATEGORIES.filter((c) => !c.isEventsCategory).fl
 
     <main class="mx-auto flex flex-col items-center justify-center flex-1 w-full">
       {
-        !votesOpen ? (
+        votesUpcoming ? (
+          /* CASO 0: VOTACIÓN AÚN NO ABRE */
+          <div class="awards-spotlight-card awards-frame reveal relative overflow-hidden rounded-3xl p-8 md:p-12 max-w-3xl w-full text-center">
+            <div class="relative z-10 flex flex-col items-center">
+              <div class="inline-flex p-4 rounded-2xl bg-[#e5be6a]/10 text-[#e5be6a] mb-6 border border-[#e5be6a]/25">
+                <LucideCalendarClock size={40} />
+              </div>
+              <h2 class="text-4xl md:text-5xl font-anton text-white uppercase leading-[1.08] mb-4">
+                ¡Alto ahí! <span class="awards-gold-text">Aún no abren</span>
+              </h2>
+              <p class="text-white/75 font-rubik text-base md:text-lg mb-2 max-w-xl mx-auto font-light leading-relaxed">
+                Todavía no es hora de votar. Las votaciones abren el{" "}
+                <span class="text-[#f5e1a4] font-medium">{openDateLabel}</span>{" "}
+                a las{" "}
+                <span class="text-[#f5e1a4] font-medium">{openTimeLabel}</span>{" "}
+                (hora Uruguay).
+              </p>
+              <p class="text-sm font-rubik text-white/50 max-w-md">
+                Vuelve cuando el contador llegue a cero para elegir a tus favoritos.
+              </p>
+
+              <LaunchCountdown
+                timestamp={VOTES_OPEN_TIMESTAMP}
+                eventName="Apertura de votaciones SaltoAwards 2026"
+                eventDescription="Comienza la votación popular de los SaltoAwards 2026"
+                showCalendarButton={true}
+                class="mt-7 w-full"
+                classNames={{
+                  container: "flex-wrap justify-center gap-3 sm:gap-4 md:gap-5",
+                  block:
+                    "relative bg-[#07060b]/90 border border-[#e5be6a]/20 hover:border-[#e5be6a]/45 transition-colors duration-300 rounded-2xl px-4 py-3.5 sm:px-5 sm:py-4 min-w-[72px] sm:min-w-[96px] md:min-w-[112px] shadow-[inset_0_1px_0_rgba(245,225,164,0.12)]",
+                  timeDisplay:
+                    "text-3xl sm:text-4xl md:text-5xl font-anton awards-gold-text leading-none tabular-nums",
+                  label:
+                    "text-[10px] sm:text-[11px] font-rubik text-white/55 uppercase tracking-[0.2em] mt-2",
+                  calendarButton:
+                    "mt-6 px-6 py-2.5 border-[#e5be6a]/35 bg-[#e5be6a]/10 hover:bg-[#e5be6a]/20 hover:border-[#e5be6a]/60 text-[#f5e1a4] font-medium tracking-wide",
+                }}
+                client:idle
+              />
+            </div>
+          </div>
+        ) : !votesOpen ? (
           /* CASO 1: VOTACIÓN CERRADA */
           <div class="awards-spotlight-card awards-frame reveal relative overflow-hidden rounded-3xl p-8 md:p-12 max-w-3xl w-full text-center">
             <div class="relative z-10">
@@ -268,8 +337,9 @@ const floatingNominees = PUBLIC_CATEGORIES.filter((c) => !c.isEventsCategory).fl
 
     {canPreviewIntro && session?.user && (
       <AwardsInmersiveIntro
-        userName={session.user.name}
+        userName={previewVariant === "social" ? null : session.user.name}
         nominees={floatingNominees}
+        variant={previewVariant}
         forceShow
         client:only
       />

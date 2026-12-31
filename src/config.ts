@@ -21,9 +21,18 @@ export const GLOBAL_CDN_PREFIX = 'https://cdn.saltouruguayserver.com'
 
 export const nowInUruguay = () => DateTime.now().setZone('America/Montevideo').toMillis();
 
-export const IS_VOTES_OPEN = () =>
+export type VotesWindowStatus = 'upcoming' | 'open' | 'closed';
+
+export const GET_VOTES_STATUS = (): VotesWindowStatus => {
   // Bypass solo para desarrollo local: permite probar el flujo completo de votación.
-  import.meta.env.DEV || (nowInUruguay() > VOTES_OPEN_TIMESTAMP && nowInUruguay() < VOTES_CLOSE_TIMESTAMP);
+  if (import.meta.env.DEV) return 'open';
+  const now = nowInUruguay();
+  if (now < VOTES_OPEN_TIMESTAMP) return 'upcoming';
+  if (now >= VOTES_CLOSE_TIMESTAMP) return 'closed';
+  return 'open';
+};
+
+export const IS_VOTES_OPEN = () => GET_VOTES_STATUS() === 'open';
 
 export const SITEMAP_EXCLUDED_PATHS = [
     '/admin',
