@@ -70,7 +70,12 @@ const goldParticles = [
     );
     -webkit-background-clip: text;
     background-clip: text;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
     color: transparent;
+    /* Evita que background-clip:text recorte tildes (Ñ, Á, Ó) y signos (¡) en fuentes altas como Anton */
+    padding-block: 0.24em 0.1em;
+    margin-block: -0.24em -0.1em;
     filter: drop-shadow(0 6px 24px rgba(212, 162, 76, 0.22));
   }
 
@@ -329,6 +334,295 @@ const goldParticles = [
     animation: awards-card-rise 0.5s var(--ease-out-expo) both;
   }
 
+  /* --- Telón teatral de terciopelo (SaltoAwards Premiere) --- */
+  .awards-curtain-stage {
+    perspective: 1200px;
+  }
+
+  .awards-curtain-panel {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 51.5%;
+    will-change: transform;
+    overflow: hidden;
+    background:
+      radial-gradient(
+        ellipse 115% 70% at var(--curtain-spot-x, 78%) 34%,
+        rgba(176, 36, 62, 0.48) 0%,
+        rgba(112, 16, 34, 0.25) 42%,
+        rgba(24, 4, 9, 0.92) 86%
+      ),
+      repeating-linear-gradient(
+        90deg,
+        #22040a 0px,
+        #3f0813 18px,
+        #6d1022 40px,
+        #8f1830 56px,
+        #5e0d1d 74px,
+        #2a050d 96px
+      );
+    box-shadow:
+      inset 0 -90px 110px -20px rgba(0, 0, 0, 0.85),
+      inset 0 65px 80px -20px rgba(0, 0, 0, 0.72);
+    transition:
+      transform 1.25s cubic-bezier(0.76, 0, 0.2, 1),
+      box-shadow 1.25s cubic-bezier(0.76, 0, 0.2, 1);
+  }
+
+  .awards-curtain-panel::before {
+    /* Satin specular sheen sweeping across the vertical velvet folds */
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      repeating-linear-gradient(
+        90deg,
+        rgba(0, 0, 0, 0.5) 0px,
+        rgba(255, 210, 175, 0.04) 30px,
+        rgba(255, 224, 185, 0.09) 54px,
+        rgba(0, 0, 0, 0.48) 96px
+      ),
+      linear-gradient(
+        180deg,
+        rgba(0, 0, 0, 0.52) 0%,
+        rgba(255, 232, 190, 0.04) 32%,
+        rgba(0, 0, 0, 0.24) 68%,
+        rgba(0, 0, 0, 0.75) 100%
+      );
+  }
+
+  .awards-curtain-panel::after {
+    /* Gold bullion fringe along the lower hem */
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 16px;
+    pointer-events: none;
+    background:
+      linear-gradient(180deg, #9f7328 0%, #f5e1a4 22%, #c99b44 45%, #7c561a 100%);
+    mask-image: repeating-linear-gradient(
+      90deg,
+      #000 0px,
+      #000 4px,
+      transparent 4px,
+      transparent 6px
+    );
+    -webkit-mask-image: repeating-linear-gradient(
+      90deg,
+      #000 0px,
+      #000 4px,
+      transparent 4px,
+      transparent 6px
+    );
+    border-top: 2px solid #f5e1a4;
+    box-shadow: 0 -2px 10px rgba(245, 225, 164, 0.35);
+  }
+
+  .awards-curtain-left {
+    left: 0;
+    --curtain-spot-x: 92%;
+    transform-origin: left center;
+    border-right: 2px solid rgba(229, 190, 106, 0.42);
+    box-shadow:
+      inset 0 -90px 110px -20px rgba(0, 0, 0, 0.85),
+      inset -22px 0 38px rgba(0, 0, 0, 0.6),
+      18px 0 46px rgba(0, 0, 0, 0.72);
+  }
+
+  .awards-curtain-right {
+    right: 0;
+    --curtain-spot-x: 8%;
+    transform-origin: right center;
+    border-left: 2px solid rgba(229, 190, 106, 0.42);
+    box-shadow:
+      inset 0 -90px 110px -20px rgba(0, 0, 0, 0.85),
+      inset 22px 0 38px rgba(0, 0, 0, 0.6),
+      -18px 0 46px rgba(0, 0, 0, 0.72);
+  }
+
+  .awards-curtain-left[data-state="open-wide"] {
+    transform: translateX(-104%) skewY(-1.2deg);
+    transition-duration: 1.05s;
+  }
+  .awards-curtain-right[data-state="open-wide"] {
+    transform: translateX(104%) skewY(1.2deg);
+    transition-duration: 1.05s;
+  }
+
+  .awards-curtain-left[data-state="closed"] {
+    transform: translateX(0%) skewY(0deg);
+    transition-duration: 1.05s;
+  }
+  .awards-curtain-right[data-state="closed"] {
+    transform: translateX(0%) skewY(0deg);
+    transition-duration: 1.05s;
+  }
+
+  /* When presenting the acts, curtains stay gracefully gathered along both wings */
+  .awards-curtain-left[data-state="framed"] {
+    transform: translateX(-86%) skewY(-0.8deg);
+    transition-duration: 1.35s;
+  }
+  .awards-curtain-right[data-state="framed"] {
+    transform: translateX(86%) skewY(0.8deg);
+    transition-duration: 1.35s;
+  }
+
+  .awards-curtain-panel[data-speed="fast"] {
+    transition-duration: 0.62s !important;
+  }
+
+  @media (max-width: 767px) {
+    .awards-curtain-left[data-state="framed"] {
+      transform: translateX(-92%) skewY(0deg);
+    }
+    .awards-curtain-right[data-state="framed"] {
+      transform: translateX(92%) skewY(0deg);
+    }
+  }
+
+  /* Scalloped upper pelmet / bambalina */
+  .awards-curtain-pelmet {
+    background:
+      linear-gradient(
+        180deg,
+        #1e0308 0%,
+        #4e0a16 42%,
+        #761224 76%,
+        #2b050c 100%
+      );
+    border-bottom: 2px solid rgba(229, 190, 106, 0.55);
+    box-shadow:
+      0 18px 40px rgba(0, 0, 0, 0.8),
+      inset 0 -8px 18px rgba(0, 0, 0, 0.55);
+  }
+  .awards-curtain-pelmet::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -10px;
+    height: 10px;
+    pointer-events: none;
+    background: radial-gradient(
+      circle at 50% 0%,
+      #5d0d1c 0%,
+      #34060f 70%,
+      transparent 74%
+    );
+    background-size: 46px 10px;
+    background-repeat: repeat-x;
+    filter: drop-shadow(0 2px 0 rgba(229, 190, 106, 0.45));
+  }
+
+  /* Seam bloom right as curtains meet */
+  @keyframes awards-seam-flash {
+    0% {
+      opacity: 0;
+      transform: scaleY(0.7);
+    }
+    35% {
+      opacity: 0.9;
+      transform: scaleY(1);
+    }
+    100% {
+      opacity: 0;
+      transform: scaleY(1.05);
+    }
+  }
+  .awards-curtain-seam {
+    animation: awards-seam-flash 0.9s var(--ease-out-expo) both;
+  }
+
+  /* Warm wooden-black theater stage floor glow */
+  .awards-stage-floor {
+    background:
+      radial-gradient(
+        ellipse 62% 100% at 50% 100%,
+        rgba(229, 190, 106, 0.14) 0%,
+        rgba(159, 115, 40, 0.05) 45%,
+        transparent 75%
+      );
+  }
+
+  /* Floating seeded nominee avatars */
+  @keyframes awards-avatar-drift {
+    0%,
+    100% {
+      transform: translate3d(0, 0, 0) rotate(var(--av-rot, 0deg));
+    }
+    35% {
+      transform: translate3d(var(--av-dx, 4px), calc(var(--av-amp, 12px) * -1), 0)
+        rotate(calc(var(--av-rot, 0deg) + 1.8deg));
+    }
+    70% {
+      transform: translate3d(calc(var(--av-dx, 4px) * -0.7), calc(var(--av-amp, 12px) * 0.45), 0)
+        rotate(calc(var(--av-rot, 0deg) - 1.5deg));
+    }
+  }
+  .awards-avatar-float {
+    animation: awards-avatar-drift var(--av-dur, 10s) ease-in-out infinite;
+    animation-delay: var(--av-delay, 0s);
+    will-change: transform;
+  }
+
+  @keyframes awards-avatar-twinkle {
+    0%,
+    100% {
+      box-shadow:
+        0 10px 28px -8px rgba(0, 0, 0, 0.8),
+        0 0 0 1px rgba(229, 190, 106, 0.28);
+    }
+    50% {
+      box-shadow:
+        0 12px 34px -6px rgba(0, 0, 0, 0.85),
+        0 0 22px -2px rgba(245, 225, 164, 0.42),
+        0 0 0 1px rgba(245, 225, 164, 0.72);
+    }
+  }
+  .awards-avatar-twinkle {
+    animation: awards-avatar-twinkle 4.4s ease-in-out infinite;
+    animation-delay: var(--tw-delay, 0s);
+  }
+
+  /* Slow theatrical nominee spotlight reel (Act III) */
+  @keyframes awards-reel-scroll {
+    from {
+      transform: translate3d(0, 0, 0);
+    }
+    to {
+      transform: translate3d(-50%, 0, 0);
+    }
+  }
+  .awards-reel-track {
+    animation: awards-reel-scroll 34s linear infinite;
+    will-change: transform;
+  }
+  .awards-reel-paused {
+    animation-play-state: paused !important;
+  }
+
+  /* Soft narrated subtitle entrance */
+  @keyframes awards-sub-rise {
+    0% {
+      opacity: 0;
+      transform: translateY(10px);
+      filter: blur(4px);
+    }
+    100% {
+      opacity: 1;
+      transform: translateY(0);
+      filter: blur(0);
+    }
+  }
+  .awards-sub-rise {
+    animation: awards-sub-rise 0.7s var(--ease-out-expo) both;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .awards-spotlight-beam,
     .awards-trophy-float,
@@ -338,11 +632,19 @@ const goldParticles = [
     .awards-ring-expand,
     .awards-sheen-line,
     .awards-pop-badge,
-    .awards-card-rise {
+    .awards-card-rise,
+    .awards-avatar-float,
+    .awards-avatar-twinkle,
+    .awards-reel-track,
+    .awards-sub-rise,
+    .awards-curtain-seam {
       animation: none !important;
       opacity: 1 !important;
       filter: none !important;
       transform: none !important;
+    }
+    .awards-curtain-panel {
+      transition: none !important;
     }
     .awards-trophy-stage {
       transition: none !important;

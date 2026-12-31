@@ -1,5 +1,6 @@
 ---
 import { PUBLIC_CATEGORIES } from "@/awards/Categories";
+import { NOMINEES } from "@/awards/Nominees";
 import VotesSummary from "@/components/VotesSummary.astro";
 import { VoteSystem } from "@/components/VoteSystem";
 import { IS_VOTES_OPEN, VOTES_CLOSE_TIMESTAMP } from "@/config";
@@ -29,12 +30,32 @@ if (session?.user) {
 }
 
 const votesOpen = IS_VOTES_OPEN();
+const canPreviewIntro =
+  Astro.url.searchParams.has("preview_intro") && Boolean(session?.user?.isAdmin);
 const closeDt = DateTime.fromMillis(VOTES_CLOSE_TIMESTAMP, {
   zone: "America/Montevideo",
 })
   .setLocale("es")
   .minus({ days: 1 });
 const closeLabel = closeDt.toFormat("d 'de' LLLL");
+
+// Nominados reales (solo personas, sin eventos ni categorías internas) para los avatares flotantes
+const seenNominees = new Set<string>();
+const floatingNominees = PUBLIC_CATEGORIES.filter((c) => !c.isEventsCategory).flatMap((category) =>
+  category.nominees.flatMap((n) => {
+    const key = n.id.toLowerCase();
+    if (seenNominees.has(key)) return [];
+    seenNominees.add(key);
+    const meta = Object.values(NOMINEES).find((entry) => entry.username === n.id);
+    return [
+      {
+        username: n.id,
+        displayName: meta?.displayName || n.id,
+        avatar: `/images/nominees/${(meta?.username || n.id).toLowerCase()}.webp`,
+      },
+    ];
+  })
+);
 ---
 
 <Layout title="Votación SaltoAwards" customId="awards-voting-layout" noindex>
@@ -55,7 +76,7 @@ const closeLabel = closeDt.toFormat("d 'de' LLLL");
         <span>Volver a SaltoAwards</span>
       </a>
 
-      {votesOpen && session && !votes && (
+      {(canPreviewIntro || (votesOpen && session && !votes)) && (
         <button
           id="awards-replay-intro"
           type="button"
@@ -193,7 +214,13 @@ const closeLabel = closeDt.toFormat("d 'de' LLLL");
           ) : (
             /* SUB-CASO: USUARIO LISTO PARA VOTAR (Formulario) */
             <div class="mx-auto w-full flex flex-col items-center reveal">
-              <AwardsInmersiveIntro client:only />
+              {!canPreviewIntro && (
+                <AwardsInmersiveIntro
+                  userName={session.user.name}
+                  nominees={floatingNominees}
+                  client:only
+                />
+              )}
 
               {/* El VoteSystem se encarga de su propio renderizado, le damos un contenedor limpio */}
               <VoteSystem
@@ -238,6 +265,15 @@ const closeLabel = closeDt.toFormat("d 'de' LLLL");
         )
       }
     </main>
+
+    {canPreviewIntro && session?.user && (
+      <AwardsInmersiveIntro
+        userName={session.user.name}
+        nominees={floatingNominees}
+        forceShow
+        client:only
+      />
+    )}
   </div>
 </Layout>
 

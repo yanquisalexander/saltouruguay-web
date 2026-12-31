@@ -1,5 +1,7 @@
 ---
 import { currentUserVotes } from "@/utils/awards-vote-system";
+import { VoteCountdown } from "@/components/VoteCountdown";
+import { VOTES_CLOSE_TIMESTAMP, VOTES_OPEN_TIMESTAMP, nowInUruguay } from "@/config";
 import { getSession } from "auth-astro/server";
 import { LucideTicket } from "lucide-preact";
 
@@ -8,11 +10,14 @@ const votes = session ? await currentUserVotes(session?.user?.id) : [];
 
 // Lógica corregida: Verificamos si el array tiene longitud, no solo si existe
 const hasVoted = Array.isArray(votes) && votes.length > 0;
+// Fechas reales (sin el bypass DEV de IS_VOTES_OPEN): antes de la apertura
+// el CTA muestra el contador; después del cierre, no se muestra.
+const isClosed = nowInUruguay() >= VOTES_CLOSE_TIMESTAMP;
 ---
 
 {
-  /* Solo mostramos el CTA si NO ha votado (o si no hay sesión) */
-  !hasVoted && (
+  /* Solo mostramos el CTA si NO ha votado (o si no hay sesión) y la votación no cerró */
+  !hasVoted && !isClosed && (
     <a
       href="/awards"
       class="group relative flex flex-col items-center justify-center mt-8 mx-auto w-max py-2 px-8 rounded-full transition-all duration-300
@@ -32,16 +37,12 @@ const hasVoted = Array.isArray(votes) && votes.length > 0;
         <LucideTicket class="w-4 h-4 text-yellow-500 animate-pulse" />
       </div>
 
-      <span class="font-rubik text-xs md:text-sm text-white/80 group-hover:text-white transition-colors text-center">
-        {session ? (
-          <>
-            <span class="font-bold text-white">{session?.user?.name}</span>,
-            ¡las votaciones abren pronto!
-          </>
-        ) : (
-          "¡Las votaciones abren pronto!"
-        )}
-      </span>
+      <VoteCountdown
+        client:idle
+        openTimestamp={VOTES_OPEN_TIMESTAMP}
+        closeTimestamp={VOTES_CLOSE_TIMESTAMP}
+        userName={session?.user?.name ?? null}
+      />
     </a>
   )
 }
