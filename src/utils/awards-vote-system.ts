@@ -13,7 +13,7 @@ export const VoteSchema = z.object({
     categoryId: z.string(),
 });
 
-export const VotesSchema = z.record(z.array(VoteSchema));
+export const VotesSchema = z.record(z.string(), z.array(VoteSchema));
 
 export type Vote = z.infer<typeof VoteSchema>;
 

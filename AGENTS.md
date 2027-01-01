@@ -7,7 +7,7 @@
 
 ## Stack
 
-- **Astro 6.3.3** SSR (`output: 'server'`), deployed on **Vercel**
+- **Astro 7.5.7** SSR (`output: 'server'`), deployed on **Vercel**
 - **Preact 10** via `@astrojs/preact` (`compat: true` — `react`/`react-dom` aliased to `preact/compat`)
 - **Tailwind CSS v4** via `@tailwindcss/vite` plugin (PostCSS-less, Vite-native)
 - **TypeScript** strict, `@/*` → `src/*`

@@ -70,7 +70,7 @@ export const server = {
     friends,
     sendVotes: defineAction({
         input: z.object({
-            votes: z.record(z.array(z.object({
+            votes: z.record(z.string(), z.array(z.object({
                 nomineeId: z.string(),
                 categoryId: z.string(),
             })).max(2))
