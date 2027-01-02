@@ -49,17 +49,27 @@ export interface InventoryEntry {
   item: PetItemCatalogEntry;
 }
 
+export interface PetHouseLayoutEntry {
+  slot?: string;
+  item_id: string;
+  itemId?: number;
+  position_x?: number;
+  position_y?: number;
+  rotation?: number;
+}
+
+export interface PetRoomData {
+  id: string;
+  themeId: string;
+  layout: PetHouseLayoutEntry[];
+}
+
 export interface PetHouseData {
   id: number;
   backgroundId: string;
-  layout: Array<{
-    slot?: string;
-    item_id: string;
-    itemId?: number;
-    position_x?: number;
-    position_y?: number;
-    rotation?: number;
-  }>;
+  layout: PetHouseLayoutEntry[];
+  rooms: PetRoomData[];
+  currentRoomId: string;
 }
 
 export interface PetDailyState {

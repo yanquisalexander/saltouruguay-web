@@ -2,15 +2,37 @@ import { h } from 'preact';
 import { useMemo, useState, useEffect } from 'preact/hooks';
 import type { RefObject } from 'preact';
 import { motion } from 'motion/react';
-import { LucideGift, LucideClock, LucideSparkles, LucideCoins } from 'lucide-preact';
+import {
+  LucideGift,
+  LucideClock,
+  LucideSparkles,
+  LucideCoins,
+  LucideChevronLeft,
+  LucideChevronRight,
+} from 'lucide-preact';
 import PetBlobLottie from './PetBlobLottie';
+import {
+  PetSofaIcon,
+  PetSideTableIcon,
+  PetPlantIcon,
+  PetTvIcon,
+  PetLampIcon,
+  PetBedIcon,
+  PetBathtubIcon,
+  PetMirrorIcon,
+} from './PetFurnitureIcons';
 import type { BlobMood } from '@/utils/petBlobLottie';
-import { ROOM_THEMES, getUyHour, getContextualBubble } from '@/consts/petProgression';
-import type { FloatingPopup, PetData, PetHouseData } from './types';
+import { ROOM_THEMES, PET_ROOMS, getUyHour, getContextualBubble } from '@/consts/petProgression';
+import type { FloatingPopup, PetData, PetHouseData, PetRoomData } from './types';
 
 interface PetStageProps {
   pet: PetData;
   house: PetHouseData | null;
+  room: PetRoomData;
+  roomIndex: number;
+  roomCount: number;
+  onPrevRoom: () => void;
+  onNextRoom: () => void;
   mood: BlobMood;
   isEatingDrag: boolean;
   isCleaningMode: boolean;
@@ -35,12 +57,18 @@ const STARS = [
   { x: 82, y: 38, s: 2, d: 0.6 },
 ];
 
-const FURNITURE_META: Record<string, { emoji: string; className: string; size: string }> = {
-  sofa: { emoji: '🛋️', className: 'left-[8%] sm:left-[14%] bottom-[22%]', size: 'text-5xl sm:text-6xl' },
-  table: { emoji: '🪵', className: 'left-[10%] sm:left-[16%] bottom-[20%]', size: 'text-5xl sm:text-6xl' },
-  plant: { emoji: '🪴', className: 'right-[8%] sm:right-[15%] bottom-[21%]', size: 'text-5xl sm:text-6xl' },
-  tv: { emoji: '📺', className: 'left-1/2 -translate-x-1/2 top-[22%] opacity-80', size: 'text-4xl sm:text-5xl' },
-  lamp: { emoji: '💡', className: 'right-[14%] sm:right-[22%] top-[18%]', size: 'text-4xl' },
+const FURNITURE_META: Record<
+  string,
+  { Icon: typeof PetSofaIcon; className: string; size: string }
+> = {
+  sofa: { Icon: PetSofaIcon, className: 'left-[8%] sm:left-[14%] bottom-[22%]', size: 'w-24 h-24 sm:w-28 sm:h-28' },
+  table: { Icon: PetSideTableIcon, className: 'left-[10%] sm:left-[16%] bottom-[20%]', size: 'w-24 h-24 sm:w-28 sm:h-28' },
+  plant: { Icon: PetPlantIcon, className: 'right-[8%] sm:right-[15%] bottom-[21%]', size: 'w-24 h-24 sm:w-28 sm:h-28' },
+  tv: { Icon: PetTvIcon, className: 'left-1/2 -translate-x-1/2 top-[22%] opacity-80', size: 'w-20 h-20 sm:w-24 sm:h-24' },
+  lamp: { Icon: PetLampIcon, className: 'right-[14%] sm:right-[22%] top-[18%]', size: 'w-20 h-20 sm:w-24 sm:h-24' },
+  bed: { Icon: PetBedIcon, className: 'left-[6%] sm:left-[10%] bottom-[20%]', size: 'w-28 h-28 sm:w-32 sm:h-32' },
+  bathtub: { Icon: PetBathtubIcon, className: 'left-[6%] sm:left-[10%] bottom-[20%]', size: 'w-24 h-24 sm:w-28 sm:h-28' },
+  mirror: { Icon: PetMirrorIcon, className: 'right-[10%] sm:right-[16%] top-[16%]', size: 'w-20 h-20 sm:w-24 sm:h-24' },
 };
 
 function formatCountdown(endsAt: string | Date | null): string {
@@ -59,6 +87,11 @@ function formatCountdown(endsAt: string | Date | null): string {
 export default function PetStage({
   pet,
   house,
+  room,
+  roomIndex,
+  roomCount,
+  onPrevRoom,
+  onNextRoom,
   mood,
   isEatingDrag,
   isCleaningMode,
@@ -84,23 +117,26 @@ export default function PetStage({
   }, [pet.isHospitalized, pet.hospitalRecoveryEndsAt]);
 
   const theme = useMemo(() => {
-    const id = pet.appearance.bgTheme || house?.backgroundId || 'studio';
+    const id = room.themeId || pet.appearance.bgTheme || house?.backgroundId || 'studio';
     return ROOM_THEMES.find((t) => t.id === id) || ROOM_THEMES[0];
-  }, [pet.appearance.bgTheme, house?.backgroundId]);
+  }, [room.themeId, pet.appearance.bgTheme, house?.backgroundId]);
+
+  const roomDef = PET_ROOMS.find((r) => r.id === room.id);
+  const roomLabel = roomDef ? `${roomDef.icon} ${roomDef.name}` : room.id;
 
   const hourUy = getUyHour();
   const isNight = !!pet.sleepingSince || hourUy < 6 || hourUy >= 20;
 
   const placedFurniture = useMemo(() => {
-    if (!house?.layout || !Array.isArray(house.layout)) return [];
-    return house.layout
+    if (!room.layout || !Array.isArray(room.layout)) return [];
+    return room.layout
       .map((entry) => ({
         key: `${entry.slot || ''}-${entry.item_id}`,
         id: entry.item_id,
         meta: FURNITURE_META[entry.item_id],
       }))
       .filter((x) => !!x.meta);
-  }, [house?.layout]);
+  }, [room.layout]);
 
   const bubbleText = useMemo(() => {
     return getContextualBubble({
@@ -207,15 +243,6 @@ export default function PetStage({
             </>
           )}
 
-          {/* Placed Furniture props */}
-          {placedFurniture.map((f) => (
-            <div
-              key={f.key}
-              className={`absolute ${f.meta.className} ${f.meta.size} select-none drop-shadow-[0_12px_20px_rgba(0,0,0,0.6)] transition-transform duration-500`}
-            >
-              {f.meta.emoji}
-            </div>
-          ))}
         </div>
       )}
 
@@ -237,6 +264,21 @@ export default function PetStage({
         />
       </div>
 
+      {/* Placed Furniture props: DESPUÉS del piso en el DOM, si no el piso los tapa
+          (en pantallas bajas quedaban directamente ocultos bajo la franja del piso). */}
+      {!pet.isHospitalized && placedFurniture.length > 0 && (
+        <div aria-hidden="true" className="absolute inset-0 pointer-events-none">
+          {placedFurniture.map((f) => (
+            <div
+              key={f.key}
+              className={`absolute ${f.meta.className} ${f.meta.size} select-none drop-shadow-[0_12px_20px_rgba(0,0,0,0.6)] transition-transform duration-500`}
+            >
+              <f.meta.Icon className="h-full w-full" />
+            </div>
+          ))}
+        </div>
+      )}
+
       {/* Sleeping dim overlay */}
       {pet.sleepingSince && !pet.isHospitalized && (
         <div
@@ -245,6 +287,30 @@ export default function PetStage({
         />
       )}
 
+      {/* Room label + navigation (tipo Pou) */}
+      <div className="pet-glass-soft pointer-events-none absolute left-1/2 top-2.5 z-30 -translate-x-1/2 rounded-full px-3.5 py-1.5 text-xs font-bold text-white/85">
+        {roomLabel}
+      </div>
+      <button
+        type="button"
+        onClick={onPrevRoom}
+        disabled={roomIndex <= 0}
+        aria-label="Habitación anterior"
+        className="pet-glass-soft pet-btn-tactile absolute left-2 top-1/2 z-30 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-white/85 transition-opacity hover:text-white disabled:opacity-25 sm:left-3"
+      >
+        <LucideChevronLeft size={22} />
+      </button>
+      <button
+        type="button"
+        onClick={onNextRoom}
+        disabled={roomIndex >= roomCount - 1}
+        aria-label="Habitación siguiente"
+        className="pet-glass-soft pet-btn-tactile absolute right-2 top-1/2 z-30 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-white/85 transition-opacity hover:text-white disabled:opacity-25 sm:right-3"
+      >
+        <LucideChevronRight size={22} />
+      </button>
+
+      <div key={room.id} className="pet-room-in flex max-h-full min-h-0 w-full flex-col items-center justify-center">
       {/* Speech Bubble (en hospital lo reemplaza el panel de alta: duplica el mensaje y roba altura) */}
       {!pet.isHospitalized && (
       <div className="relative z-20 mb-2 max-w-[320px] shrink-0">
@@ -434,6 +500,7 @@ export default function PetStage({
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 }

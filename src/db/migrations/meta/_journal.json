@@ -575,6 +575,20 @@
       "when": 1798861265801,
       "tag": "0081_faithful_squadron_sinister",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1798863634211,
+      "tag": "0082_tired_genesis",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1798863760421,
+      "tag": "0083_loose_morgan_stark",
+      "breakpoints": true
     }
   ]
 }

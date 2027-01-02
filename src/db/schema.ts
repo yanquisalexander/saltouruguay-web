@@ -679,7 +679,7 @@ export const NegativeVotesStreamersTable = pgTable('negative_votes_streamers', {
 
 export const RuletaLocaPhrasesTable = pgTable('ruleta_loca_phrases', {
     id: serial('id').primaryKey(),
-    phrase: text('phrase').notNull(),
+    phrase: text('phrase').notNull().unique(),
     category: varchar('category', { length: 100 }).notNull(),
     difficulty: varchar('difficulty', { enum: ['easy', 'medium', 'hard'] }).notNull().default('medium'),
     active: boolean('active').notNull().default(true),
@@ -928,8 +928,12 @@ export const PetUserInventoryTable = pgTable('pet_user_inventory', {
 export const PetHousesTable = pgTable('pet_houses', {
     id: serial('id').primaryKey(),
     ownerId: integer('owner_id').notNull().unique().references(() => UsersTable.id, { onDelete: 'cascade' }),
-    backgroundId: varchar('background_id').notNull().default('default'), // Wall/floor theme
-    layout: jsonb('layout').notNull().default([]), // Array of placed furniture items with positions
+    backgroundId: varchar('background_id').notNull().default('default'), // Wall/floor theme (mirror de la habitación actual)
+    layout: jsonb('layout').notNull().default([]), // Array of placed furniture items with positions (mirror de la habitación actual)
+    // Habitaciones estilo Pou: [{ id, themeId, layout[] }] — fuente de verdad por cuarto.
+    // Si está vacío, se normaliza perezosamente desde backgroundId/layout legacy (living).
+    rooms: jsonb('rooms').notNull().default([]),
+    currentRoomId: varchar('current_room', { length: 32 }).notNull().default('living'),
     createdAt: timestamp('created_at').notNull().default(sql`current_timestamp`),
     updatedAt: timestamp('updated_at').notNull().default(sql`current_timestamp`),
 });

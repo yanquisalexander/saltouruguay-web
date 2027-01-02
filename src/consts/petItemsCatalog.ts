@@ -35,6 +35,8 @@ export interface PetItemCatalogEntry {
   equipSlot?: 'bodyColor' | 'headphoneColor' | 'hat' | 'glasses' | 'aura' | 'bgTheme' | 'furniture';
   /** Slot fijo del escenario para muebles */
   furnitureSlot?: 'left' | 'right' | 'shelf' | 'lamp';
+  /** Habitaciones sugeridas para muebles (living/bedroom/bathroom). La tienda filtra por la actual. */
+  roomIds?: string[];
 }
 
 export const PET_ITEMS_CATALOG: PetItemCatalogEntry[] = [
@@ -187,6 +189,7 @@ export const PET_ITEMS_CATALOG: PetItemCatalogEntry[] = [
     equipSlot: 'furniture',
     furnitureSlot: 'right',
     visualKey: 'plant',
+    roomIds: ['living', 'bedroom', 'bathroom'],
   },
   {
     id: 10,
@@ -202,6 +205,7 @@ export const PET_ITEMS_CATALOG: PetItemCatalogEntry[] = [
     equipSlot: 'furniture',
     furnitureSlot: 'left',
     visualKey: 'table',
+    roomIds: ['living'],
   },
   {
     id: 11,
@@ -217,6 +221,7 @@ export const PET_ITEMS_CATALOG: PetItemCatalogEntry[] = [
     equipSlot: 'furniture',
     furnitureSlot: 'left',
     visualKey: 'sofa',
+    roomIds: ['living', 'bedroom'],
   },
   {
     id: 12,
@@ -232,6 +237,7 @@ export const PET_ITEMS_CATALOG: PetItemCatalogEntry[] = [
     equipSlot: 'furniture',
     furnitureSlot: 'shelf',
     visualKey: 'tv',
+    roomIds: ['living', 'bedroom'],
   },
   {
     id: 29,
@@ -247,6 +253,55 @@ export const PET_ITEMS_CATALOG: PetItemCatalogEntry[] = [
     equipSlot: 'furniture',
     furnitureSlot: 'lamp',
     visualKey: 'lamp',
+    roomIds: ['living', 'bedroom'],
+  },
+  {
+    id: 45,
+    name: 'Cama Violeta',
+    description: 'Para siestas legendarias en el dormitorio.',
+    category: 'furniture',
+    rarity: 'uncommon',
+    price: 180,
+    effectValue: 0,
+    isConsumable: false,
+    isAvailable: true,
+    icon: '🛏️',
+    equipSlot: 'furniture',
+    furnitureSlot: 'left',
+    visualKey: 'bed',
+    roomIds: ['bedroom'],
+  },
+  {
+    id: 46,
+    name: 'Bañera Termal',
+    description: 'Agua calentita con burbujas para el baño.',
+    category: 'furniture',
+    rarity: 'rare',
+    price: 150,
+    effectValue: 0,
+    isConsumable: false,
+    isAvailable: true,
+    icon: '🛁',
+    equipSlot: 'furniture',
+    furnitureSlot: 'left',
+    visualKey: 'bathtub',
+    roomIds: ['bathroom'],
+  },
+  {
+    id: 47,
+    name: 'Espejo Redondo',
+    description: 'Para chequear el outfit antes de salir.',
+    category: 'furniture',
+    rarity: 'common',
+    price: 90,
+    effectValue: 0,
+    isConsumable: false,
+    isAvailable: true,
+    icon: '🪞',
+    equipSlot: 'furniture',
+    furnitureSlot: 'shelf',
+    visualKey: 'mirror',
+    roomIds: ['bathroom', 'bedroom'],
   },
 
   // ── AURICULARES (Clothing slot mapeado a headphoneColor) ──

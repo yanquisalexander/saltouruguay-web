@@ -355,11 +355,11 @@ export const pet = {
   }),
 
   equipItem: defineAction({
-    input: z.object({ itemId: z.number() }),
+    input: z.object({ itemId: z.number(), roomId: z.string().optional() }),
     handler: async (input, context) => {
       const userId = await requireUserId(context);
       try {
-        return await PetService.equipItem(userId, input.itemId);
+        return await PetService.equipItem(userId, input.itemId, input.roomId);
       } catch (error: any) {
         throw new ActionError({
           code: 'BAD_REQUEST',
@@ -372,15 +372,33 @@ export const pet = {
   unequipSlot: defineAction({
     input: z.object({
       slot: z.enum(['bodyColor', 'headphoneColor', 'hat', 'glasses', 'aura', 'bgTheme']),
+      roomId: z.string().optional(),
     }),
     handler: async (input, context) => {
       const userId = await requireUserId(context);
       try {
-        return await PetService.unequipSlot(userId, input.slot);
+        return await PetService.unequipSlot(userId, input.slot, input.roomId);
       } catch (error: any) {
         throw new ActionError({
           code: 'BAD_REQUEST',
           message: error.message || 'Error al desequipar',
+        });
+      }
+    },
+  }),
+
+  setCurrentRoom: defineAction({
+    input: z.object({
+      roomId: z.string().min(1).max(32),
+    }),
+    handler: async (input, context) => {
+      const userId = await requireUserId(context);
+      try {
+        return await PetService.setCurrentRoom(userId, input.roomId);
+      } catch (error: any) {
+        throw new ActionError({
+          code: 'BAD_REQUEST',
+          message: error.message || 'No se pudo cambiar de habitación',
         });
       }
     },

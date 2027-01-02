@@ -1,3 +1,4 @@
+import { pathToFileURL } from "node:url";
 import { client } from "../client";
 import { RuletaLocaPhrasesTable } from "../schema";
 
@@ -49,26 +50,35 @@ export async function seedRuletaLocaPhrases() {
     console.log("Seeding Ruleta Loca phrases...");
 
     try {
-        // Insert all phrases
-        let count = 0;
-        for (const phrase of INITIAL_PHRASES) {
+        // Idempotent: insert only phrases that are not already in the DB.
+        // `phrase` has a unique constraint (see schema/migration 0083), so
+        // onConflictDoNothing with target is a second guard against races.
+        // Without the unique constraint the old onConflictDoNothing() never
+        // conflicted (serial id) and every migrate duplicated all phrases.
+        const existing = await client
+            .select({ phrase: RuletaLocaPhrasesTable.phrase })
+            .from(RuletaLocaPhrasesTable)
+            .execute();
+        const existingPhrases = new Set(existing.map((row) => row.phrase));
+        const missing = INITIAL_PHRASES.filter((p) => !existingPhrases.has(p.phrase));
+
+        if (missing.length > 0) {
             await client
                 .insert(RuletaLocaPhrasesTable)
-                .values(phrase)
-                .onConflictDoNothing() // Importante para no duplicar si corres el seed varias veces
+                .values(missing)
+                .onConflictDoNothing({ target: RuletaLocaPhrasesTable.phrase })
                 .execute();
-            count++;
         }
 
-        console.log(`✓ Successfully seeded/checked ${count} phrases`);
+        console.log(`✓ Successfully seeded/checked ${INITIAL_PHRASES.length} phrases (${missing.length} inserted)`);
     } catch (error) {
         console.error("Error seeding phrases:", error);
         throw error;
     }
 }
 
-// Run if called directly
-if (import.meta.url === `file://${process.argv[1]}`) {
+// Run if called directly (pathToFileURL handles Windows paths)
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
     seedRuletaLocaPhrases()
         .then(() => {
             console.log("Seed completed!");

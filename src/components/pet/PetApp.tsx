@@ -21,6 +21,7 @@ import type { BlobAppearance } from '@/utils/petBlobLottie';
 import CitrusRainGame, { type MinigameSubmitSummary } from './games/CitrusRainGame';
 import SaltoJumpGame from './games/SaltoJumpGame';
 import RitmoSaltanoGame from './games/RitmoSaltanoGame';
+import { PET_ROOMS, computeLevelFromTotalXp, DAILY_CHEST_REWARD } from '@/consts/petProgression';
 import type {
   FloatingPopup,
   InventoryEntry,
@@ -28,6 +29,7 @@ import type {
   PetData,
   PetHouseData,
   PetPersonalBests,
+  PetRoomData,
 } from './types';
 import './pet-game.css';
 
@@ -47,6 +49,7 @@ export default function PetApp({ isActivity = false }: PetAppProps = {}) {
   const [personalBests, setPersonalBests] = useState<PetPersonalBests>({ citrus: 0, jump: 0, ritmo: 0 });
   const [loading, setLoading] = useState(true);
   const [overlay, setOverlay] = useState<ActiveOverlay>('none');
+  const [currentRoomId, setCurrentRoomId] = useState<string | null>(null);
   const [performing, setPerforming] = useState<string | null>(null);
   const [showFoodTray, setShowFoodTray] = useState(false);
   const [isEatingDrag, setIsEatingDrag] = useState(false);
@@ -132,6 +135,9 @@ export default function PetApp({ isActivity = false }: PetAppProps = {}) {
         setCoins(data.coins ?? 0);
         setInventory((data.inventory as InventoryEntry[]) || []);
         setHouse((data.house as PetHouseData) || null);
+        // La habitación actual se inicializa desde el servidor una sola vez;
+        // después manda el estado local optimista (evita rebotes por loads en paralelo).
+        setCurrentRoomId((prev) => prev ?? (data.house as PetHouseData | null)?.currentRoomId ?? 'living');
         setDaily((data.daily as PetDailyState) || null);
         setPersonalBests((data.personalBests as PetPersonalBests) || { citrus: 0, jump: 0, ritmo: 0 });
       }
@@ -173,6 +179,34 @@ export default function PetApp({ isActivity = false }: PetAppProps = {}) {
     ? 'enfermo'
     : tempMood || getBaseMood();
 
+  // ── Optimistic UI ──────────────────────────────────────────────────────────
+  // Snapshot -> cambio local inmediato -> reconciliación con la respuesta del
+  // server (newStats/xpResult/missions ya vienen en la respuesta, sin refetch).
+  // Si el server rechaza, se restaura el snapshot.
+  const clampStat = (v: number) => Math.max(0, Math.min(100, Math.round(v)));
+
+  const applyServerProgress = (data: any) => {
+    if (!data) return;
+    setPet((p) => {
+      if (!p) return p;
+      const next = { ...p };
+      if (data.newStats) next.currentStats = data.newStats;
+      if (typeof data.careStreak === 'number') next.careStreak = data.careStreak;
+      if (data.xpResult && typeof data.xpResult.totalXp === 'number') {
+        const lvl = computeLevelFromTotalXp(data.xpResult.totalXp);
+        next.xp = data.xpResult.totalXp;
+        next.level = lvl.level;
+        next.xpInLevel = lvl.xpInLevel;
+        next.xpForNext = lvl.xpForNext;
+        next.xpProgressPct = lvl.progressPct;
+      }
+      return next;
+    });
+    if (Array.isArray(data.missions)) {
+      setDaily((d) => (d ? { ...d, missions: data.missions } : d));
+    }
+  };
+
   // Actions
   const handlePetTap = async () => {
     if (!pet || pet.isHospitalized) return;
@@ -185,30 +219,40 @@ export default function PetApp({ isActivity = false }: PetAppProps = {}) {
     addPopup('💜', '#ff4f8b', 50, 28);
     sfx(STREAMER_WARS_SOUNDS.CUTE_NOTIFICATION, 0.25);
 
+    const snapshot = pet;
+    setPet((p) =>
+      p ? { ...p, currentStats: { ...p.currentStats, happiness: clampStat(p.currentStats.happiness + 8) } } : p
+    );
+
     try {
       const { data } = await actions.pet.petInteraction();
       if (data?.rewarded) {
         addPopup('+8 Ánimo', '#b4cd02', 42, 34);
         handleXpResult(data.xpResult);
-        if (data.newStats) {
-          setPet((p) => (p ? { ...p, currentStats: data.newStats, careStreak: data.careStreak ?? p.careStreak } : p));
-        }
-        if (data.missions) {
-          setDaily((d) => (d ? { ...d, missions: data.missions } : d));
-        }
+        applyServerProgress(data);
+      } else {
+        // En cooldown: revertir el optimistic
+        setPet(snapshot);
       }
     } catch {
-      // ignore soft interaction error
+      setPet(snapshot);
     }
   };
 
   const handleClaimDailyGift = async () => {
     if (!pet || !pet.hasDailyGift) return;
+    const petSnapshot = pet;
+    const coinsSnapshot = coins;
+    const expectedCoins = 20 + Math.min(50, (pet.careStreak ?? 0) * 5);
+    setCoins((c) => c + expectedCoins);
+    setPet((p) => (p ? { ...p, hasDailyGift: false } : p));
     try {
       setPerforming('gift');
       const { data, error } = await actions.pet.claimDailyGift();
       if (error) throw new Error(error.message);
       if (data?.success) {
+        // Ajustar por si el cálculo de monedas difirió (racha en el server)
+        setCoins((c) => c - expectedCoins + data.coins);
         flashMood('festejo', 3000);
         sfx(STREAMER_WARS_SOUNDS.RULETA_LOCA_GANAR, 0.45);
         confetti({
@@ -226,6 +270,8 @@ export default function PetApp({ isActivity = false }: PetAppProps = {}) {
         await loadOverview(false);
       }
     } catch (err: any) {
+      setPet(petSnapshot);
+      setCoins(coinsSnapshot);
       petToast.error(err.message || 'No se pudo reclamar el regalo');
     } finally {
       setPerforming(null);
@@ -234,19 +280,44 @@ export default function PetApp({ isActivity = false }: PetAppProps = {}) {
 
   const handleFeed = async (itemId: number) => {
     if (!pet || performing) return;
+    const petSnapshot = pet;
+    const inventorySnapshot = inventory;
+    const entry = inventory.find((i) => i.itemId === itemId);
+    const item = entry?.item;
+    // Optimistic: stats + descuento del inventario al instante
+    if (entry && item) {
+      setInventory((prev) =>
+        prev.map((e) => (e.itemId === itemId ? { ...e, quantity: e.quantity - 1 } : e)).filter((e) => e.quantity > 0)
+      );
+      setPet((p) =>
+        p
+          ? {
+              ...p,
+              currentStats: {
+                hunger: clampStat(p.currentStats.hunger + item.effectValue),
+                energy: clampStat(p.currentStats.energy + (item.energyBonus || 0)),
+                hygiene: p.currentStats.hygiene,
+                happiness: clampStat(p.currentStats.happiness + (item.happinessBonus || 6)),
+              },
+            }
+          : p
+      );
+    }
     try {
       setPerforming('feed');
       flashMood('comiendo', 2200);
       sfx(STREAMER_WARS_SOUNDS.PET_EAT, 0.5);
+      addPopup(`+Hambre`, '#fb923c', 45, 28);
       const { data, error } = await actions.pet.feedPet({ itemId });
       if (error) throw new Error(error.message);
       if (data?.success) {
-        addPopup(`+Hambre`, '#fb923c', 45, 28);
         handleXpResult(data.xpResult);
+        applyServerProgress(data);
         petToast.success(`¡${pet.name} disfrutó su ${data.itemName}!`, '😋');
-        await loadOverview(false);
       }
     } catch (err: any) {
+      setPet(petSnapshot);
+      setInventory(inventorySnapshot);
       petToast.error(err.message || 'No se pudo alimentar');
     } finally {
       setPerforming(null);
@@ -297,19 +368,34 @@ export default function PetApp({ isActivity = false }: PetAppProps = {}) {
   const completeCleaning = async () => {
     setIsCleaningMode(false);
     setCleaningProgress(0);
+    const petSnapshot = pet;
+    // Optimistic: el baño ya terminó en pantalla, aplicar stats al instante
+    setPet((p) =>
+      p
+        ? {
+            ...p,
+            currentStats: {
+              ...p.currentStats,
+              hygiene: clampStat(p.currentStats.hygiene + 40),
+              happiness: clampStat(p.currentStats.happiness + 12),
+            },
+          }
+        : p
+    );
     try {
       setPerforming('clean');
       flashMood('festejo', 2200);
       sfx(STREAMER_WARS_SOUNDS.PET_SHOWER, 0.45);
+      addPopup('+40 Higiene', '#7dd3fc', 44, 30);
       const { data, error } = await actions.pet.cleanPet();
       if (error) throw new Error(error.message);
       if (data?.success) {
-        addPopup('+40 Higiene', '#7dd3fc', 44, 30);
         handleXpResult(data.xpResult);
+        applyServerProgress(data);
         petToast.success(`¡${pet?.name} quedó reluciente!`, '✨');
-        await loadOverview(false);
       }
     } catch (err: any) {
+      if (petSnapshot) setPet(petSnapshot);
       petToast.error(err.message || 'No se pudo completar el baño');
     } finally {
       setPerforming(null);
@@ -321,27 +407,32 @@ export default function PetApp({ isActivity = false }: PetAppProps = {}) {
     if (!pet || performing) return;
     setShowFoodTray(false);
     setIsCleaningMode(false);
+    const petSnapshot = pet;
+    const goingToSleep = !pet.sleepingSince;
+    // Optimistic: dormir/despertar se refleja al instante
+    setPet((p) => (p ? { ...p, sleepingSince: goingToSleep ? new Date().toISOString() : null } : p));
     try {
       setPerforming('sleep');
-      if (pet.sleepingSince) {
+      if (!goingToSleep) {
         const { data, error } = await actions.pet.wakePet();
         if (error) throw new Error(error.message);
         if (data?.success) {
           sfx(STREAMER_WARS_SOUNDS.PET_AWAKE, 0.45);
           flashMood('saludo', 2200);
+          applyServerProgress(data);
           petToast.success(`¡Buenos días, ${pet.name}!`, '☀️');
-          await loadOverview(false);
         }
       } else {
         const { data, error } = await actions.pet.putPetToSleep();
         if (error) throw new Error(error.message);
         if (data?.success) {
           sfx(STREAMER_WARS_SOUNDS.PET_SLEEP, 0.35);
+          applyServerProgress(data);
           petToast.info(`${pet.name} se fue a dormir. Recupera +32 energía/h.`, '💤');
-          await loadOverview(false);
         }
       }
     } catch (err: any) {
+      setPet(petSnapshot);
       petToast.error(err.message || 'Error al cambiar estado de sueño');
     } finally {
       setPerforming(null);
@@ -349,11 +440,36 @@ export default function PetApp({ isActivity = false }: PetAppProps = {}) {
   };
 
   const handleDischarge = async (mode: 'free' | 'instant') => {
+    const petSnapshot = pet;
+    const coinsSnapshot = coins;
+    // Optimistic: alta inmediata con los stats restaurados que aplica el server
+    const restored =
+      mode === 'instant'
+        ? { hunger: 75, energy: 80, hygiene: 80, happiness: 75 }
+        : { hunger: 60, energy: 70, hygiene: 65, happiness: 60 };
+    setPet((p) =>
+      p
+        ? {
+            ...p,
+            currentStats: restored,
+            isHospitalized: false,
+            hospitalizedAt: null,
+            hospitalRecoveryEndsAt: null,
+            hospitalReason: null,
+            hospitalReadyToDischarge: false,
+            sleepingSince: null,
+          }
+        : p
+    );
+    if (mode === 'instant' && pet) {
+      setCoins((c) => Math.max(0, c - pet.hospitalDischargeCost));
+    }
     try {
       setDischarging(true);
       const { data, error } = await actions.pet.dischargeFromHospital({ mode });
       if (error) throw new Error(error.message);
       if (data?.success) {
+        applyServerProgress(data);
         flashMood('festejo', 3200);
         sfx(STREAMER_WARS_SOUNDS.RULETA_LOCA_GANAR, 0.45);
         confetti({
@@ -364,9 +480,10 @@ export default function PetApp({ isActivity = false }: PetAppProps = {}) {
         });
         petToast.success(`¡${pet?.name} recibió el alta y ya está de vuelta en casa!`, '🏥');
         handleXpResult(data.xpResult);
-        await loadOverview(false);
       }
     } catch (err: any) {
+      if (petSnapshot) setPet(petSnapshot);
+      setCoins(coinsSnapshot);
       petToast.error(err.message || 'No se pudo dar el alta');
     } finally {
       setDischarging(false);
@@ -390,17 +507,32 @@ export default function PetApp({ isActivity = false }: PetAppProps = {}) {
   };
 
   const handleClaimMission = async (missionId: string) => {
+    const mission = daily?.missions.find((m) => m.id === missionId);
+    const dailySnapshot = daily;
+    const coinsSnapshot = coins;
+    const expectedCoins = mission?.rewardCoins ?? 0;
+    // Optimistic: cobrar al instante (monedas + misión marcada)
+    if (mission) {
+      setCoins((c) => c + expectedCoins);
+      setDaily((d) =>
+        d ? { ...d, missions: d.missions.map((m) => (m.id === missionId ? { ...m, claimed: true } : m)) } : d
+      );
+    }
     try {
       setClaimingMissionId(missionId);
       const { data, error } = await actions.pet.claimMission({ missionId });
       if (error) throw new Error(error.message);
       if (data?.success) {
+        setCoins((c) => c - expectedCoins + data.coins);
         sfx(STREAMER_WARS_SOUNDS.SIMON_SAYS_CORRECT, 0.45);
         petToast.reward(`Misión completada: +${data.coins} SC`, '🎯');
         handleXpResult(data.xpResult);
-        await loadOverview(false);
+        applyServerProgress(data);
+        void loadOverview(false);
       }
     } catch (err: any) {
+      setDaily(dailySnapshot);
+      setCoins(coinsSnapshot);
       petToast.error(err.message || 'No se pudo cobrar la misión');
     } finally {
       setClaimingMissionId(null);
@@ -408,11 +540,18 @@ export default function PetApp({ isActivity = false }: PetAppProps = {}) {
   };
 
   const handleClaimChest = async () => {
+    const dailySnapshot = daily;
+    const coinsSnapshot = coins;
+    const expectedCoins = DAILY_CHEST_REWARD.coins;
+    // Optimistic: monedas + cofre marcado al instante (el alimento bonus se sincroniza en background)
+    setCoins((c) => c + expectedCoins);
+    setDaily((d) => (d ? { ...d, chestClaimed: true } : d));
     try {
       setClaimingChest(true);
       const { data, error } = await actions.pet.claimDailyChest();
       if (error) throw new Error(error.message);
       if (data?.success) {
+        setCoins((c) => c - expectedCoins + data.coins);
         sfx(STREAMER_WARS_SOUNDS.RULETA_LOCA_GANAR, 0.5);
         confetti({
           particleCount: 95,
@@ -425,9 +564,12 @@ export default function PetApp({ isActivity = false }: PetAppProps = {}) {
           '🏆'
         );
         handleXpResult(data.xpResult);
-        await loadOverview(false);
+        applyServerProgress(data);
+        void loadOverview(false);
       }
     } catch (err: any) {
+      setDaily(dailySnapshot);
+      setCoins(coinsSnapshot);
       petToast.error(err.message || 'No se pudo abrir el cofre');
     } finally {
       setClaimingChest(false);
@@ -510,6 +652,40 @@ export default function PetApp({ isActivity = false }: PetAppProps = {}) {
       (daily.missions.every((m) => m.progress >= m.target) && !daily.chestClaimed ? 1 : 0)
     : 0;
 
+  const rooms: PetRoomData[] =
+    house?.rooms && house.rooms.length > 0
+      ? house.rooms
+      : PET_ROOMS.map((def) => ({
+          id: def.id,
+          themeId:
+            def.id === 'living' && house?.backgroundId && house.backgroundId !== 'default'
+              ? house.backgroundId
+              : def.defaultThemeId,
+          layout: def.id === 'living' ? (house?.layout ?? []) : [],
+        }));
+  const roomIndex = Math.max(
+    0,
+    rooms.findIndex((r) => r.id === (currentRoomId ?? house?.currentRoomId ?? 'living'))
+  );
+  const currentRoom = rooms[roomIndex] || rooms[0];
+
+  const handleRoomChange = (nextIndex: number) => {
+    const clamped = Math.max(0, Math.min(nextIndex, rooms.length - 1));
+    const nextRoom = rooms[clamped];
+    if (!nextRoom || nextRoom.id === currentRoom.id) return;
+    const previousRoomId = currentRoom.id;
+    setCurrentRoomId(nextRoom.id);
+    void actions.pet
+      .setCurrentRoom({ roomId: nextRoom.id })
+      .then(({ error }) => {
+        if (error) {
+          petToast.error(error.message || 'No se pudo cambiar de habitación');
+          setCurrentRoomId(previousRoomId);
+        }
+      })
+      .catch(() => setCurrentRoomId(previousRoomId));
+  };
+
   return (
     <div className="pet-game-shell h-dvh w-full flex flex-col relative overflow-hidden">
       <PetHUD
@@ -523,6 +699,11 @@ export default function PetApp({ isActivity = false }: PetAppProps = {}) {
       <PetStage
         pet={pet}
         house={house}
+        room={currentRoom}
+        roomIndex={roomIndex}
+        roomCount={rooms.length}
+        onPrevRoom={() => handleRoomChange(roomIndex - 1)}
+        onNextRoom={() => handleRoomChange(roomIndex + 1)}
         mood={currentMood}
         isEatingDrag={isEatingDrag}
         isCleaningMode={isCleaningMode}
@@ -588,6 +769,9 @@ export default function PetApp({ isActivity = false }: PetAppProps = {}) {
           muted={muted}
           onRefresh={() => loadOverview(false)}
           onBalanceChange={setCoins}
+          onInventoryChange={setInventory}
+          onPetAppearanceChange={(appearance) => setPet((p) => (p ? { ...p, appearance } : p))}
+          onHouseChange={setHouse}
           onClose={() => setOverlay('none')}
         />
       )}

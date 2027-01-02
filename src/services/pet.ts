@@ -25,6 +25,8 @@ import {
   generateDailyMissions,
   getLevelUpCoinReward,
   getUyDateKey,
+  PET_ROOMS,
+  isPetRoomId,
   type PetDailyMission,
   type PetMissionType,
 } from '@/consts/petProgression';
@@ -55,6 +57,12 @@ export interface PetStats {
   energy: number;
   hygiene: number;
   happiness: number;
+}
+
+export interface PetHouseRoom {
+  id: string;
+  themeId: string;
+  layout: any[];
 }
 
 export interface XpGainResult {
@@ -1382,7 +1390,7 @@ export class PetService {
   /**
    * Equipar / alternar un cosmético o fondo temático sobre el Blob o su cuarto.
    */
-  static async equipItem(userId: number, itemId: number) {
+  static async equipItem(userId: number, itemId: number, roomId?: string) {
     const item = PET_ITEMS_CATALOG.find((i) => i.id === itemId);
     if (!item) throw new Error('Ítem no encontrado en el catálogo');
 
@@ -1404,7 +1412,12 @@ export class PetService {
 
     if (item.equipSlot === 'furniture' && item.furnitureSlot && item.visualKey) {
       const house = await this.getPetHouse(userId);
-      const currentLayout = Array.isArray(house?.layout) ? [...(house!.layout as any[])] : [];
+      const rooms = house
+        ? house.rooms.map((r) => ({ ...r, layout: [...r.layout] }))
+        : PET_ROOMS.map((def) => ({ id: def.id, themeId: def.defaultThemeId, layout: [] as any[] }));
+      const targetRoomId = isPetRoomId(roomId) ? roomId : (house?.currentRoomId ?? 'living');
+      const room = rooms.find((r) => r.id === targetRoomId) || rooms[0];
+      const currentLayout = room.layout;
       const existingIdx = currentLayout.findIndex((entry) => entry.slot === item.furnitureSlot);
       const isSame = existingIdx >= 0 && currentLayout[existingIdx].item_id === item.visualKey;
 
@@ -1431,19 +1444,18 @@ export class PetService {
       }
 
       if (house) {
-        await db
-          .update(PetHousesTable)
-          .set({ layout: currentLayout, updatedAt: sql`current_timestamp` })
-          .where(eq(PetHousesTable.ownerId, userId));
+        await this.persistHouseRooms(userId, rooms, house.currentRoomId);
       } else {
         await db.insert(PetHousesTable).values({
           ownerId: userId,
-          backgroundId: 'studio',
-          layout: currentLayout,
+          backgroundId: room.themeId,
+          layout: rooms[0].layout,
+          rooms,
+          currentRoomId: targetRoomId,
         });
       }
 
-      return { success: true, layout: currentLayout };
+      return { success: true, layout: currentLayout, rooms };
     }
 
     const current = resolveBlobAppearance(pet.appearance);
@@ -1467,18 +1479,26 @@ export class PetService {
         break;
       case 'bgTheme':
         if (item.visualKey) {
-          next.bgTheme = item.visualKey;
-          await db
-            .insert(PetHousesTable)
-            .values({
+          const house = await this.getPetHouse(userId);
+          const rooms = house
+            ? house.rooms.map((r) => ({ ...r, layout: [...r.layout] }))
+            : PET_ROOMS.map((def) => ({ id: def.id, themeId: def.defaultThemeId, layout: [] as any[] }));
+          const currentRoomId = house?.currentRoomId ?? 'living';
+          const targetRoom = rooms.find((r) => r.id === (isPetRoomId(roomId) ? roomId : currentRoomId)) || rooms[0];
+          targetRoom.themeId = item.visualKey;
+          // La apariencia sigue al tema de la habitación actual (compat con lecturas legacy)
+          next.bgTheme = (rooms.find((r) => r.id === currentRoomId) || targetRoom).themeId;
+          if (house) {
+            await this.persistHouseRooms(userId, rooms, currentRoomId);
+          } else {
+            await db.insert(PetHousesTable).values({
               ownerId: userId,
-              backgroundId: item.visualKey,
-              layout: [],
-            })
-            .onConflictDoUpdate({
-              target: [PetHousesTable.ownerId],
-              set: { backgroundId: item.visualKey, updatedAt: sql`current_timestamp` },
+              backgroundId: next.bgTheme,
+              layout: rooms[0].layout,
+              rooms,
+              currentRoomId,
             });
+          }
         }
         break;
       default:
@@ -1501,7 +1521,8 @@ export class PetService {
    */
   static async unequipSlot(
     userId: number,
-    slot: 'bodyColor' | 'headphoneColor' | 'hat' | 'glasses' | 'aura' | 'bgTheme'
+    slot: 'bodyColor' | 'headphoneColor' | 'hat' | 'glasses' | 'aura' | 'bgTheme',
+    roomId?: string
   ) {
     const pet = await db.query.PetsTable.findFirst({
       where: eq(PetsTable.ownerId, userId),
@@ -1523,18 +1544,26 @@ export class PetService {
     } else if (slot === 'aura') {
       next.aura = 'none';
     } else if (slot === 'bgTheme') {
-      next.bgTheme = 'studio';
-      await db
-        .insert(PetHousesTable)
-        .values({
+      const house = await this.getPetHouse(userId);
+      const rooms = house
+        ? house.rooms.map((r) => ({ ...r, layout: [...r.layout] }))
+        : PET_ROOMS.map((def) => ({ id: def.id, themeId: def.defaultThemeId, layout: [] as any[] }));
+      const currentRoomId = house?.currentRoomId ?? 'living';
+      const targetRoom = rooms.find((r) => r.id === (isPetRoomId(roomId) ? roomId : currentRoomId)) || rooms[0];
+      targetRoom.themeId =
+        PET_ROOMS.find((def) => def.id === targetRoom.id)?.defaultThemeId ?? 'studio';
+      next.bgTheme = (rooms.find((r) => r.id === currentRoomId) || targetRoom).themeId;
+      if (house) {
+        await this.persistHouseRooms(userId, rooms, currentRoomId);
+      } else {
+        await db.insert(PetHousesTable).values({
           ownerId: userId,
-          backgroundId: 'studio',
-          layout: [],
-        })
-        .onConflictDoUpdate({
-          target: [PetHousesTable.ownerId],
-          set: { backgroundId: 'studio', updatedAt: sql`current_timestamp` },
+          backgroundId: next.bgTheme,
+          layout: rooms[0].layout,
+          rooms,
+          currentRoomId,
         });
+      }
     }
 
     await db
@@ -1579,7 +1608,108 @@ export class PetService {
     const house = await db.query.PetHousesTable.findFirst({
       where: eq(PetHousesTable.ownerId, userId),
     });
-    return house || null;
+    if (!house) return null;
+    return {
+      ...house,
+      rooms: this.normalizeRooms(house),
+      currentRoomId: isPetRoomId(house.currentRoomId) ? house.currentRoomId : 'living',
+    };
+  }
+
+  /**
+   * Normaliza las habitaciones: usa las persistidas si existen; si no, construye
+   * las default migrando el fondo/layout legacy a la habitación principal.
+   */
+  private static normalizeRooms(house: {
+    rooms?: unknown;
+    backgroundId?: string | null;
+    layout?: unknown;
+  }): PetHouseRoom[] {
+    const stored = Array.isArray(house.rooms) ? (house.rooms as any[]) : [];
+    const byId = new Map<string, any>();
+    for (const entry of stored) {
+      if (entry && typeof entry === 'object' && typeof entry.id === 'string') {
+        byId.set(entry.id, entry);
+      }
+    }
+
+    return PET_ROOMS.map((def) => {
+      const saved = byId.get(def.id);
+      if (saved) {
+        return {
+          id: def.id,
+          themeId: typeof saved.themeId === 'string' && saved.themeId ? saved.themeId : def.defaultThemeId,
+          layout: Array.isArray(saved.layout) ? saved.layout : [],
+        };
+      }
+      if (def.id === 'living') {
+        return {
+          id: def.id,
+          themeId:
+            house.backgroundId && house.backgroundId !== 'default'
+              ? house.backgroundId
+              : def.defaultThemeId,
+          layout: Array.isArray(house.layout) ? house.layout : [],
+        };
+      }
+      return { id: def.id, themeId: def.defaultThemeId, layout: [] };
+    });
+  }
+
+  /** Persiste habitaciones + habitación actual, espejando fondo/layout legacy a la actual. */
+  private static async persistHouseRooms(userId: number, rooms: PetHouseRoom[], currentRoomId: string) {
+    const current = rooms.find((r) => r.id === currentRoomId) || rooms[0];
+    await db
+      .update(PetHousesTable)
+      .set({
+        rooms,
+        currentRoomId: current.id,
+        backgroundId: current.themeId,
+        layout: current.layout,
+        updatedAt: sql`current_timestamp`,
+      })
+      .where(eq(PetHousesTable.ownerId, userId));
+  }
+
+  /**
+   * Cambiar la habitación actual del Blob (navegación tipo Pou).
+   */
+  static async setCurrentRoom(userId: number, roomId: string) {
+    if (!isPetRoomId(roomId)) throw new Error('Habitación no encontrada');
+
+    const house = await this.getPetHouse(userId);
+    const rooms = house
+      ? house.rooms
+      : PET_ROOMS.map((def) => ({ id: def.id, themeId: def.defaultThemeId, layout: [] as any[] }));
+
+    if (house) {
+      await this.persistHouseRooms(userId, rooms, roomId);
+    } else {
+      const room = rooms.find((r) => r.id === roomId) || rooms[0];
+      await db.insert(PetHousesTable).values({
+        ownerId: userId,
+        backgroundId: room.themeId,
+        layout: room.layout,
+        rooms,
+        currentRoomId: roomId,
+      });
+    }
+
+    // La apariencia sigue al tema de la habitación actual (compat con lecturas legacy)
+    const pet = await db.query.PetsTable.findFirst({
+      where: eq(PetsTable.ownerId, userId),
+    });
+    if (pet) {
+      const room = rooms.find((r) => r.id === roomId) || rooms[0];
+      const next = resolveBlobAppearance(pet.appearance);
+      next.bgTheme = room.themeId;
+      await db
+        .update(PetsTable)
+        .set({ appearance: next, updatedAt: sql`current_timestamp` })
+        .where(eq(PetsTable.ownerId, userId));
+    }
+
+    return { success: true, currentRoomId: roomId };
   }
 
   /**
@@ -1588,21 +1718,20 @@ export class PetService {
   static async updateHouseLayout(
     userId: number,
     layout: Array<{ item_id: string; position_x: number; position_y: number; rotation: number }>,
-    backgroundId?: string
+    backgroundId?: string,
+    roomId?: string
   ) {
-    const house = await db.query.PetHousesTable.findFirst({
-      where: eq(PetHousesTable.ownerId, userId),
-    });
+    const house = await this.getPetHouse(userId);
     if (!house) throw new Error('Pet house not found');
 
-    const updateData: { layout: typeof layout; backgroundId?: string; updatedAt: any } = {
-      layout,
-      updatedAt: sql`current_timestamp`,
-    };
-    if (backgroundId) updateData.backgroundId = backgroundId;
+    const rooms = house.rooms.map((r) => ({ ...r, layout: [...r.layout] }));
+    const targetId = isPetRoomId(roomId) ? roomId : house.currentRoomId;
+    const room = rooms.find((r) => r.id === targetId) || rooms[0];
+    room.layout = layout as any[];
+    if (backgroundId) room.themeId = backgroundId;
 
-    await db.update(PetHousesTable).set(updateData).where(eq(PetHousesTable.ownerId, userId));
-    return { success: true };
+    await this.persistHouseRooms(userId, rooms, house.currentRoomId);
+    return { success: true, rooms };
   }
 
   /**

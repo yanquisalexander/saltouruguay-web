@@ -11,10 +11,11 @@ import {
   LucideRotateCcw,
 } from 'lucide-preact';
 import { PET_ITEMS_CATALOG, type PetItemCatalogEntry, type PetItemRarity } from '@/consts/petItemsCatalog';
-import { ROOM_THEMES } from '@/consts/petProgression';
+import { ROOM_THEMES, PET_ROOMS } from '@/consts/petProgression';
 import { petToast } from '@/utils/petToast';
 import { playSound, STREAMER_WARS_SOUNDS } from '@/consts/Sounds';
 import PetBlobLottie from './PetBlobLottie';
+import { DEFAULT_BLOB_APPEARANCE } from '@/utils/petBlobLottie';
 import type { InventoryEntry, PetData, PetHouseData } from './types';
 
 interface PetStoreProps {
@@ -26,6 +27,10 @@ interface PetStoreProps {
   onRefresh: () => Promise<void>;
   onBalanceChange: (newBalance: number) => void;
   onClose: () => void;
+  /** Optimistic updates (si están, se aplican al instante y se hace rollback si el server rechaza). */
+  onInventoryChange?: (inventory: InventoryEntry[]) => void;
+  onPetAppearanceChange?: (appearance: PetData['appearance']) => void;
+  onHouseChange?: (house: PetHouseData) => void;
 }
 
 const CATEGORIES: Array<{ id: string; label: string; icon: string }> = [
@@ -57,6 +62,9 @@ export default function PetStore({
   onRefresh,
   onBalanceChange,
   onClose,
+  onInventoryChange,
+  onPetAppearanceChange,
+  onHouseChange,
 }: PetStoreProps) {
   const [tab, setTab] = useState<'store' | 'wardrobe'>('store');
   const [category, setCategory] = useState<string>('all');
@@ -71,13 +79,20 @@ export default function PetStore({
     return map;
   }, [inventory]);
 
+  const currentRoom = useMemo(() => {
+    if (!house) return null;
+    return house.rooms?.find((r) => r.id === house.currentRoomId) || house.rooms?.[0] || null;
+  }, [house]);
+
+  const currentRoomName = PET_ROOMS.find((r) => r.id === (house?.currentRoomId || 'living'))?.name || 'Living';
+
   const placedFurnitureKeys = useMemo(() => {
     const set = new Set<string>();
-    for (const entry of house?.layout || []) {
+    for (const entry of currentRoom?.layout || house?.layout || []) {
       if (entry.item_id) set.add(entry.item_id);
     }
     return set;
-  }, [house?.layout]);
+  }, [currentRoom, house?.layout]);
 
   const isEquipped = (item: PetItemCatalogEntry): boolean => {
     if (!item.visualKey) return false;
@@ -93,7 +108,7 @@ export default function PetStore({
       case 'aura':
         return pet.appearance.aura === item.visualKey;
       case 'bgTheme':
-        return (pet.appearance.bgTheme || house?.backgroundId || 'studio') === item.visualKey;
+        return (currentRoom?.themeId || pet.appearance.bgTheme || house?.backgroundId || 'studio') === item.visualKey;
       case 'furniture':
         return placedFurnitureKeys.has(item.visualKey);
       default:
@@ -126,14 +141,37 @@ export default function PetStore({
         if ((inventoryMap.get(item.id) || 0) <= 0) return false;
       }
       if (category !== 'all' && item.category !== category) return false;
+      // Apartado de muebles contextual: en la tienda se filtran por habitación actual.
+      // (En el armario se muestran todos los que tenés, equipables en cualquier cuarto.)
+      if (
+        tab === 'store' &&
+        category === 'furniture' &&
+        item.category === 'furniture' &&
+        item.roomIds &&
+        !item.roomIds.includes(house?.currentRoomId || 'living')
+      ) {
+        return false;
+      }
       return true;
     }).sort((a, b) => a.price - b.price);
-  }, [tab, category, inventoryMap]);
+  }, [tab, category, inventoryMap, house?.currentRoomId]);
 
   const handleBuy = async (item: PetItemCatalogEntry) => {
     if (coins < item.price) {
       petToast.error(`Te faltan ${item.price - coins} SC para comprar ${item.name}.`);
       return;
+    }
+    const coinsSnapshot = coins;
+    const inventorySnapshot = inventory;
+    const alreadyOwned = inventory.some((i) => i.itemId === item.id && i.quantity > 0);
+    // Optimistic: descuento + alta en inventario al instante
+    onBalanceChange(Math.max(0, coins - item.price));
+    if (onInventoryChange && !(alreadyOwned && !item.isConsumable)) {
+      onInventoryChange(
+        alreadyOwned
+          ? inventory.map((i) => (i.itemId === item.id ? { ...i, quantity: i.quantity + 1 } : i))
+          : [...inventory, { itemId: item.id, quantity: 1, item }]
+      );
     }
     try {
       setBusyId(item.id);
@@ -143,9 +181,11 @@ export default function PetStore({
         if (typeof data.newBalance === 'number') onBalanceChange(data.newBalance);
         if (!muted) playSound({ sound: STREAMER_WARS_SOUNDS.PET_ITEM_PURCHASE, volume: 0.45 });
         petToast.reward(`¡Compraste ${item.name}!`, item.icon);
-        await onRefresh();
+        if (!onInventoryChange) await onRefresh();
       }
     } catch (err: any) {
+      onBalanceChange(coinsSnapshot);
+      onInventoryChange?.(inventorySnapshot);
       petToast.error(err.message || 'Error al comprar');
     } finally {
       setBusyId(null);
@@ -153,20 +193,79 @@ export default function PetStore({
   };
 
   const handleEquip = async (item: PetItemCatalogEntry) => {
+    const wasEquipped = isEquipped(item);
+    const appearanceSnapshot = pet.appearance;
+    const houseSnapshot = house;
+    const hasOptimisticHandler = !!(onPetAppearanceChange || onHouseChange);
+
+    // Optimistic: aplicar localmente lo mismo que hace el server
+    if (item.equipSlot === 'furniture' && item.furnitureSlot && item.visualKey && house && onHouseChange) {
+      const rooms = (house.rooms || []).map((r) => ({ ...r, layout: [...r.layout] }));
+      const room = rooms.find((r) => r.id === house.currentRoomId) || rooms[0];
+      if (room) {
+        const idx = room.layout.findIndex((e) => e.slot === item.furnitureSlot);
+        const entry = {
+          slot: item.furnitureSlot,
+          item_id: item.visualKey,
+          itemId: item.id,
+          position_x: 0,
+          position_y: 0,
+          rotation: 0,
+        };
+        if (wasEquipped && idx >= 0 && room.layout[idx].item_id === item.visualKey) {
+          room.layout.splice(idx, 1);
+        } else if (idx >= 0) {
+          room.layout[idx] = entry;
+        } else {
+          room.layout.push(entry);
+        }
+        onHouseChange({ ...house, rooms, layout: room.layout, backgroundId: room.themeId });
+      }
+    } else if (item.equipSlot && item.visualKey && onPetAppearanceChange) {
+      const next = { ...pet.appearance };
+      if (item.equipSlot === 'bodyColor') next.bodyColor = item.visualKey;
+      else if (item.equipSlot === 'headphoneColor') next.headphoneColor = item.visualKey;
+      else if (item.equipSlot === 'hat') next.hat = (wasEquipped ? 'none' : item.visualKey) as any;
+      else if (item.equipSlot === 'glasses') next.glasses = (wasEquipped ? 'none' : item.visualKey) as any;
+      else if (item.equipSlot === 'aura') next.aura = (wasEquipped ? 'none' : item.visualKey) as any;
+      else if (item.equipSlot === 'bgTheme') {
+        next.bgTheme = item.visualKey;
+        if (house && onHouseChange) {
+          const rooms = (house.rooms || []).map((r) => ({ ...r, layout: [...r.layout] }));
+          const room = rooms.find((r) => r.id === house.currentRoomId) || rooms[0];
+          if (room) {
+            room.themeId = item.visualKey;
+            onHouseChange({ ...house, rooms, backgroundId: room.themeId, layout: room.layout });
+          }
+        }
+      }
+      onPetAppearanceChange(next as PetData['appearance']);
+    }
+
     try {
       setBusyId(item.id);
-      const { data, error } = await actions.pet.equipItem({ itemId: item.id });
+      const { data, error } = await actions.pet.equipItem({ itemId: item.id, roomId: house?.currentRoomId });
       if (error) throw new Error(error.message);
       if (data?.success) {
+        // Reconciliar con lo que devuelve el server (sin refetch completo)
+        if ((data as any).appearance) {
+          onPetAppearanceChange?.((data as any).appearance);
+        }
+        if ((data as any).rooms && houseSnapshot) {
+          const rooms = (data as any).rooms;
+          const room = rooms.find((r: any) => r.id === houseSnapshot.currentRoomId) || rooms[0];
+          if (room) {
+            onHouseChange?.({ ...houseSnapshot, rooms, layout: room.layout, backgroundId: room.themeId });
+          }
+        }
         if (!muted) playSound({ sound: STREAMER_WARS_SOUNDS.SIMON_SAYS_CORRECT, volume: 0.35 });
-        petToast.success(
-          isEquipped(item) ? `Quitaste ${item.name}` : `Equipaste ${item.name}`,
-          item.icon
-        );
+        petToast.success(wasEquipped ? `Quitaste ${item.name}` : `Equipaste ${item.name}`, item.icon);
         setPreviewItem(null);
-        await onRefresh();
+        if (!hasOptimisticHandler) await onRefresh();
       }
     } catch (err: any) {
+      onPetAppearanceChange?.(appearanceSnapshot);
+      if (houseSnapshot) onHouseChange?.(houseSnapshot);
       petToast.error(err.message || 'Error al equipar');
     } finally {
       setBusyId(null);
@@ -177,13 +276,50 @@ export default function PetStore({
     slot: 'bodyColor' | 'headphoneColor' | 'hat' | 'glasses' | 'aura' | 'bgTheme',
     label: string
   ) => {
+    const appearanceSnapshot = pet.appearance;
+    const houseSnapshot = house;
+    const hasOptimisticHandler = !!(onPetAppearanceChange || onHouseChange);
+
+    // Optimistic: reset local al valor por defecto del slot
+    if (onPetAppearanceChange) {
+      const next = { ...pet.appearance };
+      if (slot === 'bodyColor') {
+        next.bodyColor = DEFAULT_BLOB_APPEARANCE.bodyColor;
+        next.footColor = DEFAULT_BLOB_APPEARANCE.footColor;
+      } else if (slot === 'headphoneColor') {
+        next.headphoneColor = DEFAULT_BLOB_APPEARANCE.headphoneColor;
+      } else if (slot === 'hat') next.hat = 'none' as any;
+      else if (slot === 'glasses') next.glasses = 'none' as any;
+      else if (slot === 'aura') next.aura = 'none' as any;
+      else if (slot === 'bgTheme' && house) {
+        const room = house.rooms?.find((r) => r.id === house.currentRoomId) || house.rooms?.[0];
+        const defaultTheme =
+          PET_ROOMS.find((def) => def.id === (house.currentRoomId || 'living'))?.defaultThemeId || 'studio';
+        next.bgTheme = room && house.currentRoomId === room.id ? defaultTheme : next.bgTheme;
+        if (room && onHouseChange) {
+          const rooms = (house.rooms || []).map((r) => ({ ...r, layout: [...r.layout] }));
+          const target = rooms.find((r) => r.id === room.id);
+          if (target) {
+            target.themeId = defaultTheme;
+            onHouseChange({ ...house, rooms, backgroundId: target.themeId, layout: target.layout });
+          }
+        }
+      }
+      onPetAppearanceChange(next as PetData['appearance']);
+    }
+
     try {
-      const { error } = await actions.pet.unequipSlot({ slot });
+      const { data, error } = await actions.pet.unequipSlot({ slot, roomId: house?.currentRoomId });
       if (error) throw new Error(error.message);
+      if ((data as any)?.appearance) {
+        onPetAppearanceChange?.((data as any).appearance);
+      }
       petToast.info(`${label} restaurado al estilo clásico`);
       setPreviewItem(null);
-      await onRefresh();
+      if (!hasOptimisticHandler) await onRefresh();
     } catch (err: any) {
+      onPetAppearanceChange?.(appearanceSnapshot);
+      if (houseSnapshot) onHouseChange?.(houseSnapshot);
       petToast.error(err.message || 'No se pudo restaurar');
     }
   };
@@ -197,6 +333,12 @@ export default function PetStore({
             <h2 className="pet-font-display font-bold text-xl sm:text-2xl text-white">
               Tienda & Armario
             </h2>
+            <span
+              className="hidden sm:inline-flex items-center rounded-full bg-white/8 border border-white/10 px-2.5 py-1 text-[11px] font-semibold text-white/60"
+              title="Los muebles y fondos se equipan en la habitación actual"
+            >
+              🏠 {currentRoomName}
+            </span>
             <div className="flex bg-white/8 rounded-2xl p-1 border border-white/10">
               <button
                 type="button"
@@ -319,6 +461,13 @@ export default function PetStore({
                 </button>
               ))}
             </div>
+
+            {category === 'furniture' && (
+              <div className="shrink-0 px-4 pt-2.5 text-[11px] font-medium text-white/45">
+                🛋️ Muebles para el {currentRoomName} — se equipan en esta habitación. Cambiá de cuarto desde el
+                escenario para ver los otros.
+              </div>
+            )}
 
             {/* Grid */}
             <div className="flex-1 overflow-y-auto pet-scroll p-4">

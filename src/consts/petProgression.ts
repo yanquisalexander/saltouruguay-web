@@ -228,6 +228,24 @@ export const ROOM_THEMES: RoomTheme[] = [
   },
 ];
 
+export interface PetRoomDefinition {
+  id: string;
+  name: string;
+  icon: string;
+  defaultThemeId: string;
+}
+
+/** Habitaciones de la casa (estilo Pou). Cada una tiene su tema y su layout propios. */
+export const PET_ROOMS: PetRoomDefinition[] = [
+  { id: 'living', name: 'Living', icon: '🛋️', defaultThemeId: 'studio' },
+  { id: 'bedroom', name: 'Dormitorio', icon: '🛏️', defaultThemeId: 'stream' },
+  { id: 'bathroom', name: 'Baño', icon: '🛁', defaultThemeId: 'termas' },
+];
+
+export function isPetRoomId(id: string | null | undefined): id is string {
+  return !!id && PET_ROOMS.some((r) => r.id === id);
+}
+
 export const BLOB_BODY_PRESETS = [
   { id: 'violet', name: 'Violeta', color: '#9146ff', foot: '#6d28d9' },
   { id: 'lime', name: 'Lima', color: '#84cc16', foot: '#4d7c0f' },

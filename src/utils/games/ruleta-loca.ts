@@ -35,18 +35,19 @@ export function spinWheel(): WheelSegment {
  * Get a random phrase from the database
  */
 export async function getRandomPhrase() {
-    const phrases = await client
+    const [phrase] = await client
         .select()
         .from(RuletaLocaPhrasesTable)
         .where(eq(RuletaLocaPhrasesTable.active, true))
+        .orderBy(sql`random()`)
+        .limit(1)
         .execute();
 
-    if (phrases.length === 0) {
+    if (!phrase) {
         throw new Error("No hay frases disponibles");
     }
 
-    const randomIndex = Math.floor(Math.random() * phrases.length);
-    return phrases[randomIndex];
+    return phrase;
 }
 
 /**
