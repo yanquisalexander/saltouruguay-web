@@ -14,9 +14,19 @@ interface DiscordActivityBootstrapProps {
  * 1) SDK ready + authorize (code)  2) code -> cookie de sesión (/services/discord/activity-session)
  * 3) a /comunidad/mascota — o al diálogo de Discord no vinculado si falta el linkeo.
  */
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error(`${label} no respondió en ${ms / 1000}s`)), ms)
+    ),
+  ]);
+}
+
 export default function DiscordActivityBootstrap({ clientId, siteUrl }: DiscordActivityBootstrapProps) {
   const [status, setStatus] = useState('Conectando con Discord…');
   const [error, setError] = useState(false);
+  const [debugInfo, setDebugInfo] = useState<string[]>([]);
   const sdkRef = useRef<DiscordSDK | null>(null);
 
   useEffect(() => {
@@ -28,7 +38,9 @@ export default function DiscordActivityBootstrap({ clientId, siteUrl }: DiscordA
 
         const sdk = new DiscordSDK(clientId);
         sdkRef.current = sdk;
-        await sdk.ready();
+        // Sin timeout, ready() espera para siempre si el handshake no tiene respuesta
+        // (client_id distinto al de la activity lanzada, o la URL abierta fuera de Discord).
+        await withTimeout(sdk.ready(), 8000, 'ready()');
 
         setStatus('Autorizando tu cuenta de Discord…');
         const { code } = await sdk.commands.authorize({
@@ -55,7 +67,16 @@ export default function DiscordActivityBootstrap({ clientId, siteUrl }: DiscordA
         if (!cancelled) window.location.href = '/comunidad/mascota';
       } catch (e) {
         console.error('[DiscordActivityBootstrap]', e);
-        if (!cancelled) setError(true);
+        if (!cancelled) {
+          const params = new URLSearchParams(window.location.search);
+          setDebugInfo([
+            e instanceof Error ? e.message : String(e),
+            `client_id=${clientId ?? '(sin configurar)'}`,
+            `host=${window.location.host} path=${window.location.pathname}`,
+            `frame_id=${params.has('frame_id')} instance_id=${params.has('instance_id')} platform=${params.get('platform') ?? '—'}`,
+          ]);
+          setError(true);
+        }
       }
     })();
 
@@ -98,6 +119,11 @@ export default function DiscordActivityBootstrap({ clientId, siteUrl }: DiscordA
           >
             Abrir en el navegador
           </button>
+          {debugInfo.length > 0 && (
+            <pre className="max-w-md whitespace-pre-wrap break-all text-left text-[11px] leading-relaxed text-white/40">
+              {debugInfo.join('\n')}
+            </pre>
+          )}
         </>
       )}
     </div>
