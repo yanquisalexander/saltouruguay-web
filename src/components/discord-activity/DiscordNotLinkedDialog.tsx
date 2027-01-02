@@ -14,6 +14,9 @@ interface DiscordNotLinkedDialogProps {
  * navegador externo vía SDK (openExternalLink), no dentro del iframe.
  */
 export default function DiscordNotLinkedDialog({ clientId, siteUrl }: DiscordNotLinkedDialogProps) {
+  // Preservar frame_id/instance_id/platform para que el reintento pueda correr el SDK.
+  const retryHref = `/services/discord/mascota${typeof window !== 'undefined' ? window.location.search : ''}`;
+
   const openLinking = async () => {
     const url = `${siteUrl}/auth/discord`;
     try {
@@ -62,7 +65,7 @@ export default function DiscordNotLinkedDialog({ clientId, siteUrl }: DiscordNot
             </button>
 
             <a
-              href="/services/discord/mascota"
+              href={retryHref}
               class="mt-4 inline-block text-xs text-white/40 underline underline-offset-2 transition-colors hover:text-white/70"
             >
               Ya lo vinculé, intentar de nuevo

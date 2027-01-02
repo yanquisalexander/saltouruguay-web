@@ -38,6 +38,23 @@ export default function DiscordActivityBootstrap({ clientId, siteUrl }: DiscordA
 
         const sdk = new DiscordSDK(clientId);
         sdkRef.current = sdk;
+
+        // El SDK manda el handshake con targetOrigin = document.referrer. Como llegamos
+        // a esta página tras una navegación interna (home -> bootstrap, o el reintento
+        // desde el diálogo), el referrer es nuestra propia URL proxied y el handshake
+        // se descarta en silencio: ready() nunca resuelve. Si el referrer es nuestro
+        // mismo origen, reenviamos el handshake con '*' (el fallback que el propio SDK
+        // usa cuando no hay referrer).
+        let referrerOrigin = '';
+        try {
+          referrerOrigin = document.referrer ? new URL(document.referrer).origin : '';
+        } catch {}
+        if (referrerOrigin && referrerOrigin === window.location.origin) {
+          const sdkInternals = sdk as unknown as { sourceOrigin: string; handshake(): void };
+          sdkInternals.sourceOrigin = '*';
+          sdkInternals.handshake();
+        }
+
         // Sin timeout, ready() espera para siempre si el handshake no tiene respuesta
         // (client_id distinto al de la activity lanzada, o la URL abierta fuera de Discord).
         await withTimeout(sdk.ready(), 8000, 'ready()');
@@ -58,7 +75,8 @@ export default function DiscordActivityBootstrap({ clientId, siteUrl }: DiscordA
         const sessionData = await sessionRes.json().catch(() => ({}));
         if (!sessionRes.ok) {
           if (sessionData?.error === 'discord_account_not_linked') {
-            if (!cancelled) window.location.href = '/services/discord/no-vinculado';
+            // Preservar frame_id/instance_id/platform: el reintento los necesita para el SDK.
+            if (!cancelled) window.location.href = '/services/discord/no-vinculado' + window.location.search;
             return;
           }
           throw new Error(`activity-session respondió ${sessionRes.status}: ${sessionData?.error ?? 'error'}`);
