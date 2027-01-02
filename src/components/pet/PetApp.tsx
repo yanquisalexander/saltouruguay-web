@@ -21,6 +21,8 @@ import type { BlobAppearance } from '@/utils/petBlobLottie';
 import CitrusRainGame, { type MinigameSubmitSummary } from './games/CitrusRainGame';
 import SaltoJumpGame from './games/SaltoJumpGame';
 import RitmoSaltanoGame from './games/RitmoSaltanoGame';
+import SimonSaltanoGame from './games/SimonSaltanoGame';
+import PetDuoGame from './games/PetDuoGame';
 import { PET_ROOMS, computeLevelFromTotalXp, DAILY_CHEST_REWARD } from '@/consts/petProgression';
 import type {
   FloatingPopup,
@@ -33,7 +35,16 @@ import type {
 } from './types';
 import './pet-game.css';
 
-type ActiveOverlay = 'none' | 'store' | 'arcade' | 'missions' | 'game-citrus' | 'game-jump' | 'game-ritmo';
+type ActiveOverlay =
+  | 'none'
+  | 'store'
+  | 'arcade'
+  | 'missions'
+  | 'game-citrus'
+  | 'game-jump'
+  | 'game-ritmo'
+  | 'game-simon'
+  | 'duo';
 
 interface PetAppProps {
   /** True cuando la página se sirve dentro de la Discord Activity (cookie puente válida). */
@@ -46,10 +57,18 @@ export default function PetApp({ isActivity = false }: PetAppProps = {}) {
   const [inventory, setInventory] = useState<InventoryEntry[]>([]);
   const [house, setHouse] = useState<PetHouseData | null>(null);
   const [daily, setDaily] = useState<PetDailyState | null>(null);
-  const [personalBests, setPersonalBests] = useState<PetPersonalBests>({ citrus: 0, jump: 0, ritmo: 0 });
+  const [personalBests, setPersonalBests] = useState<PetPersonalBests>({ citrus: 0, jump: 0, ritmo: 0, simon: 0 });
   const [loading, setLoading] = useState(true);
   const [overlay, setOverlay] = useState<ActiveOverlay>('none');
   const [currentRoomId, setCurrentRoomId] = useState<string | null>(null);
+  // Sala del duelo: la guarda el bootstrap de la Discord Activity (sessionStorage)
+  const [activityInstanceId] = useState<string | null>(() => {
+    try {
+      return window.sessionStorage.getItem('sus_activity_instance');
+    } catch {
+      return null;
+    }
+  });
   const [performing, setPerforming] = useState<string | null>(null);
   const [showFoodTray, setShowFoodTray] = useState(false);
   const [isEatingDrag, setIsEatingDrag] = useState(false);
@@ -139,7 +158,7 @@ export default function PetApp({ isActivity = false }: PetAppProps = {}) {
         // después manda el estado local optimista (evita rebotes por loads en paralelo).
         setCurrentRoomId((prev) => prev ?? (data.house as PetHouseData | null)?.currentRoomId ?? 'living');
         setDaily((data.daily as PetDailyState) || null);
-        setPersonalBests((data.personalBests as PetPersonalBests) || { citrus: 0, jump: 0, ritmo: 0 });
+        setPersonalBests((data.personalBests as PetPersonalBests) || { citrus: 0, jump: 0, ritmo: 0, simon: 0 });
       }
     } catch (err: any) {
       console.error('Error loading pet overview:', err);
@@ -794,6 +813,9 @@ export default function PetApp({ isActivity = false }: PetAppProps = {}) {
           daily={daily}
           personalBests={personalBests}
           onSelectGame={(game) => setOverlay(`game-${game}` as ActiveOverlay)}
+          onPlayDuo={
+            isActivity && activityInstanceId ? () => setOverlay('duo') : undefined
+          }
           onClose={() => setOverlay('none')}
         />
       )}
@@ -825,6 +847,25 @@ export default function PetApp({ isActivity = false }: PetAppProps = {}) {
           personalBest={personalBests.ritmo}
           muted={muted}
           onFinishRun={handleFinishGame('ritmo')}
+          onClose={() => setOverlay('none')}
+        />
+      )}
+
+      {overlay === 'game-simon' && (
+        <SimonSaltanoGame
+          appearance={pet.appearance}
+          personalBest={personalBests.simon}
+          muted={muted}
+          onFinishRun={handleFinishGame('simon')}
+          onClose={() => setOverlay('none')}
+        />
+      )}
+
+      {overlay === 'duo' && activityInstanceId && (
+        <PetDuoGame
+          instanceId={activityInstanceId}
+          appearance={pet.appearance}
+          muted={muted}
           onClose={() => setOverlay('none')}
         />
       )}

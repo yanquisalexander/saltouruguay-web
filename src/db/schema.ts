@@ -948,6 +948,24 @@ export const PetMinigameScoresTable = pgTable('pet_minigame_scores', {
     playedAt: timestamp('played_at').notNull().default(sql`current_timestamp`),
 });
 
+// Duelo de a dos para la Discord Activity (Piedra, Papel o Tijera).
+// Una partida activa por instance_id de Discord; el estado vive acá y Pusher solo notifica cambios.
+export const PetDuoMatchesTable = pgTable('pet_duo_matches', {
+    id: serial('id').primaryKey(),
+    instanceId: varchar('instance_id', { length: 64 }).notNull(),
+    player1Id: integer('player1_id').notNull().references(() => UsersTable.id, { onDelete: 'cascade' }),
+    player2Id: integer('player2_id').references(() => UsersTable.id, { onDelete: 'cascade' }),
+    player1Choice: varchar('player1_choice', { length: 16 }),
+    player2Choice: varchar('player2_choice', { length: 16 }),
+    player1Score: integer('player1_score').notNull().default(0),
+    player2Score: integer('player2_score').notNull().default(0),
+    round: integer('round').notNull().default(1),
+    status: varchar('status', { length: 16 }).notNull().default('waiting'), // waiting | playing | finished
+    winnerId: integer('winner_id').references(() => UsersTable.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at').notNull().default(sql`current_timestamp`),
+    updatedAt: timestamp('updated_at').notNull().default(sql`current_timestamp`),
+});
+
 // Pet Relations
 export const petsRelations = relations(PetsTable, ({ one }) => ({
     owner: one(UsersTable, {

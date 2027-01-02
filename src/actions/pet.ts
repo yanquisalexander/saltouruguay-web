@@ -174,7 +174,7 @@ export const pet = {
 
   submitMinigameScore: defineAction({
     input: z.object({
-      gameName: z.enum(['citrus', 'jump', 'ritmo']),
+      gameName: z.enum(['citrus', 'jump', 'ritmo', 'simon']),
       score: z.number().min(0).max(50000),
       durationMs: z.number().min(0).optional(),
     }),
@@ -193,7 +193,7 @@ export const pet = {
 
   getMinigameLeaderboard: defineAction({
     input: z.object({
-      gameName: z.enum(['citrus', 'jump', 'ritmo']),
+      gameName: z.enum(['citrus', 'jump', 'ritmo', 'simon']),
     }),
     handler: async (input, context) => {
       await requireUserId(context);
@@ -382,6 +382,58 @@ export const pet = {
         throw new ActionError({
           code: 'BAD_REQUEST',
           message: error.message || 'Error al desequipar',
+        });
+      }
+    },
+  }),
+
+  joinDuo: defineAction({
+    input: z.object({
+      instanceId: z.string().min(1).max(64),
+    }),
+    handler: async (input, context) => {
+      const userId = await requireUserId(context);
+      try {
+        return await PetService.joinDuoMatch(userId, input.instanceId);
+      } catch (error: any) {
+        throw new ActionError({
+          code: 'BAD_REQUEST',
+          message: error.message || 'No se pudo entrar al duelo',
+        });
+      }
+    },
+  }),
+
+  submitDuoChoice: defineAction({
+    input: z.object({
+      instanceId: z.string().min(1).max(64),
+      choice: z.enum(['rock', 'paper', 'scissors']),
+    }),
+    handler: async (input, context) => {
+      const userId = await requireUserId(context);
+      try {
+        return await PetService.submitDuoChoice(userId, input.instanceId, input.choice);
+      } catch (error: any) {
+        throw new ActionError({
+          code: 'BAD_REQUEST',
+          message: error.message || 'No se pudo registrar tu elección',
+        });
+      }
+    },
+  }),
+
+  getDuoState: defineAction({
+    input: z.object({
+      instanceId: z.string().min(1).max(64),
+    }),
+    handler: async (input, context) => {
+      const userId = await requireUserId(context);
+      try {
+        return await PetService.getDuoState(userId, input.instanceId);
+      } catch (error: any) {
+        throw new ActionError({
+          code: 'BAD_REQUEST',
+          message: error.message || 'No se pudo cargar el duelo',
         });
       }
     },

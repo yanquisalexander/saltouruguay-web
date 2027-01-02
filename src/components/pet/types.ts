@@ -84,6 +84,7 @@ export interface PetPersonalBests {
   citrus: number;
   jump: number;
   ritmo: number;
+  simon: number;
 }
 
 export interface FloatingPopup {

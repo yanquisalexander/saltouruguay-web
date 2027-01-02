@@ -39,6 +39,12 @@ export default function DiscordActivityBootstrap({ clientId, siteUrl }: DiscordA
         const sdk = new DiscordSDK(clientId);
         sdkRef.current = sdk;
 
+        // Guardar la instancia de Discord: es la sala del duelo de a dos (Pusher).
+        try {
+          const instanceId = new URLSearchParams(window.location.search).get('instance_id');
+          if (instanceId) window.sessionStorage.setItem('sus_activity_instance', instanceId);
+        } catch {}
+
         // El SDK manda el handshake con targetOrigin = document.referrer. Como llegamos
         // a esta página tras una navegación interna (home -> bootstrap, o el reintento
         // desde el diálogo), el referrer es nuestra propia URL proxied y el handshake

@@ -84,6 +84,7 @@ export type PetMissionType =
   | 'clean'
   | 'pet'
   | 'game_citrus'
+  | 'game_simon'
   | 'game_jump'
   | 'game_ritmo'
   | 'any_game';
@@ -105,6 +106,7 @@ const MISSION_POOL: Array<Omit<PetDailyMission, 'progress' | 'claimed'>> = [
   { id: 'clean_1', type: 'clean', label: 'Dale un baño espumoso', icon: '🧼', target: 1, rewardCoins: 20, rewardXp: 25 },
   { id: 'pet_2', type: 'pet', label: 'Hacé 2 mimos a tu Blob', icon: '💜', target: 2, rewardCoins: 15, rewardXp: 20 },
   { id: 'citrus_1', type: 'game_citrus', label: 'Jugá una partida de Lluvia Cítrica', icon: '🍊', target: 1, rewardCoins: 25, rewardXp: 35 },
+  { id: 'simon_1', type: 'game_simon', label: 'Jugá una partida de Simón Saltano', icon: '🧠', target: 1, rewardCoins: 25, rewardXp: 35 },
   { id: 'jump_1', type: 'game_jump', label: 'Jugá una partida de Salto Jump', icon: '🏃', target: 1, rewardCoins: 25, rewardXp: 35 },
   { id: 'ritmo_1', type: 'game_ritmo', label: 'Completá una partida de Ritmo Saltano', icon: '🎧', target: 1, rewardCoins: 30, rewardXp: 40 },
   { id: 'any_game_2', type: 'any_game', label: 'Jugá 2 minijuegos hoy', icon: '🎮', target: 2, rewardCoins: 35, rewardXp: 45 },
@@ -132,7 +134,7 @@ function simpleHash(str: string): number {
 export function generateDailyMissions(userId: number, dateKey: string): PetDailyMission[] {
   const seed = simpleHash(`${userId}:${dateKey}`);
   const carePool = MISSION_POOL.filter((m) => ['feed', 'clean', 'pet'].includes(m.type));
-  const gamePool = MISSION_POOL.filter((m) => ['game_citrus', 'game_jump', 'game_ritmo', 'any_game'].includes(m.type));
+  const gamePool = MISSION_POOL.filter((m) => ['game_citrus', 'game_jump', 'game_ritmo', 'game_simon', 'any_game'].includes(m.type));
 
   const firstCare = carePool[seed % carePool.length];
   const remainingCare = carePool.filter((m) => m.id !== firstCare.id);

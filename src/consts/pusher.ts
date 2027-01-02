@@ -161,6 +161,14 @@ export const PUSHER_EVENTS_RULETA = {
   GAME_STALEMATE: 'game:stalemate',
 } as const;
 
+export const PUSHER_CHANNELS_DUO = {
+  MATCH: (instanceId: string) => `presence-duo-${instanceId}`,
+} as const;
+
+export const PUSHER_EVENTS_DUO = {
+  MATCH_UPDATED: 'duo:match-updated',
+} as const;
+
 export const PUSHER_CHANNELS_CONGA = {
   ROOM: (roomCode: string) => `presence-conga-${roomCode}`,
 } as const;

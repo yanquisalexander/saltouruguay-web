@@ -9,6 +9,8 @@ interface PetArcadeModalProps {
   daily: PetDailyState | null;
   personalBests: PetPersonalBests;
   onSelectGame: (game: PetGameName) => void;
+  /** Duelo de a dos: solo disponible dentro de la Discord Activity. */
+  onPlayDuo?: () => void;
   onClose: () => void;
 }
 
@@ -46,7 +48,16 @@ const GAMES: Array<{
     subtitle: 'Seguí la secuencia musical con tus auriculares lima.',
     accent: '#b4cd02',
     shadow: '#7e9100',
-    badge: 'NUEVO · Audio',
+    badge: 'Audio',
+  },
+  {
+    id: 'simon',
+    title: 'Simón Saltano',
+    emoji: '🧠',
+    subtitle: 'Memoria visual: repetí la secuencia de colores, ¡cada ronda suma un paso!',
+    accent: '#7dd3fc',
+    shadow: '#0369a1',
+    badge: 'NUEVO · Memoria',
   },
 ];
 
@@ -54,6 +65,7 @@ export default function PetArcadeModal({
   daily,
   personalBests,
   onSelectGame,
+  onPlayDuo,
   onClose,
 }: PetArcadeModalProps) {
   const [leaderboardGame, setLeaderboardGame] = useState<PetGameName | null>(null);
@@ -217,6 +229,33 @@ export default function PetArcadeModal({
           </div>
         ) : (
           <div className="space-y-3 overflow-y-auto pet-scroll pr-1 relative z-10">
+            {onPlayDuo && (
+              <div className="rounded-3xl p-4 bg-[#ff4f8b]/10 hover:bg-[#ff4f8b]/15 border border-[#ff4f8b]/35 flex items-center gap-3.5 transition-colors">
+                <div className="w-15 h-15 rounded-2xl flex items-center justify-center text-3xl shrink-0 shadow-lg bg-[#ff4f8b]/25">
+                  👥
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="pet-font-display font-bold text-lg text-white leading-tight">Duelo Saltano</h3>
+                    <span className="text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#ff4f8b]/20 text-[#ff8fb5]">
+                      Solo Discord · 2P
+                    </span>
+                  </div>
+                  <p className="text-xs text-white/60 mt-0.5 leading-snug">
+                    Piedra, papel o tijera contra alguien de tu canal de voz. ¡Primero a 3!
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={onPlayDuo}
+                  className="pet-btn-tactile w-12 h-12 rounded-2xl flex items-center justify-center shrink-0"
+                  style={{ background: '#ff4f8b', color: '#ffffff', boxShadow: '0 4px 0 #be123c' }}
+                  aria-label="Jugar duelo de a dos"
+                >
+                  <LucidePlay size={20} fill="currentColor" />
+                </button>
+              </div>
+            )}
             {GAMES.map((game) => {
               const best = personalBests[game.id] || 0;
               return (

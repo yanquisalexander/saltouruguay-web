@@ -5,9 +5,12 @@ import {
   PetHousesTable,
   PetMinigameScoresTable,
   PetDailyProgressTable,
+  PetDuoMatchesTable,
   UsersTable,
 } from '@/db/schema';
-import { eq, and, desc, isNull, sql } from 'drizzle-orm';
+import { eq, and, desc, inArray, isNull, sql } from 'drizzle-orm';
+import { pusher } from '@/utils/pusher';
+import { PUSHER_CHANNELS_DUO, PUSHER_EVENTS_DUO } from '@/consts/pusher';
 import { BancoSaltanoService } from './banco-saltano';
 import {
   PET_ITEMS_CATALOG,
@@ -50,7 +53,7 @@ const SLEEP_DECAY_MULTIPLIER = 0.45; // Stats decay 55% slower while sleeping
 const MAX_STAT = 100;
 const MIN_STAT = 0;
 
-export type PetGameName = 'citrus' | 'jump' | 'ritmo';
+export type PetGameName = 'citrus' | 'jump' | 'ritmo' | 'simon';
 
 export interface PetStats {
   hunger: number;
@@ -504,7 +507,7 @@ export class PetService {
         inventory: [],
         house: null,
         daily: null,
-        personalBests: { citrus: 0, jump: 0, ritmo: 0 },
+        personalBests: { citrus: 0, jump: 0, ritmo: 0, simon: 0 },
       };
     }
 
@@ -522,9 +525,9 @@ export class PetService {
         .groupBy(PetMinigameScoresTable.gameName),
     ]);
 
-    const personalBests: Record<PetGameName, number> = { citrus: 0, jump: 0, ritmo: 0 };
+    const personalBests: Record<PetGameName, number> = { citrus: 0, jump: 0, ritmo: 0, simon: 0 };
     for (const row of scores) {
-      if (row.gameName === 'citrus' || row.gameName === 'jump' || row.gameName === 'ritmo') {
+      if (row.gameName === 'citrus' || row.gameName === 'jump' || row.gameName === 'ritmo' || row.gameName === 'simon') {
         personalBests[row.gameName] = Number(row.maxScore) || 0;
       }
     }
@@ -981,6 +984,7 @@ export class PetService {
       citrus: 5000,
       jump: 12000,
       ritmo: 500,
+      simon: 6000,
     };
     const score = Math.min(rawScore, maxAllowedByGame[gameName]);
 
@@ -1005,6 +1009,8 @@ export class PetService {
       estimatedCoins = Math.floor(score / 18);
     } else if (gameName === 'ritmo') {
       estimatedCoins = score * 7;
+    } else if (gameName === 'simon') {
+      estimatedCoins = Math.floor(score / 80);
     }
 
     // Penalización si la duración reportada es sospechosamente baja
@@ -1079,6 +1085,7 @@ export class PetService {
     if (gameName === 'citrus') missionTypes.push('game_citrus');
     if (gameName === 'jump') missionTypes.push('game_jump');
     if (gameName === 'ritmo') missionTypes.push('game_ritmo');
+    if (gameName === 'simon') missionTypes.push('game_simon');
 
     const xpEarned = Math.min(50, 12 + Math.floor(coinsEarned / 2) + (isNewRecord ? 10 : 0));
 
@@ -1732,6 +1739,177 @@ export class PetService {
 
     await this.persistHouseRooms(userId, rooms, house.currentRoomId);
     return { success: true, rooms };
+  }
+
+  // ── Duelo de a dos (Piedra, Papel o Tijera) — exclusivo Discord Activity ──
+  // Sala = instance_id de Discord. Estado autoritativo en DB; Pusher solo notifica
+  // cambios y cada cliente refetchea su estado (con elecciones enmascaradas).
+
+  private static validateDuoInstanceId(instanceId: string): string {
+    const clean = (instanceId || '').trim();
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(clean)) throw new Error('Sala de duelo inválida');
+    return clean;
+  }
+
+  private static async findActiveDuoMatch(instanceId: string) {
+    const rows = await db
+      .select()
+      .from(PetDuoMatchesTable)
+      .where(
+        and(
+          eq(PetDuoMatchesTable.instanceId, instanceId),
+          inArray(PetDuoMatchesTable.status, ['waiting', 'playing'])
+        )
+      )
+      .orderBy(desc(PetDuoMatchesTable.id))
+      .limit(1);
+    return rows[0] || null;
+  }
+
+  private static async buildDuoState(match: typeof PetDuoMatchesTable.$inferSelect, currentUserId: number) {
+    const bothPicked = !!match.player1Choice && !!match.player2Choice;
+    const ids = [match.player1Id, match.player2Id].filter((id): id is number => !!id);
+    const users = ids.length
+      ? await db.select().from(UsersTable).where(inArray(UsersTable.id, ids))
+      : [];
+    const userById = new Map(users.map((u) => [u.id, u]));
+
+    const playerView = (userId: number | null, score: number, choice: string | null) => {
+      if (!userId) return null;
+      const u = userById.get(userId);
+      return {
+        userId,
+        name: u?.displayName || u?.username || 'Jugador',
+        avatar: u?.avatar ?? null,
+        score,
+        picked: !!choice,
+        choice: bothPicked ? choice : null,
+      };
+    };
+
+    return {
+      id: match.id,
+      instanceId: match.instanceId,
+      status: match.status,
+      round: match.round,
+      player1: playerView(match.player1Id, match.player1Score, match.player1Choice),
+      player2: playerView(match.player2Id, match.player2Score, match.player2Choice),
+      winnerId: match.winnerId,
+      youAre: match.player1Id === currentUserId ? 1 : match.player2Id === currentUserId ? 2 : 0,
+    };
+  }
+
+  private static async triggerDuoUpdate(instanceId: string, matchId: number) {
+    try {
+      await pusher.trigger(PUSHER_CHANNELS_DUO.MATCH(instanceId), PUSHER_EVENTS_DUO.MATCH_UPDATED, { matchId });
+    } catch (error) {
+      console.error('[PetDuo] Error disparando evento Pusher', error);
+    }
+  }
+
+  static async joinDuoMatch(userId: number, instanceIdRaw: string) {
+    const instanceId = this.validateDuoInstanceId(instanceIdRaw);
+    const active = await this.findActiveDuoMatch(instanceId);
+
+    if (active) {
+      if (active.player1Id === userId || active.player2Id === userId) {
+        return { success: true, state: await this.buildDuoState(active, userId) };
+      }
+      if (!active.player2Id && active.player1Id !== userId) {
+        const [updated] = await db
+          .update(PetDuoMatchesTable)
+          .set({ player2Id: userId, status: 'playing', updatedAt: sql`current_timestamp` })
+          .where(eq(PetDuoMatchesTable.id, active.id))
+          .returning();
+        await this.triggerDuoUpdate(instanceId, updated.id);
+        return { success: true, state: await this.buildDuoState(updated, userId) };
+      }
+      throw new Error('Esta sala ya tiene dos jugadores');
+    }
+
+    const [created] = await db
+      .insert(PetDuoMatchesTable)
+      .values({ instanceId, player1Id: userId, status: 'waiting' })
+      .returning();
+    await this.triggerDuoUpdate(instanceId, created.id);
+    return { success: true, state: await this.buildDuoState(created, userId) };
+  }
+
+  static async getDuoState(userId: number, instanceIdRaw: string) {
+    const instanceId = this.validateDuoInstanceId(instanceIdRaw);
+    const rows = await db
+      .select()
+      .from(PetDuoMatchesTable)
+      .where(eq(PetDuoMatchesTable.instanceId, instanceId))
+      .orderBy(desc(PetDuoMatchesTable.id))
+      .limit(1);
+    const match = rows[0];
+    if (!match) return { success: true, state: null };
+    if (match.player1Id !== userId && match.player2Id !== userId) {
+      return { success: true, state: null };
+    }
+    return { success: true, state: await this.buildDuoState(match, userId) };
+  }
+
+  static async submitDuoChoice(userId: number, instanceIdRaw: string, choice: string) {
+    const instanceId = this.validateDuoInstanceId(instanceIdRaw);
+    if (!['rock', 'paper', 'scissors'].includes(choice)) throw new Error('Elección inválida');
+
+    const match = await this.findActiveDuoMatch(instanceId);
+    if (!match) throw new Error('No hay partida activa en esta sala');
+    const slot = match.player1Id === userId ? 1 : match.player2Id === userId ? 2 : 0;
+    if (!slot) throw new Error('No sos parte de esta partida');
+    if (match.status !== 'playing') throw new Error('Esperando a que se una tu rival');
+
+    let p1Choice = match.player1Choice;
+    let p2Choice = match.player2Choice;
+    let round = match.round;
+
+    // Ronda anterior ya resuelta: al volver a elegir se abre la siguiente
+    if (p1Choice && p2Choice) {
+      p1Choice = null;
+      p2Choice = null;
+      round = match.round + 1;
+    }
+
+    if (slot === 1 && p1Choice) throw new Error('Ya elegiste en esta ronda');
+    if (slot === 2 && p2Choice) throw new Error('Ya elegiste en esta ronda');
+    if (slot === 1) p1Choice = choice;
+    else p2Choice = choice;
+
+    let p1Score = match.player1Score;
+    let p2Score = match.player2Score;
+    let status = match.status;
+    let winnerId: number | null = match.winnerId;
+
+    if (p1Choice && p2Choice) {
+      const beats: Record<string, string> = { rock: 'scissors', scissors: 'paper', paper: 'rock' };
+      if (beats[p1Choice] === p2Choice) p1Score += 1;
+      else if (beats[p2Choice] === p1Choice) p2Score += 1;
+
+      if (p1Score >= 3 || p2Score >= 3) {
+        status = 'finished';
+        winnerId = p1Score > p2Score ? match.player1Id : match.player2Id;
+      }
+    }
+
+    const [updated] = await db
+      .update(PetDuoMatchesTable)
+      .set({
+        player1Choice: p1Choice,
+        player2Choice: p2Choice,
+        player1Score: p1Score,
+        player2Score: p2Score,
+        round,
+        status,
+        winnerId,
+        updatedAt: sql`current_timestamp`,
+      })
+      .where(eq(PetDuoMatchesTable.id, match.id))
+      .returning();
+
+    await this.triggerDuoUpdate(instanceId, updated.id);
+    return { success: true, state: await this.buildDuoState(updated, userId) };
   }
 
   /**
