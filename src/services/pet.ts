@@ -444,7 +444,9 @@ export class PetService {
       activeStreak = 0;
     }
 
-    const isHospitalized = !!hospitalizedAt;
+    // Muerta manda sobre internada: una fila con died_at nunca se devuelve como hospitalizada
+    // (puede quedar mezclada si un getPet viejo la internó justo tras el fallecimiento).
+    const isHospitalized = !!hospitalizedAt && !pet.diedAt;
     const hospitalReadyToDischarge =
       isHospitalized &&
       !!hospitalRecoveryEndsAt &&
@@ -471,9 +473,9 @@ export class PetService {
       diedAt: pet.diedAt,
       deathReason: pet.deathReason,
       isHospitalized,
-      hospitalizedAt,
-      hospitalRecoveryEndsAt,
-      hospitalReason,
+      hospitalizedAt: pet.diedAt ? null : hospitalizedAt,
+      hospitalRecoveryEndsAt: pet.diedAt ? null : hospitalRecoveryEndsAt,
+      hospitalReason: pet.diedAt ? null : hospitalReason,
       hospitalReadyToDischarge,
       hospitalDischargeCost: HOSPITAL_INSTANT_DISCHARGE_COST,
       isStarving: currentStats.hunger <= 15,
