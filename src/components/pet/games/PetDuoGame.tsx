@@ -6,8 +6,9 @@ import { playSound, STREAMER_WARS_SOUNDS } from '@/consts/Sounds';
 import { PUSHER_CHANNELS_DUO, PUSHER_EVENTS_DUO } from '@/consts/pusher';
 import { pusherService } from '@/services/pusher.client';
 import { petToast } from '@/utils/petToast';
+import { BLOB_BODY_PRESETS, BLOB_HEADPHONE_PRESETS, RANDOM_PET_NAMES } from '@/consts/petProgression';
 import PetBlobLottie from '../PetBlobLottie';
-import type { BlobAppearance } from '@/utils/petBlobLottie';
+import type { BlobAppearance, BlobMood } from '@/utils/petBlobLottie';
 
 type DuoChoice = 'rock' | 'paper' | 'scissors';
 
@@ -15,6 +16,9 @@ interface DuoPlayerView {
   userId: number;
   name: string;
   avatar: string | null;
+  petName: string | null;
+  petAppearance: Partial<BlobAppearance> | null;
+  petLevel: number | null;
   score: number;
   picked: boolean;
   choice: DuoChoice | null;
@@ -47,6 +51,31 @@ const CHOICES: Array<{ id: DuoChoice; emoji: string; label: string; beats: DuoCh
 const choiceEmoji = (choice: DuoChoice | null) => CHOICES.find((c) => c.id === choice)?.emoji ?? '❓';
 const choiceLabel = (choice: DuoChoice | null) => CHOICES.find((c) => c.id === choice)?.label ?? '—';
 
+function generateCpuPlayer(): DuoPlayerView {
+  const pick = <T,>(arr: readonly T[]) => arr[Math.floor(Math.random() * arr.length)];
+  const body = pick(BLOB_BODY_PRESETS);
+  const headphones = pick(BLOB_HEADPHONE_PRESETS);
+  return {
+    userId: -1,
+    name: 'CPU',
+    avatar: null,
+    petName: pick(RANDOM_PET_NAMES),
+    petAppearance: {
+      bodyColor: body.color,
+      footColor: body.foot,
+      headphoneColor: headphones.color,
+      bandColor: '#2a2d4a',
+      hat: pick(['none', 'cap', 'crown', 'beanie', 'antenna', 'visor'] as const),
+      glasses: pick(['none', 'none', 'sunglasses', 'nerd', 'cyber'] as const),
+      aura: pick(['none', 'none', 'sparkles', 'lime-ring', 'gold'] as const),
+    },
+    petLevel: 1 + Math.floor(Math.random() * 8),
+    score: 0,
+    picked: false,
+    choice: null,
+  };
+}
+
 export default function PetDuoGame({ instanceId, appearance, muted = false, onClose }: PetDuoGameProps) {
   const [match, setMatch] = useState<DuoState | null>(null);
   const [loading, setLoading] = useState(true);
@@ -56,7 +85,30 @@ export default function PetDuoGame({ instanceId, appearance, muted = false, onCl
   const [localPick, setLocalPick] = useState<DuoChoice | null>(null);
   const revealedKeyRef = useRef<string | null>(null);
 
+  // Modo CPU (sin rival en la sala): partida local contra un Blob generado al azar
+  const [mode, setMode] = useState<'online' | 'cpu'>('online');
+  const modeRef = useRef<'online' | 'cpu'>('online');
+  const [cpuPlayer, setCpuPlayer] = useState<DuoPlayerView | null>(null);
+  const [cpuScores, setCpuScores] = useState({ you: 0, rival: 0 });
+  const [cpuRound, setCpuRound] = useState(1);
+  const [cpuPhase, setCpuPhase] = useState<'pick' | 'thinking' | 'revealed' | 'finished'>('pick');
+  const [cpuYourPick, setCpuYourPick] = useState<DuoChoice | null>(null);
+  const [cpuRivalPick, setCpuRivalPick] = useState<DuoChoice | null>(null);
+  const cpuTimerRef = useRef<ReturnType<typeof setTimeout>>();
+
+  const changeMode = (next: 'online' | 'cpu') => {
+    modeRef.current = next;
+    setMode(next);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (cpuTimerRef.current) clearTimeout(cpuTimerRef.current);
+    };
+  }, []);
+
   const refresh = async () => {
+    if (modeRef.current === 'cpu') return;
     try {
       const { data } = await actions.pet.getDuoState({ instanceId });
       if (data?.state) setMatch(data.state as DuoState);
@@ -164,6 +216,52 @@ export default function PetDuoGame({ instanceId, appearance, muted = false, onCl
     }
   };
 
+  const startCpuMatch = () => {
+    if (cpuTimerRef.current) clearTimeout(cpuTimerRef.current);
+    setCpuPlayer(generateCpuPlayer());
+    setCpuScores({ you: 0, rival: 0 });
+    setCpuRound(1);
+    setCpuYourPick(null);
+    setCpuRivalPick(null);
+    setCpuPhase('pick');
+    changeMode('cpu');
+  };
+
+  const cpuPick = (choice: DuoChoice) => {
+    if (cpuPhase !== 'pick') return;
+    setCpuYourPick(choice);
+    setCpuPhase('thinking');
+    if (cpuTimerRef.current) clearTimeout(cpuTimerRef.current);
+    cpuTimerRef.current = setTimeout(() => {
+      const rivalChoice = CHOICES[Math.floor(Math.random() * CHOICES.length)].id;
+      setCpuRivalPick(rivalChoice);
+      const beats = CHOICES.find((c) => c.id === choice)?.beats;
+      const youWon = beats === rivalChoice;
+      const tied = choice === rivalChoice;
+      const nextYou = cpuScores.you + (youWon ? 1 : 0);
+      const nextRival = cpuScores.rival + (!tied && !youWon ? 1 : 0);
+      setCpuScores({ you: nextYou, rival: nextRival });
+      if (!muted) {
+        playSound({
+          sound: tied
+            ? STREAMER_WARS_SOUNDS.CLICK_SIMON_SAYS
+            : youWon
+              ? STREAMER_WARS_SOUNDS.SIMON_SAYS_CORRECT
+              : STREAMER_WARS_SOUNDS.SIMON_SAYS_ERROR,
+          volume: 0.45,
+        });
+      }
+      setCpuPhase(nextYou >= 3 || nextRival >= 3 ? 'finished' : 'revealed');
+    }, 750 + Math.random() * 500);
+  };
+
+  const cpuNextRound = () => {
+    setCpuRound((r) => r + 1);
+    setCpuYourPick(null);
+    setCpuRivalPick(null);
+    setCpuPhase('pick');
+  };
+
   const isFinished = match?.status === 'finished';
   const youWonMatch = isFinished && match.winnerId != null && you && match.winnerId === you.userId;
   const roundOutcome = bothRevealed
@@ -174,13 +272,57 @@ export default function PetDuoGame({ instanceId, appearance, muted = false, onCl
         : 'lose'
     : null;
 
+  const moodForPlayer = (player: DuoPlayerView | null, isYou: boolean): BlobMood => {
+    if (!player) return 'jugando';
+    if (isFinished) return match.winnerId === player.userId ? 'festejo' : 'saludo';
+    if (bothRevealed && you?.choice && rival?.choice) {
+      if (you.choice === rival.choice) return 'jugando';
+      const youWonRound = CHOICES.find((c) => c.id === you.choice)?.beats === rival.choice;
+      return isYou ? (youWonRound ? 'festejo' : 'llanto') : youWonRound ? 'llanto' : 'festejo';
+    }
+    return 'jugando';
+  };
+
+  const cpuYouView: DuoPlayerView | null = you ? { ...you, score: cpuScores.you } : null;
+  const cpuRivalView: DuoPlayerView | null = cpuPlayer
+    ? {
+        ...cpuPlayer,
+        score: cpuScores.rival,
+        picked: cpuPhase !== 'pick',
+        choice: cpuPhase === 'revealed' || cpuPhase === 'finished' ? cpuRivalPick : null,
+      }
+    : null;
+  const cpuOutcome =
+    cpuYourPick && cpuRivalPick
+      ? cpuYourPick === cpuRivalPick
+        ? 'tie'
+        : CHOICES.find((c) => c.id === cpuYourPick)?.beats === cpuRivalPick
+          ? 'win'
+          : 'lose'
+      : null;
+
   const playerCard = (player: DuoPlayerView | null, label: string, isYou: boolean) => (
     <div
       className={`flex flex-1 flex-col items-center gap-1.5 rounded-3xl border p-3.5 ${
         isYou ? 'border-[#b4cd02]/50 bg-[#b4cd02]/10' : 'border-white/12 bg-white/5'
       }`}
     >
-      {player?.avatar ? (
+      {player?.petAppearance ? (
+        <div className="relative h-16 w-16 shrink-0">
+          <PetBlobLottie
+            mood={moodForPlayer(player, isYou)}
+            appearance={player.petAppearance}
+            className="h-full w-full"
+          />
+          {player.avatar && (
+            <img
+              src={player.avatar}
+              alt={player.name}
+              className="absolute -bottom-0.5 -right-0.5 h-6 w-6 rounded-full border-2 border-[#1b102b] object-cover"
+            />
+          )}
+        </div>
+      ) : player?.avatar ? (
         <img
           src={player.avatar}
           alt={player.name}
@@ -192,6 +334,9 @@ export default function PetDuoGame({ instanceId, appearance, muted = false, onCl
         </div>
       )}
       <div className="max-w-full truncate text-sm font-bold text-white">{player ? player.name : label}</div>
+      <div className="max-w-full truncate text-[10px] font-semibold text-white/45">
+        {player?.petName ? `Blob ${player.petName} · Nv ${player.petLevel ?? 1}` : 'Sin Blob adoptado'}
+      </div>
       <div className="pet-font-display text-2xl font-bold tabular-nums text-[#b4cd02]">{player?.score ?? 0}</div>
       {isYou && <span className="rounded-full bg-[#b4cd02] px-2 py-0.5 text-[9px] font-black text-[#101a02]">VOS</span>}
     </div>
@@ -226,7 +371,106 @@ export default function PetDuoGame({ instanceId, appearance, muted = false, onCl
         </div>
 
         <div className="relative flex flex-1 flex-col items-center justify-center gap-4 overflow-y-auto p-5 pet-scroll">
-          {loading ? (
+          {mode === 'cpu' && cpuPlayer ? (
+            <>
+              <div className="flex w-full max-w-sm items-stretch gap-2.5">
+                {playerCard(cpuYouView, 'Vos', true)}
+                <div className="pet-font-display flex items-center text-lg font-bold text-white/40">VS</div>
+                {playerCard(cpuRivalView, 'CPU', false)}
+              </div>
+
+              <div className="text-xs font-bold uppercase tracking-wider text-white/50">
+                Ronda {cpuRound} · Primero a 3 · 🤖 vs CPU
+              </div>
+
+              {cpuPhase === 'finished' ? (
+                <>
+                  <div className="h-28 w-28">
+                    <PetBlobLottie
+                      mood={cpuScores.you >= 3 ? 'festejo' : 'saludo'}
+                      appearance={appearance}
+                      className="h-full w-full"
+                    />
+                  </div>
+                  <div className="text-center">
+                    <h3 className="pet-font-display text-2xl font-bold text-white">
+                      {cpuScores.you >= 3 ? '🏆 ¡Le ganaste a la máquina!' : `🤖 ${cpuPlayer.petName} ganó el duelo`}
+                    </h3>
+                    <p className="mt-1 text-sm text-white/60">
+                      Última ronda: vos {choiceEmoji(cpuYourPick)} {choiceLabel(cpuYourPick)} · CPU{' '}
+                      {choiceEmoji(cpuRivalPick)} {choiceLabel(cpuRivalPick)}
+                    </p>
+                  </div>
+                  <div className="flex gap-3">
+                    <button
+                      type="button"
+                      onClick={startCpuMatch}
+                      className="pet-btn-tactile pet-font-display flex items-center gap-2 rounded-2xl bg-[#7dd3fc] px-6 py-3 font-bold text-[#06202e] shadow-[0_4px_0_#0369a1]"
+                    >
+                      <LucideRotateCcw size={17} /> Nuevo Blob CPU
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        changeMode('online');
+                        void refresh();
+                      }}
+                      className="pet-btn-tactile rounded-2xl bg-white/10 px-5 py-3 text-sm font-bold text-white hover:bg-white/20"
+                    >
+                      Sala online
+                    </button>
+                  </div>
+                </>
+              ) : cpuPhase === 'revealed' ? (
+                <>
+                  <div className="flex items-center gap-4">
+                    <span className="text-6xl leading-none">{choiceEmoji(cpuYourPick)}</span>
+                    <span className="pet-font-display text-xl font-bold text-white/40">vs</span>
+                    <span className="text-6xl leading-none">{choiceEmoji(cpuRivalPick)}</span>
+                  </div>
+                  <div
+                    className={`pet-font-display text-center text-2xl font-bold ${
+                      cpuOutcome === 'win' ? 'text-[#b4cd02]' : cpuOutcome === 'lose' ? 'text-rose-300' : 'text-white/80'
+                    }`}
+                  >
+                    {cpuOutcome === 'win' ? '🎉 ¡Ganaste la ronda!' : cpuOutcome === 'lose' ? 'Ay… ganó la máquina' : '🤝 ¡Empate!'}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={cpuNextRound}
+                    className="pet-btn-tactile pet-font-display rounded-2xl bg-[#7dd3fc] px-7 py-3 font-bold text-[#06202e] shadow-[0_4px_0_#0369a1]"
+                  >
+                    Siguiente ronda →
+                  </button>
+                </>
+              ) : cpuPhase === 'thinking' ? (
+                <>
+                  <div className="text-6xl leading-none">{choiceEmoji(cpuYourPick)}</div>
+                  <p className="text-center text-sm font-semibold text-white/75">
+                    🤖 {cpuPlayer.petName} está pensando…
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="pet-font-display text-lg font-bold text-white">¡Elegí tu jugada!</p>
+                  <div className="flex gap-3">
+                    {CHOICES.map((c) => (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => cpuPick(c.id)}
+                        className="pet-btn-tactile flex h-24 w-24 flex-col items-center justify-center gap-1.5 rounded-3xl border border-white/15 bg-white/8 text-white transition-transform hover:scale-105"
+                        aria-label={c.label}
+                      >
+                        <span className="text-5xl leading-none">{c.emoji}</span>
+                        <span className="text-xs font-bold">{c.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </>
+          ) : loading ? (
             <>
               <LucideLoader2 className="animate-spin text-[#ff4f8b]" size={36} />
               <p className="text-sm text-white/70">Entrando a la sala…</p>
@@ -292,6 +536,16 @@ export default function PetDuoGame({ instanceId, appearance, muted = false, onCl
                   </div>
                   <p className="max-w-xs text-center text-sm text-white/75">
                     🕐 Esperando a que otra persona abra el duelo en esta sala de voz…
+                  </p>
+                  <button
+                    type="button"
+                    onClick={startCpuMatch}
+                    className="pet-btn-tactile pet-font-display rounded-2xl bg-[#7dd3fc] px-6 py-3 font-bold text-[#06202e] shadow-[0_4px_0_#0369a1]"
+                  >
+                    🤖 Jugar vs la máquina
+                  </button>
+                  <p className="text-[11px] text-white/40">
+                    Un Blob CPU al azar te espera si no hay rival en la sala.
                   </p>
                 </>
               ) : bothRevealed ? (

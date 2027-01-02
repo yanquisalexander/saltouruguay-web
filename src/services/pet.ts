@@ -6,6 +6,7 @@ import {
   PetMinigameScoresTable,
   PetDailyProgressTable,
   PetDuoMatchesTable,
+  LinkedAccountsTable,
   UsersTable,
 } from '@/db/schema';
 import { eq, and, desc, inArray, isNull, sql } from 'drizzle-orm';
@@ -1774,13 +1775,32 @@ export class PetService {
       : [];
     const userById = new Map(users.map((u) => [u.id, u]));
 
+    // Blob de cada jugador (apariencia/nombre/nivel) + avatar de Discord vinculado si existe
+    const pets = ids.length
+      ? await db.select().from(PetsTable).where(inArray(PetsTable.ownerId, ids))
+      : [];
+    const petByOwner = new Map(pets.map((p) => [p.ownerId, p]));
+    const discordAccounts = ids.length
+      ? await db
+          .select()
+          .from(LinkedAccountsTable)
+          .where(and(inArray(LinkedAccountsTable.userId, ids), eq(LinkedAccountsTable.provider, 'discord')))
+      : [];
+    const discordAvatarByUser = new Map(
+      discordAccounts.filter((a) => a.avatar).map((a) => [a.userId, a.avatar as string])
+    );
+
     const playerView = (userId: number | null, score: number, choice: string | null) => {
       if (!userId) return null;
       const u = userById.get(userId);
+      const pet = petByOwner.get(userId);
       return {
         userId,
         name: u?.displayName || u?.username || 'Jugador',
-        avatar: u?.avatar ?? null,
+        avatar: discordAvatarByUser.get(userId) || u?.avatar || null,
+        petName: pet?.name ?? null,
+        petAppearance: pet ? resolveBlobAppearance(pet.appearance) : null,
+        petLevel: pet ? computeLevelFromTotalXp(pet.xp ?? 0).level : null,
         score,
         picked: !!choice,
         choice: bothPicked ? choice : null,
