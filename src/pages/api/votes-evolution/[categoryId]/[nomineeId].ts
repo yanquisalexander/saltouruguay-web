@@ -1,18 +1,23 @@
 import { client } from "@/db/client";
 import { VotesTable } from "@/db/schema";
-import { and, eq, sql, gte, lte } from "drizzle-orm";
+import { and, eq, sql, gte, lt } from "drizzle-orm";
 import type { APIRoute } from "astro";
+import { AWARDS_VOTES_COOKIE, hasAwardsVotesAccess } from "@/lib/awardsVotesGate";
+import { getVotesEvolutionRange } from "@/utils/awards-vote-system";
 
-export const GET: APIRoute = async ({ params }) => {
+export const GET: APIRoute = async ({ params, cookies }) => {
+    if (!hasAwardsVotesAccess(cookies.get(AWARDS_VOTES_COOKIE)?.value)) {
+        return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 });
+    }
+
     const { categoryId, nomineeId } = params;
 
     if (!categoryId || !nomineeId) {
         return new Response(JSON.stringify({ error: "Missing parameters" }), { status: 400 });
     }
 
-    // Define date range for December 2025
-    const startDate = new Date('2025-12-01T00:00:00');
-    const endDate = new Date('2025-12-23T23:59:59');
+    const { startDate, closeExclusive, days, labels: rangeLabels } =
+        getVotesEvolutionRange();
 
     try {
         // Query votes grouped by date
@@ -35,7 +40,7 @@ export const GET: APIRoute = async ({ params }) => {
                     eq(VotesTable.categoryId, categoryId),
                     eq(VotesTable.nomineeId, nomineeId),
                     gte(VotesTable.createdAt, startDate),
-                    lte(VotesTable.createdAt, endDate)
+                    lt(VotesTable.createdAt, closeExclusive)
                 )
             )
             .groupBy(sql`TO_CHAR(${VotesTable.createdAt}, 'YYYY-MM-DD')`)
@@ -58,22 +63,19 @@ export const GET: APIRoute = async ({ params }) => {
         let cumulativePoints = 0;
         let cumulativeVotes = 0;
 
-        // Loop from Dec 1 to Dec 23
-        for (let d = 1; d <= 23; d++) {
-            const dateStr = `2025-12-${d.toString().padStart(2, '0')}`;
-
+        days.forEach((dateStr, i) => {
             const points = dailyPoints[dateStr] || 0;
             const votesCount = dailyVotes[dateStr] || 0;
 
             cumulativePoints += points;
             cumulativeVotes += votesCount;
 
-            labels.push(`${d} Dic`);
+            labels.push(rangeLabels[i]);
             pointsData.push(cumulativePoints);
             votesData.push(cumulativeVotes);
             dailyPointsData.push(points);
             dailyVotesData.push(votesCount);
-        }
+        });
 
         return new Response(JSON.stringify({ labels, pointsData, votesData, dailyPointsData, dailyVotesData }), {
             headers: { "Content-Type": "application/json" }

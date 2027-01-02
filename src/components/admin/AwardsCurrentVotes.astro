@@ -1,255 +1,1018 @@
 ---
 import { CATEGORIES } from "@/awards/Categories";
 import { getGroupedVotes } from "@/utils/awards-vote-system";
-import { LucideTrophy, LucideBarChart3, LucideCrown } from "lucide-preact";
+import { LucideSparkles, LucideBarChart3, LucideCrown, LucideCheck, LucideTrophy } from "lucide-preact";
 
 const groupedVotes = await getGroupedVotes();
 
-// Función helper para fallback de avatar
 const getAvatarUrl = (name: string) =>
   `/images/nominees/${name.toLowerCase()}.webp`;
+
+const categoryList = Object.entries(groupedVotes).map(([categoryId, votes]) => {
+  const sortedVotes = [...votes].sort(
+    (a, b) => b.roundTotalPoints - a.roundTotalPoints
+  );
+  const leader = sortedVotes[0];
+  return {
+    id: categoryId,
+    name: CATEGORIES.find((cat) => cat.id === categoryId)?.name ?? categoryId,
+    votes: sortedVotes,
+    leader,
+    totalVotes: votes.reduce((acc, v) => acc + v.votes, 0),
+    totalPoints: votes.reduce((acc, v) => acc + v.roundTotalPoints, 0),
+  };
+});
+
+const firstCategory = categoryList[0];
+const allNomineeVotes = categoryList.flatMap((c) => c.votes);
+const totalVotes = allNomineeVotes.reduce((acc, v) => acc + v.votes, 0);
+const totalPoints = allNomineeVotes.reduce(
+  (acc, v) => acc + v.roundTotalPoints,
+  0
+);
+const nomineesWithVotes = new Set(
+  allNomineeVotes.filter((v) => v.votes > 0).map((v) => v.nomineeId)
+).size;
+
+const summaryStats = [
+  { label: "Votos totales", value: totalVotes.toLocaleString("es-UY") },
+  { label: "Puntos repartidos", value: totalPoints.toLocaleString("es-UY") },
+  { label: "Categorías", value: categoryList.length.toString() },
+  { label: "Nominados con votos", value: nomineesWithVotes.toString() },
+];
 ---
 
-<section class="max-w-6xl mx-auto px-4 py-12">
-  {/* Header de Sección */}
-  <header
-    class="mb-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 border-b border-white/10 pb-6"
-  >
-    <div>
-      <h2
-        class="text-3xl md:text-4xl font-anton uppercase text-white tracking-wide flex items-center gap-3"
-      >
-        <LucideBarChart3 class="text-blue-500" /> Votos de la Comunidad
-      </h2>
-      <p class="text-white/60 font-rubik mt-2 max-w-xl">
-        Monitorizando los votos de la comunidad.
-      </p>
-    </div>
-  </header>
-
-  {/* Grid de Categorías */}
-  <div class="grid grid-cols-1 gap-6">
+<section class="space-y-6">
+  {/* Resumen general */}
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
     {
-      Object.entries(groupedVotes).map(([category, votes]) => {
-        // Ordenar por puntos descendente
-        const sortedVotes = votes.sort(
-          (a, b) => b.roundTotalPoints - a.roundTotalPoints
-        );
-        const leader = sortedVotes[0];
-        const categoryName = CATEGORIES.find(
-          (cat) => cat.id === category
-        )?.name;
-        const totalCategoryPoints = Math.max(
-          ...votes.map((v) => v.roundTotalPoints)
-        ); // Para escalar las barras
-
-        return (
-          <article class="flex flex-col bg-[#0a0a0a]/60 backdrop-blur-md border border-white/10 rounded-2xl overflow-hidden shadow-xl transition-all hover:border-white/20">
-            {/* Header Categoría */}
-            <div class="p-5 border-b border-white/5 bg-white/2 flex justify-between items-center">
-              <div class="flex items-center gap-4">
-                <h3 class="text-xl font-anton text-white uppercase tracking-wide flex items-center gap-2">
-                  <LucideTrophy size={18} class="text-yellow-500/80" />
-                  {categoryName}
-                </h3>
-                <button
-                  data-compare-category={category}
-                  data-category-name={categoryName}
-                  class="text-xs font-rubik font-bold text-white/50 hover:text-white uppercase tracking-widest bg-white/5 hover:bg-white/10 px-2 py-1 rounded-sm transition-colors flex items-center gap-1"
-                >
-                  <LucideBarChart3 size={12} /> Comparar
-                </button>
-              </div>
-              <span class="text-xs font-rubik font-bold text-white/30 uppercase tracking-widest bg-white/5 px-2 py-1 rounded-sm">
-                {votes.length} Nominados
-              </span>
-            </div>
-
-            {/* Lista de Nominados */}
-            <div class="p-5 flex flex-col gap-4">
-              {sortedVotes.map((vote, index) => {
-                const isLeader = index === 0;
-                const percentage = vote.percentage.toFixed(1);
-                // Calculamos el ancho relativo al líder para que la barra se vea bien
-                const relativeWidth =
-                  (vote.roundTotalPoints / (leader.roundTotalPoints || 1)) *
-                  100;
-
-                return (
-                  <div class={`relative group ${isLeader ? "mb-2" : ""}`}>
-                    {/* Tarjeta del Nominado */}
-                    <div
-                      data-nominee-card
-                      data-nominee-id={vote.nomineeId}
-                      data-category-id={category}
-                      data-nominee-name={vote.displayName}
-                      class={`
-                        relative z-10 flex items-center gap-4 p-3 rounded-xl border transition-all cursor-pointer
-                        ${
-                          isLeader
-                            ? "bg-linear-to-r from-yellow-500/10 to-transparent border-yellow-500/30 shadow-[0_0_15px_rgba(234,179,8,0.1)]"
-                            : "bg-white/5 border-white/5 hover:bg-white/10"
-                        }
-                    `}
-                    >
-                      {/* Rank & Avatar */}
-                      <div class="flex items-center gap-3 shrink-0">
-                        <span
-                          class={`font-mono font-bold text-lg w-6 text-center ${isLeader ? "text-yellow-500" : "text-white/30"}`}
-                        >
-                          #{index + 1}
-                        </span>
-                        <div class="relative">
-                          <img
-                            src={getAvatarUrl(vote.nomineeId)}
-                            alt={vote.displayName}
-                            class={`rounded-full object-cover bg-black ${isLeader ? "size-12 ring-2 ring-yellow-500" : "size-10 grayscale group-hover:grayscale-0 transition-all"}`}
-                            onerror={`this.src='https://ui-avatars.com/api/?name=${vote.displayName}&background=random&color=fff'`}
-                          />
-                          {isLeader && (
-                            <div class="absolute -top-3 -right-2 text-yellow-500 drop-shadow-md animate-bounce-small">
-                              <LucideCrown size={20} fill="currentColor" />
-                            </div>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Info & Bar */}
-                      <div class="flex-1 min-w-0">
-                        <div class="flex justify-between items-baseline mb-1">
-                          <span
-                            class={`font-bold truncate ${isLeader ? "text-white text-lg" : "text-white/80"}`}
-                          >
-                            {vote.displayName}
-                          </span>
-                          <div class="flex items-center gap-2 text-xs">
-                            <span class="text-white/60 font-mono">
-                              {vote.votes} votos
-                            </span>
-                            <span
-                              class={`font-bold ${isLeader ? "text-yellow-400" : "text-white"}`}
-                            >
-                              {percentage}%
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* Progress Bar Container */}
-                        <div class="h-2 w-full bg-black/50 rounded-full overflow-hidden">
-                          <div
-                            class={`h-full rounded-full transition-all duration-1000 ease-out ${isLeader ? "bg-yellow-500" : "bg-blue-500/60"}`}
-                            style={`width: ${percentage}%`}
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </article>
-        );
-      })
+      summaryStats.map((stat) => (
+        <div class="av-stat">
+          <p class="av-stat-value">{stat.value}</p>
+          <p class="av-stat-label">{stat.label}</p>
+        </div>
+      ))
     }
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-[320px_1fr] gap-6 items-start">
+    {/* ── Lista de categorías (patrón Awards Preview) ── */}
+    <section class="av-panel" aria-label="Categorías">
+      <h2 class="av-panel-title">
+        <LucideSparkles size={14} class="text-[#e5be6a]" />
+        <span>Categorías</span>
+        <span class="av-panel-count">{categoryList.length}</span>
+      </h2>
+
+      <div class="flex flex-col gap-1.5" role="tablist" aria-label="Elegir categoría">
+        {
+          categoryList.map((cat, index) => (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={index === 0 ? "true" : "false"}
+              data-cat-btn={cat.id}
+              data-category-name={cat.name}
+              data-leader-name={cat.leader?.displayName ?? ""}
+              data-leader-points={cat.leader?.roundTotalPoints ?? 0}
+              data-leader-votes={cat.leader?.votes ?? 0}
+              data-category-votes={cat.totalVotes}
+              class={`category-btn${index === 0 ? " is-active" : ""}`}
+            >
+              <span class="category-btn-text">
+                <span class="category-btn-name">{cat.name}</span>
+                <span class="category-btn-count">
+                  {cat.votes.length} nominados · {cat.totalVotes.toLocaleString("es-UY")} votos
+                </span>
+              </span>
+              <LucideCheck size={15} class="category-btn-check" aria-hidden="true" />
+            </button>
+          ))
+        }
+      </div>
+    </section>
+
+    {/* ── Panel de la categoría seleccionada ── */}
+    <section class="av-panel" aria-label="Detalle de categoría">
+      <header class="av-stage-header">
+        <div class="min-w-0">
+          <h2 id="current-category-title" class="av-stage-title">
+            {firstCategory?.name ?? "Categoría"}
+          </h2>
+          <p id="stage-status" class="av-stage-status" role="status" aria-live="polite">
+            {firstCategory?.leader
+              ? `Lidera ${firstCategory.leader.displayName} con ${firstCategory.leader.roundTotalPoints} pts (${firstCategory.leader.votes} votos) · ${firstCategory.totalVotes.toLocaleString("es-UY")} votos en la categoría`
+              : "Todavía no hay votos en esta categoría."}
+          </p>
+        </div>
+
+        <div class="flex flex-wrap gap-2 shrink-0">
+          <button
+            type="button"
+            id="btn-compare-category"
+            class="av-btn-gold"
+            data-compare-category={firstCategory?.id ?? ""}
+            data-category-name={firstCategory?.name ?? ""}
+          >
+            <LucideBarChart3 size={13} />
+            <span>Comparar evolución</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Gráfico de evolución de la categoría */}
+      <div class="av-chart-block">
+        <div class="av-nominees-head">
+          <div>
+            <h3 class="av-nominees-label">Evolución de la categoría</h3>
+            <p id="chart-range-label" class="av-stage-status"></p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="flex gap-1.5" role="tablist" aria-label="Tipo de gráfico">
+              <button type="button" data-chart-tab="points" class="av-tab is-active">Puntos</button>
+              <button type="button" data-chart-tab="votes" class="av-tab">Votos</button>
+            </div>
+            <label class="av-toggle" title="Ver valores acumulados o diarios">
+              <input type="checkbox" id="chart-cumulative-toggle" class="sr-only" checked />
+              <span>Acumulado</span>
+            </label>
+          </div>
+        </div>
+        <div class="av-chart-wrap">
+          <div id="chart-inline-loader" class="av-chart-loader" style="display: none;">
+            <div class="animate-spin rounded-full h-10 w-10 border-t-2 border-b-2 border-[#e5be6a]"></div>
+          </div>
+          <canvas id="category-chart"></canvas>
+        </div>
+      </div>
+
+      {
+        categoryList.map((cat, catIndex) => (
+          <div data-panel={cat.id} hidden={catIndex !== 0}>
+            <div class="av-nominees-head">
+              <h3 class="av-nominees-label">Posiciones en vivo</h3>
+              <span class="av-panel-count">{cat.votes.length} nominados</span>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="av-table">
+                <thead>
+                  <tr>
+                    <th class="w-10">#</th>
+                    <th>Nominado</th>
+                    <th class="text-right">Pts</th>
+                    <th class="text-right">Votos</th>
+                    <th class="text-right">% pts</th>
+                    <th class="av-table-bar-head" aria-hidden="true" />
+                    <th class="w-[118px]" aria-label="Acciones" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {cat.votes.map((vote, index) => {
+                    const isLeader = index === 0;
+                    const relativeWidth =
+                      (vote.roundTotalPoints / (cat.leader?.roundTotalPoints || 1)) * 100;
+                    return (
+                      <tr
+                        data-nominee-card
+                        data-nominee-id={vote.nomineeId}
+                        data-category-id={cat.id}
+                        data-nominee-name={vote.displayName}
+                        tabindex="0"
+                        class={isLeader ? "is-leader" : undefined}
+                        aria-label={`Ver evolución de ${vote.displayName}`}
+                      >
+                        <td class="av-rank">
+                          {isLeader ? (
+                            <span class="av-leader-rank">
+                              <LucideCrown size={15} fill="currentColor" />
+                              <span>1</span>
+                            </span>
+                          ) : (
+                            index + 1
+                          )}
+                        </td>
+                        <td>
+                          <span class="nominee-cell">
+                            <span class="nominee-avatar">
+                              <img
+                                src={getAvatarUrl(vote.nomineeId)}
+                                alt=""
+                                loading="lazy"
+                                onerror={`this.src='https://ui-avatars.com/api/?name=${vote.displayName}&background=random&color=fff'`}
+                              />
+                            </span>
+                            <span class="nominee-text">
+                              <span class="nominee-name">{vote.displayName}</span>
+                              <span class="nominee-slug">{vote.nomineeId}</span>
+                            </span>
+                          </span>
+                        </td>
+                        <td class="av-num av-pts">{vote.roundTotalPoints}</td>
+                        <td class="av-num">{vote.votes}</td>
+                        <td class="av-num">{vote.percentage.toFixed(1)}%</td>
+                        <td class="av-bar-cell">
+                          <span class="av-bar-track">
+                            <span
+                              class={`av-bar-fill${isLeader ? " is-leader" : ""}`}
+                              style={`width: ${relativeWidth}%`}
+                            />
+                          </span>
+                        </td>
+                        <td>
+                          <button type="button" class="av-mini-btn" data-evolution-btn title="Ver evolución de este nominado">
+                            <LucideBarChart3 size={11} />
+                            <span>Evolución</span>
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ))
+      }
+    </section>
   </div>
 </section>
 
-{/* Dialog de Evolución de Votos */}
+<style>
+  /* ── Paneles (mismo lenguaje que Awards Preview: ap-panel) ── */
+  .av-panel {
+    border-radius: 20px;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    background: linear-gradient(160deg, rgba(18, 11, 31, 0.72), rgba(12, 9, 22, 0.9));
+    padding: 20px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  }
+
+  .av-panel-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 14px;
+    font-family: var(--font-anton);
+    font-size: 13px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #fff;
+  }
+
+  .av-panel-count {
+    margin-left: auto;
+    padding: 1px 8px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.04);
+    font-family: var(--font-rubik);
+    font-size: 10px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.55);
+    white-space: nowrap;
+  }
+
+  .av-stat {
+    border-radius: 20px;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    background: linear-gradient(160deg, rgba(18, 11, 31, 0.72), rgba(12, 9, 22, 0.9));
+    padding: 16px 20px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  }
+  .av-stat-value {
+    margin: 0;
+    font-family: var(--font-anton);
+    font-size: 26px;
+    line-height: 1;
+    color: #fff;
+  }
+  .av-stat-label {
+    margin: 8px 0 0;
+    font-family: var(--font-rubik);
+    font-size: 10.5px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.4);
+  }
+
+  /* ── Lista de categorías (patrón category-btn de Awards Preview) ── */
+  .category-btn {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid transparent;
+    background: rgba(255, 255, 255, 0.03);
+    text-align: left;
+    cursor: pointer;
+    transition:
+      background 0.2s ease,
+      border-color 0.2s ease;
+  }
+  .category-btn:hover {
+    background: rgba(255, 255, 255, 0.06);
+  }
+  .category-btn.is-active {
+    background: rgba(229, 190, 106, 0.09);
+    border-color: rgba(229, 190, 106, 0.3);
+  }
+  .category-btn:focus-visible {
+    outline: 2px solid #e5be6a;
+    outline-offset: 2px;
+  }
+  .category-btn-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: 1px;
+  }
+  .category-btn-name {
+    font-family: var(--font-rubik);
+    font-size: 13.5px;
+    font-weight: 600;
+    color: #fff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .category-btn-count {
+    font-family: var(--font-rubik);
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.4);
+  }
+  .category-btn-check {
+    margin-left: auto;
+    flex-shrink: 0;
+    color: #e5be6a;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+  }
+  .category-btn.is-active .category-btn-check {
+    opacity: 1;
+  }
+
+  /* ── Stage header (patrón ap-stage-header) ── */
+  .av-stage-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 16px;
+    margin-bottom: 16px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  }
+  .av-stage-title {
+    margin: 0;
+    font-family: var(--font-anton);
+    font-size: 18px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #fff;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+  .av-stage-status {
+    margin: 5px 0 0;
+    font-family: var(--font-rubik);
+    font-size: 11.5px;
+    color: rgba(255, 255, 255, 0.4);
+  }
+
+  .av-nominees-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .av-nominees-label {
+    margin: 0;
+    font-family: var(--font-rubik);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.45);
+  }
+
+  /* ── Gráfico embebido ── */
+  .av-chart-block {
+    margin-bottom: 20px;
+  }
+  .av-chart-wrap {
+    position: relative;
+    height: 260px;
+    border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    background: rgba(0, 0, 0, 0.25);
+    padding: 12px;
+  }
+  .av-chart-loader {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 14px;
+    background: rgba(10, 7, 18, 0.6);
+  }
+  .av-tab {
+    padding: 5px 12px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    background: rgba(255, 255, 255, 0.04);
+    font-family: var(--font-rubik);
+    font-size: 11px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.5);
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .av-tab:hover {
+    color: #fff;
+  }
+  .av-tab.is-active {
+    background: rgba(229, 190, 106, 0.16);
+    border-color: rgba(229, 190, 106, 0.4);
+    color: #f5e1a4;
+  }
+  .av-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.04);
+    font-family: var(--font-rubik);
+    font-size: 11px;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.6);
+    cursor: pointer;
+  }
+  .av-toggle:has(input:checked) {
+    color: #f5e1a4;
+    border-color: rgba(229, 190, 106, 0.4);
+    background: rgba(229, 190, 106, 0.1);
+  }
+
+  /* ── Tabla de posiciones ── */
+  .av-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    min-width: 560px;
+  }
+  .av-table th {
+    padding: 8px 10px;
+    font-family: var(--font-rubik);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.4);
+    text-align: left;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    white-space: nowrap;
+  }
+  .av-table td {
+    padding: 9px 10px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+    vertical-align: middle;
+  }
+  .av-table tbody tr {
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+  .av-table tbody tr:hover {
+    background: rgba(255, 255, 255, 0.04);
+  }
+  .av-table tbody tr:focus-visible {
+    outline: 2px solid #e5be6a;
+    outline-offset: -2px;
+  }
+  .av-table tbody tr.is-leader {
+    background: rgba(229, 190, 106, 0.07);
+  }
+  .av-table tbody tr.is-leader:hover {
+    background: rgba(229, 190, 106, 0.11);
+  }
+  .av-rank {
+    font-family: var(--font-rubik);
+    font-size: 13px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.45);
+    text-align: center;
+  }
+  .av-leader-rank {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    color: #e5be6a;
+    font-weight: 700;
+  }
+  .av-num {
+    font-family: var(--font-rubik);
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.65);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .av-pts {
+    color: #fff;
+    font-weight: 600;
+  }
+  .av-bar-cell {
+    min-width: 110px;
+    width: 24%;
+  }
+  .av-bar-track {
+    display: block;
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.07);
+    overflow: hidden;
+  }
+  .av-bar-fill {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: rgba(139, 92, 246, 0.65);
+    transition: width 0.6s ease;
+  }
+  .av-bar-fill.is-leader {
+    background: linear-gradient(90deg, rgba(190, 142, 54, 0.9), rgba(229, 190, 106, 0.95));
+  }
+
+  /* ── Celdas de nominado (patrón nominee-card de Awards Preview) ── */
+  .nominee-cell {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+  }
+  .nominee-avatar {
+    display: block;
+    width: 38px;
+    height: 38px;
+    flex-shrink: 0;
+    border-radius: 999px;
+    overflow: hidden;
+    background: rgba(139, 92, 246, 0.18);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+  }
+  .nominee-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .nominee-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: 1px;
+  }
+  .nominee-name {
+    font-family: var(--font-rubik);
+    font-size: 13.5px;
+    font-weight: 600;
+    color: #fff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .nominee-slug {
+    font-family: var(--font-rubik);
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.4);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* ── Botones (patrón ap-btn-gold / ap-mini-btn) ── */
+  .av-btn-gold {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 9px 16px;
+    border-radius: 999px;
+    border: 1px solid rgba(229, 190, 106, 0.45);
+    background: rgba(229, 190, 106, 0.14);
+    font-family: var(--font-rubik);
+    font-size: 12px;
+    font-weight: 600;
+    color: #f5e1a4;
+    cursor: pointer;
+    transition:
+      background 0.2s ease,
+      border-color 0.2s ease;
+  }
+  .av-btn-gold:hover {
+    background: rgba(229, 190, 106, 0.24);
+    border-color: rgba(229, 190, 106, 0.65);
+  }
+  .av-mini-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.04);
+    font-family: var(--font-rubik);
+    font-size: 11px;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.72);
+    cursor: pointer;
+    transition:
+      background 0.2s ease,
+      border-color 0.2s ease,
+      color 0.2s ease;
+    white-space: nowrap;
+  }
+  .av-mini-btn:hover {
+    background: rgba(255, 255, 255, 0.09);
+    color: #fff;
+  }
+  .av-btn-gold:focus-visible,
+  .av-mini-btn:focus-visible,
+  .av-tab:focus-visible {
+    outline: 2px solid #e5be6a;
+    outline-offset: 2px;
+  }
+
+  /* ── Diálogo de evolución ── */
+  .av-dialog {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    height: fit-content;
+    background: transparent;
+    border: none;
+    padding: 0;
+    width: min(880px, calc(100vw - 32px));
+    max-width: 880px;
+    border-radius: 20px;
+  }
+  .av-dialog[open] {
+    animation: av-dialog-in 0.38s var(--ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)) both;
+  }
+  .av-dialog::backdrop {
+    animation: av-dialog-backdrop-in 0.3s ease both;
+  }
+  @keyframes av-dialog-in {
+    from {
+      opacity: 0;
+      transform: translateY(14px) scale(0.97);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+  @keyframes av-dialog-backdrop-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  .av-dialog-panel {
+    border-radius: 20px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: linear-gradient(160deg, rgba(18, 11, 31, 0.97), rgba(12, 9, 22, 0.99));
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.06),
+      0 30px 80px -20px rgba(0, 0, 0, 0.85);
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - 48px);
+    overflow-y: auto;
+  }
+  .av-dialog-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.04);
+    color: rgba(255, 255, 255, 0.6);
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .av-dialog-close:hover {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.09);
+  }
+  .av-dialog-close:focus-visible {
+    outline: 2px solid #e5be6a;
+    outline-offset: 2px;
+  }
+  .av-dialog-chartwrap {
+    position: relative;
+    height: 360px;
+    border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    background: rgba(0, 0, 0, 0.25);
+    padding: 12px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .category-btn,
+    .category-btn-check,
+    .av-table tbody tr,
+    .av-mini-btn,
+    .av-btn-gold,
+    .av-tab,
+    .av-bar-fill {
+      transition: none !important;
+    }
+    .av-dialog[open],
+    .av-dialog::backdrop {
+      animation: none !important;
+    }
+  }
+</style>
+
+<script>
+  import { $, $$ } from "@/lib/dom-selector";
+  import Chart from "chart.js/auto";
+
+  const CHART_COLORS = [
+    "#e5be6a",
+    "#a78bfa",
+    "#f472b6",
+    "#38bdf8",
+    "#4ade80",
+    "#fb923c",
+    "#f87171",
+    "#2dd4bf",
+    "#facc15",
+    "#818cf8",
+  ];
+
+  let inlineChart: Chart | null = null;
+  let inlineData: any = null;
+  let inlineTab = "points";
+  let currentCategoryId: string | null = null;
+  const categoryChartCache = new Map<string, any>();
+
+  const updateInlineChart = () => {
+    if (!inlineChart || !inlineData) return;
+    const toggle = $("#chart-cumulative-toggle") as HTMLInputElement | null;
+    const isCumulative = toggle?.checked ?? true;
+    const isPoints = inlineTab === "points";
+
+    inlineChart.data.datasets = (inlineData.datasets ?? []).map(
+      (ds: any, index: number) => {
+        const color = CHART_COLORS[index % CHART_COLORS.length];
+        return {
+          label: ds.label,
+          data: isPoints
+            ? isCumulative
+              ? ds.pointsData
+              : ds.dailyPointsData
+            : isCumulative
+              ? ds.votesData
+              : ds.dailyVotesData,
+          borderColor: color,
+          backgroundColor: color + "1A",
+          borderWidth: 2,
+          pointBackgroundColor: color,
+          pointHoverBorderColor: color,
+          fill: false,
+          tension: 0.4,
+        };
+      }
+    );
+    inlineChart.update();
+
+    $$("[data-chart-tab]").forEach((tab) => {
+      tab.classList.toggle(
+        "is-active",
+        tab.getAttribute("data-chart-tab") === inlineTab
+      );
+    });
+  };
+
+  const loadInlineChart = async (categoryId: string) => {
+    const canvas = $("#category-chart") as HTMLCanvasElement | null;
+    const loader = $("#chart-inline-loader") as HTMLElement | null;
+    if (!canvas) return;
+
+    if (loader) loader.style.display = "flex";
+    try {
+      let data = categoryChartCache.get(categoryId);
+      if (!data) {
+        const response = await fetch(`/api/votes-evolution/${categoryId}/all`);
+        data = await response.json();
+        categoryChartCache.set(categoryId, data);
+      }
+      if (currentCategoryId !== categoryId) return;
+      inlineData = data;
+      const rangeLabel = $("#chart-range-label");
+      if (rangeLabel && data.labels?.length) {
+        rangeLabel.textContent = `${data.labels[0]} — ${data.labels.at(-1)}`;
+      }
+
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      if (inlineChart) inlineChart.destroy();
+      inlineChart = new Chart(ctx, {
+        type: "line",
+        data: { labels: data.labels ?? [], datasets: [] },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
+          plugins: {
+            legend: {
+              display: true,
+              labels: { color: "#fff", boxWidth: 10, font: { size: 10 } },
+            },
+            tooltip: {
+              mode: "index",
+              intersect: false,
+              backgroundColor: "rgba(0,0,0,0.8)",
+              titleColor: "#fff",
+              bodyColor: "#fff",
+              borderColor: "rgba(255,255,255,0.1)",
+              borderWidth: 1,
+            },
+          },
+          scales: {
+            x: {
+              grid: { color: "rgba(255,255,255,0.05)" },
+              ticks: { color: "rgba(255,255,255,0.5)", maxTicksLimit: 8 },
+            },
+            y: {
+              beginAtZero: true,
+              grid: { color: "rgba(255,255,255,0.05)" },
+              ticks: { color: "rgba(255,255,255,0.5)" },
+            },
+          },
+        },
+      });
+      updateInlineChart();
+    } catch (error) {
+      console.error("Error loading category chart", error);
+    } finally {
+      if (loader) loader.style.display = "none";
+    }
+  };
+
+  const selectCategory = (id: string) => {
+    currentCategoryId = id;
+    const btn = $(`[data-cat-btn="${id}"]`) as HTMLElement | null;
+    if (!btn) return;
+
+    $$("[data-cat-btn]").forEach((b) => {
+      const active = b.getAttribute("data-cat-btn") === id;
+      b.classList.toggle("is-active", active);
+      b.setAttribute("aria-selected", String(active));
+    });
+
+    $$("[data-panel]").forEach((p) => {
+      (p as HTMLElement).hidden = p.getAttribute("data-panel") !== id;
+    });
+
+    const title = $("#current-category-title");
+    if (title) title.textContent = btn.dataset.categoryName ?? "Categoría";
+
+    const status = $("#stage-status");
+    if (status) {
+      const leaderName = btn.dataset.leaderName;
+      status.textContent = leaderName
+        ? `Lidera ${leaderName} con ${btn.dataset.leaderPoints} pts (${btn.dataset.leaderVotes} votos) · ${Number(btn.dataset.categoryVotes ?? 0).toLocaleString("es-UY")} votos en la categoría`
+        : "Todavía no hay votos en esta categoría.";
+    }
+
+    const compareBtn = $("#btn-compare-category") as HTMLElement | null;
+    if (compareBtn) {
+      compareBtn.dataset.compareCategory = id;
+      compareBtn.dataset.categoryName = btn.dataset.categoryName ?? "";
+    }
+
+    void loadInlineChart(id);
+  };
+
+  const setupCategoryBrowser = () => {
+    const firstBtn = $("[data-cat-btn]") as HTMLElement | null;
+    if (!firstBtn) return;
+
+    $$("[data-cat-btn]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.getAttribute("data-cat-btn");
+        if (id) selectCategory(id);
+      });
+    });
+
+    $$("[data-chart-tab]").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        inlineTab = tab.getAttribute("data-chart-tab") ?? "points";
+        updateInlineChart();
+      });
+    });
+
+    $("#chart-cumulative-toggle")?.addEventListener("change", updateInlineChart);
+
+    // Filas de la tabla accesibles por teclado (el click abre el diálogo)
+    $$("[data-nominee-card]").forEach((row) => {
+      row.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          (row as HTMLElement).click();
+        }
+      });
+    });
+
+    const activeId =
+      ($("[data-cat-btn].is-active") as HTMLElement | null)?.getAttribute(
+        "data-cat-btn"
+      ) ?? firstBtn.getAttribute("data-cat-btn");
+    if (activeId) selectCategory(activeId);
+  };
+
+  document.addEventListener("astro:page-load", setupCategoryBrowser);
+</script>
+
 <dialog
   id="votes-evolution-dialog"
-  class="backdrop:bg-black/80 backdrop:backdrop-blur-xs bg-transparent p-0 max-w-3xl w-full rounded-2xl"
+  class="av-dialog backdrop:bg-black/80 backdrop:backdrop-blur-xs"
 >
-  <div
-    class="bg-linear-to-br from-gray-900 via-gray-900 to-black border border-white/10 rounded-2xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]"
-  >
+  <div class="av-dialog-panel">
     {/* Header */}
-    <div class="p-6 border-b border-white/10 flex flex-col gap-4 bg-white/5">
-      <div class="flex justify-between items-start">
-        <div>
-          <h3
-            id="dialog-nominee-name"
-            class="text-2xl font-anton text-white uppercase tracking-wide"
-          >
-            Nombre del Nominado
-          </h3>
-          <p class="text-white/50 text-sm font-rubik">
-            Evolución de votos (1 - 23 Dic)
-          </p>
-        </div>
-        <button
-          id="dialog-close"
-          class="text-white/50 hover:text-white transition-colors p-2"
+    <div class="av-stage-header" style="margin-bottom: 0; padding-bottom: 14px;">
+      <div class="min-w-0">
+        <h3 id="dialog-nominee-name" class="av-stage-title">
+          Nombre del Nominado
+        </h3>
+        <p id="dialog-range-label" class="av-stage-status">
+          Evolución diaria
+        </p>
+      </div>
+      <button
+        id="dialog-close"
+        type="button"
+        class="av-dialog-close"
+        aria-label="Cerrar"
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          ><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg
         >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="24"
-            height="24"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            ><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg
-          >
+      </button>
+    </div>
+
+    {/* Tabs & Controls */}
+    <div class="flex flex-wrap items-center justify-between gap-3 py-4">
+      <div class="flex gap-1.5" role="tablist" aria-label="Tipo de gráfico">
+        <button type="button" data-tab="points" class="av-tab is-active">
+          Puntos
+        </button>
+        <button type="button" data-tab="votes" class="av-tab">
+          Votos
         </button>
       </div>
 
-      {/* Tabs & Controls */}
-      <div class="flex flex-col sm:flex-row justify-between items-center gap-4">
-        <div class="flex gap-2 w-full sm:w-auto">
-          <button
-            data-tab="points"
-            class="px-4 py-2 rounded-lg text-sm font-bold uppercase tracking-wide transition-all bg-yellow-500 text-black"
-          >
-            Puntos
-          </button>
-          <button
-            data-tab="votes"
-            class="px-4 py-2 rounded-lg text-sm font-bold uppercase tracking-wide transition-all bg-white/5 text-white/50 hover:bg-white/10 hover:text-white"
-          >
-            Votos
-          </button>
-        </div>
-
-        <label
-          class="flex items-center gap-3 cursor-pointer select-none bg-white/5 px-3 py-1.5 rounded-lg border border-white/5 hover:bg-white/10 transition-colors"
-        >
-          <span
-            class="text-xs font-rubik text-white/50 uppercase tracking-wider font-bold"
-            >Diario</span
-          >
-          <div class="relative">
-            <input
-              type="checkbox"
-              id="cumulative-toggle"
-              class="sr-only peer"
-              checked
-            />
-            <div
-              class="w-9 h-5 bg-white/20 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:rtl:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:inset-s-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-green-500"
-            >
-            </div>
-          </div>
-          <span
-            class="text-xs font-rubik text-white uppercase tracking-wider font-bold"
-            >Acumulado</span
-          >
-        </label>
-      </div>
+      <label
+        class="av-toggle"
+        title="Valores acumulados al día seleccionado o solo del día"
+      >
+        <input type="checkbox" id="cumulative-toggle" class="sr-only" checked />
+        <span>Acumulado</span>
+      </label>
     </div>
 
     {/* Content */}
-    <div
-      class="p-6 flex-1 min-h-[400px] relative flex items-center justify-center"
-    >
+    <div class="av-dialog-chartwrap">
       <div
         id="chart-loader"
-        class="absolute inset-0 flex items-center justify-center bg-black/50 z-10"
+        class="absolute inset-0 flex items-center justify-center bg-black/50 z-10 rounded-[14px]"
         style="display: none;"
       >
         <div
-          class="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-yellow-500"
+          class="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-[#e5be6a]"
         >
         </div>
       </div>
@@ -274,6 +1037,12 @@ const getAvatarUrl = (name: string) =>
     const canvas = $("#vote-evolution-chart") as HTMLCanvasElement;
     const tabs = $$("[data-tab]");
     const cumulativeToggle = $("#cumulative-toggle") as HTMLInputElement;
+    const rangeEl = $("#dialog-range-label");
+    const setRangeLabel = (data: any) => {
+      if (rangeEl && data?.labels?.length) {
+        rangeEl.textContent = `Evolución diaria · ${data.labels[0]} — ${data.labels.at(-1)}`;
+      }
+    };
 
     if (!dialog || !canvas) return;
 
@@ -284,8 +1053,8 @@ const getAvatarUrl = (name: string) =>
     let activeTab = "points";
 
     const COLORS = [
-      "#eab308", // yellow-500
-      "#3b82f6", // blue-500
+      "#e5be6a", // yellow-500
+      "#a78bfa", // blue-500
       "#ef4444", // red-500
       "#22c55e", // green-500
       "#a855f7", // purple-500
@@ -343,10 +1112,10 @@ const getAvatarUrl = (name: string) =>
         const label = isPoints
           ? `Puntos ${labelPrefix}`
           : `Votos ${labelPrefix}`;
-        const color = isPoints ? "#eab308" : "#3b82f6"; // yellow-500 vs blue-500
+        const color = isPoints ? "#e5be6a" : "#a78bfa"; // yellow-500 vs blue-500
         const bgColor = isPoints
-          ? "rgba(234, 179, 8, 0.1)"
-          : "rgba(59, 130, 246, 0.1)";
+          ? "rgba(229, 190, 106, 0.12)"
+          : "rgba(167, 139, 250, 0.12)";
 
         newDatasets.push({
           label: label,
@@ -366,13 +1135,10 @@ const getAvatarUrl = (name: string) =>
 
       // Update tabs UI
       tabs.forEach((tab) => {
-        const tabType = tab.getAttribute("data-tab");
-        if (tabType === type) {
-          tab.className = `px-4 py-2 rounded-lg text-sm font-bold uppercase tracking-wide transition-all ${isPoints ? "bg-yellow-500 text-black" : "bg-blue-500 text-white"}`;
-        } else {
-          tab.className =
-            "px-4 py-2 rounded-lg text-sm font-bold uppercase tracking-wide transition-all bg-white/5 text-white/50 hover:bg-white/10 hover:text-white";
-        }
+        tab.classList.toggle(
+          "is-active",
+          tab.getAttribute("data-tab") === type
+        );
       });
 
       activeTab = type;
@@ -399,14 +1165,10 @@ const getAvatarUrl = (name: string) =>
       if (cumulativeToggle) cumulativeToggle.checked = true;
 
       tabs.forEach((tab) => {
-        const tabType = tab.getAttribute("data-tab");
-        if (tabType === "points") {
-          tab.className =
-            "px-4 py-2 rounded-lg text-sm font-bold uppercase tracking-wide transition-all bg-yellow-500 text-black";
-        } else {
-          tab.className =
-            "px-4 py-2 rounded-lg text-sm font-bold uppercase tracking-wide transition-all bg-white/5 text-white/50 hover:bg-white/10 hover:text-white";
-        }
+        tab.classList.toggle(
+          "is-active",
+          tab.getAttribute("data-tab") === "points"
+        );
       });
     };
 
@@ -433,6 +1195,7 @@ const getAvatarUrl = (name: string) =>
           );
           const data = await response.json();
           currentData = data;
+          setRangeLabel(data);
 
           if (chartInstance) {
             chartInstance.destroy();
@@ -518,6 +1281,7 @@ const getAvatarUrl = (name: string) =>
           );
           const data = await response.json();
           currentData = data;
+          setRangeLabel(data);
 
           if (chartInstance) {
             chartInstance.destroy();

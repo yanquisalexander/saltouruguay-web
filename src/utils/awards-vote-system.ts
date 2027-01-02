@@ -6,6 +6,38 @@ import cacheService from "@/services/cache";
 import type { Session } from "@auth/core/types";
 import { z } from "astro/zod";
 import { asc, count, eq, sql } from "drizzle-orm";
+import { VOTES_CLOSE_TIMESTAMP, VOTES_OPEN_TIMESTAMP } from "@/config";
+
+const MONTHS_ES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+
+// Ventana de votación vigente (config): rango completo de días, incluidos
+// los futuros/vacíos. El último día es el del cierre (exclusivo) en UTC.
+export const getVotesEvolutionRange = () => {
+    const startDate = new Date(VOTES_OPEN_TIMESTAMP);
+    const closeExclusive = new Date(VOTES_CLOSE_TIMESTAMP);
+
+    const toDayString = (d: Date) => d.toISOString().slice(0, 10);
+    const startDay = toDayString(startDate);
+    const endDay = toDayString(
+        new Date(closeExclusive.getTime() - 1) < startDate
+            ? startDate
+            : new Date(closeExclusive.getTime() - 1)
+    );
+
+    const days: string[] = [];
+    const labels: string[] = [];
+    for (
+        let t = Date.parse(`${startDay}T00:00:00Z`);
+        t <= Date.parse(`${endDay}T00:00:00Z`);
+        t += 86_400_000
+    ) {
+        const day = new Date(t);
+        days.push(toDayString(day));
+        labels.push(`${day.getUTCDate()} ${MONTHS_ES[day.getUTCMonth()]}`);
+    }
+
+    return { startDate, closeExclusive, days, labels };
+};
 
 
 export const VoteSchema = z.object({

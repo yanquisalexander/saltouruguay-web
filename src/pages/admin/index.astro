@@ -24,7 +24,6 @@ import cacheService from "@/services/cache";
 import { GeminiService } from "@/services/gemini";
 import { markdown } from "@astropub/md";
 import { DateTime } from "luxon";
-import AwardsCurrentVotes from "@/components/admin/AwardsCurrentVotes.astro";
 
 const session = await getSession(Astro.request);
 
@@ -353,10 +352,6 @@ const todayFormatted = DateTime.now()
         </div>
       </div>
 
-      {/* 3. AWARDS CURRENT VOTES (3 Cols) */}
-      <div class="lg:col-span-3">
-        <AwardsCurrentVotes />
-      </div>
     </div>
   </div>
 </AdminLayout>

@@ -43,6 +43,12 @@ const navigationGroups = [
             { label: "Torneos", url: "/admin/torneos", icon: "trophy" },
             { label: "MC Extremo", url: "/admin/mc-extremo", icon: "swords" },
             { label: "Streamer Wars", url: "/admin/guerra-streamers", icon: "gamepad" },
+        ],
+    },
+    {
+        title: "Awards",
+        links: [
+            { label: "Votos actuales", url: "/admin/awards", icon: "trophy" },
             { label: "Awards Preview", url: "/admin/awards-preview", icon: "medal" },
         ],
     },

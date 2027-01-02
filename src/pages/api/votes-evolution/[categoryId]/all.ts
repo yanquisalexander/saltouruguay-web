@@ -1,18 +1,24 @@
 import { client } from "@/db/client";
 import { VotesTable } from "@/db/schema";
-import { and, eq, sql, gte, lte } from "drizzle-orm";
+import { and, eq, sql, gte, lt } from "drizzle-orm";
 import type { APIRoute } from "astro";
 import { NOMINEES } from "@/awards/Nominees";
+import { AWARDS_VOTES_COOKIE, hasAwardsVotesAccess } from "@/lib/awardsVotesGate";
+import { getVotesEvolutionRange } from "@/utils/awards-vote-system";
 
-export const GET: APIRoute = async ({ params }) => {
+export const GET: APIRoute = async ({ params, cookies }) => {
+    if (!hasAwardsVotesAccess(cookies.get(AWARDS_VOTES_COOKIE)?.value)) {
+        return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 });
+    }
+
     const { categoryId } = params;
 
     if (!categoryId) {
         return new Response(JSON.stringify({ error: "Missing parameters" }), { status: 400 });
     }
 
-    const startDate = new Date('2025-12-01T00:00:00');
-    const endDate = new Date('2025-12-23T23:59:59');
+    const { startDate, closeExclusive, days, labels: rangeLabels } =
+        getVotesEvolutionRange();
 
     try {
         const votes = await client
@@ -33,7 +39,7 @@ export const GET: APIRoute = async ({ params }) => {
                 and(
                     eq(VotesTable.categoryId, categoryId),
                     gte(VotesTable.createdAt, startDate),
-                    lte(VotesTable.createdAt, endDate)
+                    lt(VotesTable.createdAt, closeExclusive)
                 )
             )
             .groupBy(VotesTable.nomineeId, sql`TO_CHAR(${VotesTable.createdAt}, 'YYYY-MM-DD')`)
@@ -50,13 +56,8 @@ export const GET: APIRoute = async ({ params }) => {
             nomineesData[v.nomineeId].dailyVotes[v.date] = Number(v.count);
         });
 
-        const labels: string[] = [];
+        const labels: string[] = [...rangeLabels];
         const datasets: any[] = []; // Will hold data for each nominee
-
-        // Generate labels (dates)
-        for (let d = 1; d <= 23; d++) {
-            labels.push(`${d} Dic`);
-        }
 
         // Build datasets
         Object.keys(nomineesData).forEach(nomineeId => {
@@ -72,8 +73,7 @@ export const GET: APIRoute = async ({ params }) => {
             let cumulativePoints = 0;
             let cumulativeVotes = 0;
 
-            for (let d = 1; d <= 23; d++) {
-                const dateStr = `2025-12-${d.toString().padStart(2, '0')}`;
+            for (const dateStr of days) {
                 const points = nomineesData[nomineeId].dailyPoints[dateStr] || 0;
                 const votesCount = nomineesData[nomineeId].dailyVotes[dateStr] || 0;
 

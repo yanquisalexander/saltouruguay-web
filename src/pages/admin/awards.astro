@@ -1,0 +1,110 @@
+---
+import { checkAdmin } from "@/lib/checkAdmin";
+import {
+  AWARDS_VOTES_COOKIE,
+  hasAwardsVotesAccess,
+  isAwardsVotesConfigured,
+} from "@/lib/awardsVotesGate";
+import { getSession } from "auth-astro/server";
+import AdminLayout from "@/layouts/AdminLayout.astro";
+import AdminPageHeader from "@/components/admin/AdminPageHeader.astro";
+import AwardsCurrentVotes from "@/components/admin/AwardsCurrentVotes.astro";
+import { LucideLock, LucideShieldAlert, LucideKeyRound, LucideEye } from "lucide-preact";
+
+const session = await getSession(Astro.request);
+const checkResult = await checkAdmin(session);
+if (checkResult) return checkResult;
+
+const configured = isAwardsVotesConfigured();
+const unlocked =
+  configured && hasAwardsVotesAccess(Astro.cookies.get(AWARDS_VOTES_COOKIE)?.value);
+const error = Astro.url.searchParams.get("error");
+---
+
+<AdminLayout
+  title="Awards"
+  session={session}
+  description="Votos actuales de los SaltoAwards en curso. Acceso restringido."
+>
+  <div class="space-y-6">
+    <AdminPageHeader
+      title="Votos actuales"
+      description="Resultados en curso de la votación de los SaltoAwards. Solo visible con la contraseña de Awards."
+      pathname="/admin/awards"
+      badge="SaltoAwards"
+      badgeTone="amber"
+    >
+      <div slot="actions" class="flex flex-wrap items-center gap-2">
+        <a
+          href="/admin/awards-preview"
+          class="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.07] text-white/70 hover:text-white text-[11px] font-rubik font-medium transition-colors"
+        >
+          <LucideEye size={13} />
+          <span>Awards Preview</span>
+        </a>
+      </div>
+    </AdminPageHeader>
+
+    {
+      !configured ? (
+        <div class="rounded-2xl bg-amber-500/[0.06] border border-amber-400/25 p-6 flex gap-4">
+          <span class="p-2.5 h-fit rounded-xl bg-amber-500/15 border border-amber-400/30 text-amber-300">
+            <LucideShieldAlert size={20} />
+          </span>
+          <div>
+            <h2 class="font-anton text-base uppercase tracking-wide text-white">
+              Contraseña no configurada
+            </h2>
+            <p class="font-rubik text-sm text-white/55 mt-1.5 leading-relaxed">
+              Esta sección está bloqueada por seguridad. Definí la variable de
+              entorno <code class="text-amber-300">AWARDS_VOTES_PASSWORD</code>{" "}
+              en el servidor (secret) y reiniciá la aplicación para desbloquearla.
+            </p>
+          </div>
+        </div>
+      ) : !unlocked ? (
+        <div class="mx-auto max-w-md rounded-2xl bg-[#120b1f]/60 border border-white/[0.08] p-6 sm:p-8 text-center shadow-2xl shadow-black/40">
+          <span class="inline-flex p-3.5 rounded-2xl bg-[#e5be6a]/10 border border-[#e5be6a]/30 text-[#e5be6a] mb-4">
+            <LucideLock size={22} />
+          </span>
+          <h2 class="font-anton text-xl uppercase tracking-wide text-white">
+            Sección protegida
+          </h2>
+          <p class="font-rubik text-sm text-white/50 mt-2 leading-relaxed">
+            Los votos actuales de los SaltoAwards solo se muestran con la
+            contraseña de Awards.
+          </p>
+
+          {error === "1" && (
+            <p class="mt-4 rounded-xl bg-rose-500/10 border border-rose-400/25 text-rose-300 font-rubik text-sm px-4 py-2.5">
+              Contraseña incorrecta. Probá de nuevo.
+            </p>
+          )}
+
+          <form method="POST" action="/api/admin/awards-unlock" class="mt-5 space-y-3">
+            <label class="sr-only" for="awards-password">
+              Contraseña de Awards
+            </label>
+            <input
+              id="awards-password"
+              name="password"
+              type="password"
+              required
+              autocomplete="current-password"
+              placeholder="Contraseña"
+              class="w-full rounded-xl bg-black/40 border border-white/10 px-4 py-3 font-rubik text-sm text-white placeholder:text-white/30 outline-none focus:border-[#e5be6a]/50 focus:ring-2 focus:ring-[#e5be6a]/25 transition"
+            />
+            <button
+              type="submit"
+              class="w-full inline-flex items-center justify-center gap-2 rounded-full border border-[#e5be6a]/40 bg-[linear-gradient(135deg,rgba(245,225,164,0.92),rgba(190,142,54,0.92))] hover:brightness-110 text-[#140f04] font-rubik font-semibold text-sm px-4 py-3 transition"
+            >
+              <LucideKeyRound size={16} />
+              <span>Ver votos</span>
+            </button>
+          </form>
+        </div>
+      ) : (
+        <AwardsCurrentVotes />
+      )}
+  </div>
+</AdminLayout>
