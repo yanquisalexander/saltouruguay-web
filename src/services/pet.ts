@@ -7,7 +7,7 @@ import {
   PetDailyProgressTable,
   UsersTable,
 } from '@/db/schema';
-import { eq, and, desc, sql } from 'drizzle-orm';
+import { eq, and, desc, isNull, sql } from 'drizzle-orm';
 import { BancoSaltanoService } from './banco-saltano';
 import {
   PET_ITEMS_CATALOG,
@@ -424,7 +424,14 @@ export class PetService {
             lastInteraction: sql`current_timestamp`,
             updatedAt: sql`current_timestamp`,
           })
-          .where(eq(PetsTable.ownerId, userId));
+          // Guard atómico: si murió o ya se internó mientras calculábamos, no pisar ese estado.
+          .where(
+            and(
+              eq(PetsTable.ownerId, userId),
+              isNull(PetsTable.diedAt),
+              isNull(PetsTable.hospitalizedAt)
+            )
+          );
       }
     }
 
@@ -1625,7 +1632,7 @@ export class PetService {
         lastInteraction: sql`current_timestamp`,
         updatedAt: sql`current_timestamp`,
       })
-      .where(eq(PetsTable.ownerId, userId));
+      .where(and(eq(PetsTable.ownerId, userId), isNull(PetsTable.diedAt)));
 
     return { success: true };
   }

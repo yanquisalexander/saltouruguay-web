@@ -97,6 +97,7 @@ const adFreePathPrefixes = [
   "/api/linked-accounts",
   "/oauth",
   "/gamecenter/oauth",
+  "/comunidad/mascota",
 ];
 const isAdFreeFlow = adFreePathPrefixes.some(
   (prefix) => Astro.url.pathname === prefix || Astro.url.pathname.startsWith(`${prefix}/`),
