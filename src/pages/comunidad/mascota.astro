@@ -2,10 +2,17 @@
 import { getSession } from "auth-astro/server";
 import Layout from "@/layouts/Layout.astro";
 import PetApp from "@/components/pet/PetApp.tsx";
+import { getActivityUserId } from "@/lib/discord-activity";
 
 const session = await getSession(Astro.request);
 
-if (!session) {
+// Sin sesión de Twitch, se acepta solo la sesión puente de la Discord Activity.
+// Esa cookie válida solo puede venir del bootstrap de la activity (host discordsays),
+// así que también sirve como señal server-side de "estamos en Discord" para la UI.
+const activityUserId = await getActivityUserId(Astro.cookies);
+const isActivity = activityUserId !== null;
+
+if (!session && !activityUserId) {
   return Astro.redirect("/signin?redirect=/comunidad/mascota");
 }
 ---
@@ -18,5 +25,5 @@ if (!session) {
   noindex
   mainClassname="min-h-dvh overflow-x-hidden overflow-y-auto p-0"
 >
-  <PetApp client:only="preact" />
+  <PetApp client:only="preact" isActivity={isActivity} />
 </Layout>

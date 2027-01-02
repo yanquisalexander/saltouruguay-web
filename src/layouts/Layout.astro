@@ -98,6 +98,7 @@ const adFreePathPrefixes = [
   "/oauth",
   "/gamecenter/oauth",
   "/comunidad/mascota",
+  "/services/discord",
 ];
 const isAdFreeFlow = adFreePathPrefixes.some(
   (prefix) => Astro.url.pathname === prefix || Astro.url.pathname.startsWith(`${prefix}/`),
@@ -130,6 +131,22 @@ const shouldShowAds = !isAdFreeFlow;
         try {
           if (localStorage.getItem("salto:snow") === "off") {
             document.documentElement.dataset.snow = "off";
+          }
+        } catch {}
+      })();
+    </script>
+    <script is:inline>
+      // Discord Activity: el launch abre la raíz del mapping con frame_id/instance_id
+      // en la query (los lee el Embedded SDK). Ahí no es la home: es el bootstrap.
+      (() => {
+        try {
+          const params = new URLSearchParams(window.location.search);
+          if (
+            window.location.pathname === "/" &&
+            params.has("frame_id") &&
+            params.has("instance_id")
+          ) {
+            window.location.replace("/services/discord/mascota" + window.location.search);
           }
         } catch {}
       })();

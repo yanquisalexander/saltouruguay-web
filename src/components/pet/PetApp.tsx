@@ -33,7 +33,12 @@ import './pet-game.css';
 
 type ActiveOverlay = 'none' | 'store' | 'arcade' | 'missions' | 'game-citrus' | 'game-jump' | 'game-ritmo';
 
-export default function PetApp() {
+interface PetAppProps {
+  /** True cuando la página se sirve dentro de la Discord Activity (cookie puente válida). */
+  isActivity?: boolean;
+}
+
+export default function PetApp({ isActivity = false }: PetAppProps = {}) {
   const [pet, setPet] = useState<PetData | null>(null);
   const [coins, setCoins] = useState(0);
   const [inventory, setInventory] = useState<InventoryEntry[]>([]);
@@ -486,6 +491,7 @@ export default function PetApp() {
   if (!pet) {
     return (
       <AdoptPet
+        isActivity={isActivity}
         onPetCreated={(created) => {
           // Arranca el huevo abriéndose de inmediato y carga la mascota en segundo plano sin recargar
           setHatching(created);
@@ -510,6 +516,7 @@ export default function PetApp() {
         pet={pet}
         coins={coins}
         muted={muted}
+        isActivity={isActivity}
         onToggleMute={toggleMute}
       />
 

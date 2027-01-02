@@ -13,6 +13,8 @@ interface PetHUDProps {
   pet: PetData;
   coins: number;
   muted: boolean;
+  /** En la Discord Activity no hay navegación del sitio: se ocultan los links salientes. */
+  isActivity?: boolean;
   onToggleMute: () => void;
 }
 
@@ -22,7 +24,7 @@ function getStatColor(value: number, base: string): string {
   return base;
 }
 
-export default function PetHUD({ pet, coins, muted, onToggleMute }: PetHUDProps) {
+export default function PetHUD({ pet, coins, muted, isActivity = false, onToggleMute }: PetHUDProps) {
   const needs: Array<{ key: keyof PetStats; icon: string; label: string; color: string }> = [
     { key: 'hunger', icon: '🍔', label: 'Hambre', color: '#fb923c' },
     { key: 'energy', icon: '⚡', label: 'Energía', color: '#facc15' },
@@ -35,14 +37,16 @@ export default function PetHUD({ pet, coins, muted, onToggleMute }: PetHUDProps)
       {/* Top Row: Back + Name/Level + Coins/Streak/Mute */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <a
-            href="/comunidad"
-            className="pet-glass-soft pet-btn-tactile w-10 h-10 rounded-2xl flex items-center justify-center text-white/80 hover:text-white shrink-0"
-            aria-label="Volver a Comunidad"
-            title="Volver a Comunidad"
-          >
-            <LucideArrowLeft size={18} />
-          </a>
+          {!isActivity && (
+            <a
+              href="/comunidad"
+              className="pet-glass-soft pet-btn-tactile w-10 h-10 rounded-2xl flex items-center justify-center text-white/80 hover:text-white shrink-0"
+              aria-label="Volver a Comunidad"
+              title="Volver a Comunidad"
+            >
+              <LucideArrowLeft size={18} />
+            </a>
+          )}
 
           {/* Name & Level XP Badge */}
           <div className="pet-glass-soft rounded-2xl px-3 py-1.5 flex items-center gap-2.5 min-w-0">
@@ -101,16 +105,28 @@ export default function PetHUD({ pet, coins, muted, onToggleMute }: PetHUDProps)
             </div>
           )}
 
-          <a
-            href="/comunidad/banco"
-            className="pet-glass-soft pet-btn-tactile rounded-2xl px-2.5 sm:px-3 py-1.5 flex items-center gap-1.5 text-amber-300 hover:border-amber-400/40"
-            title="SaltoCoins en el Banco Saltano"
-          >
-            <LucideCoins size={15} className="text-amber-400" />
-            <span className="pet-font-display font-bold text-sm tabular-nums leading-none">
-              {coins.toLocaleString('es-UY')}
-            </span>
-          </a>
+          {isActivity ? (
+            <div
+              className="pet-glass-soft rounded-2xl px-2.5 sm:px-3 py-1.5 flex items-center gap-1.5 text-amber-300"
+              title="SaltoCoins"
+            >
+              <LucideCoins size={15} className="text-amber-400" />
+              <span className="pet-font-display font-bold text-sm tabular-nums leading-none">
+                {coins.toLocaleString('es-UY')}
+              </span>
+            </div>
+          ) : (
+            <a
+              href="/comunidad/banco"
+              className="pet-glass-soft pet-btn-tactile rounded-2xl px-2.5 sm:px-3 py-1.5 flex items-center gap-1.5 text-amber-300 hover:border-amber-400/40"
+              title="SaltoCoins en el Banco Saltano"
+            >
+              <LucideCoins size={15} className="text-amber-400" />
+              <span className="pet-font-display font-bold text-sm tabular-nums leading-none">
+                {coins.toLocaleString('es-UY')}
+              </span>
+            </a>
+          )}
 
           <button
             type="button"

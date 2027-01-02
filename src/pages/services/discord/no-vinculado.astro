@@ -1,0 +1,18 @@
+---
+import Layout from "@/layouts/Layout.astro";
+import DiscordNotLinkedDialog from "@/components/discord-activity/DiscordNotLinkedDialog.tsx";
+
+const clientId = import.meta.env.DISCORD_CLIENT_ID as string | undefined;
+const siteUrl = (Astro.site?.toString() ?? Astro.url.origin).replace(/\/$/, "");
+---
+
+<Layout
+  title="Discord no vinculado — Mascota Saltana"
+  description="Vinculá tu Discord para entrar a tu Mascota Saltana desde la actividad."
+  hideFooter={true}
+  hideHeader
+  noindex
+  mainClassname="flex flex-col items-center justify-center min-h-dvh w-full relative overflow-hidden"
+>
+  <DiscordNotLinkedDialog client:only="preact" clientId={clientId} siteUrl={siteUrl} />
+</Layout>

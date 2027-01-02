@@ -1,0 +1,18 @@
+---
+import Layout from "@/layouts/Layout.astro";
+import DiscordActivityBootstrap from "@/components/discord-activity/DiscordActivityBootstrap.tsx";
+
+const clientId = import.meta.env.DISCORD_CLIENT_ID as string | undefined;
+const siteUrl = (Astro.site?.toString() ?? Astro.url.origin).replace(/\/$/, "");
+---
+
+<Layout
+  title="Mascota Saltana · Discord"
+  description="Entrá a tu Mascota Saltana desde la Discord Activity de Salto Uruguay."
+  hideFooter={true}
+  hideHeader
+  noindex
+  mainClassname="min-h-dvh overflow-x-hidden overflow-y-auto p-0"
+>
+  <DiscordActivityBootstrap client:only="preact" clientId={clientId} siteUrl={siteUrl} />
+</Layout>

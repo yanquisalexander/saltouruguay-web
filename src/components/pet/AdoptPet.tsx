@@ -12,10 +12,11 @@ import { petToast } from '@/utils/petToast';
 import type { BlobAppearance, BlobMood } from '@/utils/petBlobLottie';
 
 interface AdoptPetProps {
+  isActivity?: boolean;
   onPetCreated: (created: { name: string; appearance: Partial<BlobAppearance> }) => void;
 }
 
-export default function AdoptPet({ onPetCreated }: AdoptPetProps) {
+export default function AdoptPet({ isActivity = false, onPetCreated }: AdoptPetProps) {
   const [name, setName] = useState('');
   const [bodyPreset, setBodyPreset] = useState(BLOB_BODY_PRESETS[0]);
   const [hpPreset, setHpPreset] = useState(BLOB_HEADPHONE_PRESETS[0]);
@@ -83,13 +84,15 @@ export default function AdoptPet({ onPetCreated }: AdoptPetProps) {
         }}
       />
 
-      <a
-        href="/comunidad"
-        className="pet-glass-soft pet-btn-tactile absolute top-3 left-3 sm:top-4 sm:left-4 z-20 px-3 py-2 rounded-2xl flex items-center gap-1.5 text-sm font-semibold text-white/80 hover:text-white"
-      >
-        <LucideArrowLeft size={16} />
-        <span className="hidden sm:inline">Comunidad</span>
-      </a>
+      {!isActivity && (
+        <a
+          href="/comunidad"
+          className="pet-glass-soft pet-btn-tactile absolute top-3 left-3 sm:top-4 sm:left-4 z-20 px-3 py-2 rounded-2xl flex items-center gap-1.5 text-sm font-semibold text-white/80 hover:text-white"
+        >
+          <LucideArrowLeft size={16} />
+          <span className="hidden sm:inline">Comunidad</span>
+        </a>
+      )}
 
       {/* Compact split layout on md+ so everything fits easily on 1366x768 */}
       <div className="pet-glass relative z-10 w-full max-w-3xl rounded-[28px] sm:rounded-[34px] overflow-hidden grid grid-cols-1 md:grid-cols-[290px_1fr]">

@@ -2,16 +2,21 @@ import { ActionError, defineAction } from 'astro:actions';
 import { z } from 'astro:schema';
 import { PetService } from '@/services/pet';
 import { getSession } from 'auth-astro/server';
+import type { AstroCookies } from 'astro';
+import { getActivityUserId } from '@/lib/discord-activity';
 
-async function requireUserId(request: Request): Promise<number> {
-  const session = await getSession(request);
-  if (!session?.user?.id) {
-    throw new ActionError({
-      code: 'UNAUTHORIZED',
-      message: 'Debes iniciar sesión para acceder a tu mascota',
-    });
-  }
-  return session.user.id;
+async function requireUserId(context: { request: Request; cookies: AstroCookies }): Promise<number> {
+  const session = await getSession(context.request);
+  if (session?.user?.id) return session.user.id;
+
+  // Discord Activity: sesión puente (cookies SUS emitidas por /services/discord/activity-session)
+  const activityUserId = await getActivityUserId(context.cookies);
+  if (activityUserId) return activityUserId;
+
+  throw new ActionError({
+    code: 'UNAUTHORIZED',
+    message: 'Debes iniciar sesión para acceder a tu mascota',
+  });
 }
 
 export const pet = {
@@ -20,7 +25,7 @@ export const pet = {
    */
   getOverview: defineAction({
     handler: async (_, context) => {
-      const userId = await requireUserId(context.request);
+      const userId = await requireUserId(context);
       try {
         return await PetService.getPetOverview(userId);
       } catch (error: any) {
@@ -42,7 +47,7 @@ export const pet = {
       skinId: z.string().optional(),
     }),
     handler: async (input, context) => {
-      const userId = await requireUserId(context.request);
+      const userId = await requireUserId(context);
       try {
         const created = await PetService.createPet(userId, input.name, {
           bodyColor: input.bodyColor,
@@ -66,7 +71,7 @@ export const pet = {
 
   getPet: defineAction({
     handler: async (_, context) => {
-      const userId = await requireUserId(context.request);
+      const userId = await requireUserId(context);
       try {
         return await PetService.getPet(userId);
       } catch (error: any) {
@@ -80,7 +85,7 @@ export const pet = {
 
   petInteraction: defineAction({
     handler: async (_, context) => {
-      const userId = await requireUserId(context.request);
+      const userId = await requireUserId(context);
       try {
         return await PetService.petInteraction(userId);
       } catch (error: any) {
@@ -94,7 +99,7 @@ export const pet = {
 
   claimDailyGift: defineAction({
     handler: async (_, context) => {
-      const userId = await requireUserId(context.request);
+      const userId = await requireUserId(context);
       try {
         return await PetService.claimDailyGift(userId);
       } catch (error: any) {
@@ -111,7 +116,7 @@ export const pet = {
       mode: z.enum(['free', 'instant']),
     }),
     handler: async (input, context) => {
-      const userId = await requireUserId(context.request);
+      const userId = await requireUserId(context);
       try {
         return await PetService.dischargeFromHospital(userId, input.mode);
       } catch (error: any) {
@@ -126,7 +131,7 @@ export const pet = {
   feedPet: defineAction({
     input: z.object({ itemId: z.number() }),
     handler: async (input, context) => {
-      const userId = await requireUserId(context.request);
+      const userId = await requireUserId(context);
       try {
         return await PetService.feedPet(userId, input.itemId);
       } catch (error: any) {
@@ -140,7 +145,7 @@ export const pet = {
 
   cleanPet: defineAction({
     handler: async (_, context) => {
-      const userId = await requireUserId(context.request);
+      const userId = await requireUserId(context);
       try {
         return await PetService.cleanPet(userId);
       } catch (error: any) {
@@ -155,7 +160,7 @@ export const pet = {
   playWithPet: defineAction({
     input: z.object({ itemId: z.number().optional() }),
     handler: async (input, context) => {
-      const userId = await requireUserId(context.request);
+      const userId = await requireUserId(context);
       try {
         return await PetService.playWithPet(userId, input.itemId);
       } catch (error: any) {
@@ -174,7 +179,7 @@ export const pet = {
       durationMs: z.number().min(0).optional(),
     }),
     handler: async (input, context) => {
-      const userId = await requireUserId(context.request);
+      const userId = await requireUserId(context);
       try {
         return await PetService.submitMinigameScore(userId, input);
       } catch (error: any) {
@@ -191,7 +196,7 @@ export const pet = {
       gameName: z.enum(['citrus', 'jump', 'ritmo']),
     }),
     handler: async (input, context) => {
-      await requireUserId(context.request);
+      await requireUserId(context);
       try {
         return await PetService.getMinigameLeaderboard(input.gameName);
       } catch (error: any) {
@@ -206,7 +211,7 @@ export const pet = {
   claimMission: defineAction({
     input: z.object({ missionId: z.string().min(1) }),
     handler: async (input, context) => {
-      const userId = await requireUserId(context.request);
+      const userId = await requireUserId(context);
       try {
         return await PetService.claimMission(userId, input.missionId);
       } catch (error: any) {
@@ -220,7 +225,7 @@ export const pet = {
 
   claimDailyChest: defineAction({
     handler: async (_, context) => {
-      const userId = await requireUserId(context.request);
+      const userId = await requireUserId(context);
       try {
         return await PetService.claimDailyChest(userId);
       } catch (error: any) {
@@ -234,7 +239,7 @@ export const pet = {
 
   putPetToSleep: defineAction({
     handler: async (_, context) => {
-      const userId = await requireUserId(context.request);
+      const userId = await requireUserId(context);
       try {
         return await PetService.putPetToSleep(userId);
       } catch (error: any) {
@@ -248,7 +253,7 @@ export const pet = {
 
   wakePet: defineAction({
     handler: async (_, context) => {
-      const userId = await requireUserId(context.request);
+      const userId = await requireUserId(context);
       try {
         return await PetService.wakePet(userId);
       } catch (error: any) {
@@ -266,7 +271,7 @@ export const pet = {
       quantity: z.number().min(1).max(20).default(1),
     }),
     handler: async (input, context) => {
-      const userId = await requireUserId(context.request);
+      const userId = await requireUserId(context);
       try {
         return await PetService.purchaseItem(userId, input.itemId, input.quantity);
       } catch (error: any) {
@@ -283,7 +288,7 @@ export const pet = {
 
   getUserInventory: defineAction({
     handler: async (_, context) => {
-      const userId = await requireUserId(context.request);
+      const userId = await requireUserId(context);
       try {
         return await PetService.getUserInventory(userId);
       } catch (error: any) {
@@ -298,7 +303,7 @@ export const pet = {
   getStoreItems: defineAction({
     input: z.object({ category: z.string().optional() }),
     handler: async (input, context) => {
-      await requireUserId(context.request);
+      await requireUserId(context);
       try {
         return await PetService.getStoreItems(input.category as any);
       } catch (error: any) {
@@ -312,7 +317,7 @@ export const pet = {
 
   getPetHouse: defineAction({
     handler: async (_, context) => {
-      const userId = await requireUserId(context.request);
+      const userId = await requireUserId(context);
       try {
         return await PetService.getPetHouse(userId);
       } catch (error: any) {
@@ -337,7 +342,7 @@ export const pet = {
       backgroundId: z.string().optional(),
     }),
     handler: async (input, context) => {
-      const userId = await requireUserId(context.request);
+      const userId = await requireUserId(context);
       try {
         return await PetService.updateHouseLayout(userId, input.layout, input.backgroundId);
       } catch (error: any) {
@@ -352,7 +357,7 @@ export const pet = {
   equipItem: defineAction({
     input: z.object({ itemId: z.number() }),
     handler: async (input, context) => {
-      const userId = await requireUserId(context.request);
+      const userId = await requireUserId(context);
       try {
         return await PetService.equipItem(userId, input.itemId);
       } catch (error: any) {
@@ -369,7 +374,7 @@ export const pet = {
       slot: z.enum(['bodyColor', 'headphoneColor', 'hat', 'glasses', 'aura', 'bgTheme']),
     }),
     handler: async (input, context) => {
-      const userId = await requireUserId(context.request);
+      const userId = await requireUserId(context);
       try {
         return await PetService.unequipSlot(userId, input.slot);
       } catch (error: any) {
@@ -383,7 +388,7 @@ export const pet = {
 
   buryPet: defineAction({
     handler: async (_, context) => {
-      const userId = await requireUserId(context.request);
+      const userId = await requireUserId(context);
       try {
         return await PetService.deletePet(userId);
       } catch (error: any) {
