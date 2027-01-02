@@ -1,0 +1,219 @@
+@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap');
+
+/* Mascota Saltana 2.0 — Lenguaje visual de juego propio */
+
+.pet-game-shell {
+  --pet-bg: #060109;
+  --pet-card: #1a1b2e;
+  --pet-card-deep: #101020;
+  --pet-violet: #9146ff;
+  --pet-lime: #b4cd02;
+  --pet-gold: #e5be6a;
+  --pet-pink: #ff4f8b;
+  --pet-sky: #7dd3fc;
+  --pet-border: rgba(255, 255, 255, 0.11);
+  --pet-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  font-family: 'Rubik Variable', Rubik, system-ui, sans-serif;
+  background: var(--pet-bg);
+  color: #f4efff;
+}
+
+.pet-font-display {
+  font-family: 'Fredoka', 'Rubik Variable', system-ui, sans-serif;
+}
+
+.pet-glass {
+  background: linear-gradient(160deg, rgba(30, 26, 52, 0.84), rgba(13, 10, 24, 0.92));
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow:
+    0 18px 46px -16px rgba(0, 0, 0, 0.8),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+}
+
+.pet-glass-soft {
+  background: rgba(22, 18, 40, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+/* Botón táctil 3D estilo juego */
+.pet-btn-tactile {
+  transition:
+    transform 0.22s var(--pet-spring),
+    box-shadow 0.22s ease,
+    filter 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.pet-btn-tactile:hover:not(:disabled) {
+  transform: translateY(-2px);
+  filter: brightness(1.06);
+}
+
+.pet-btn-tactile:active:not(:disabled) {
+  transform: translateY(3px) scale(0.96);
+}
+
+/* Burbuja de diálogo del Blob */
+.pet-speech {
+  background: linear-gradient(165deg, rgba(32, 27, 56, 0.94), rgba(18, 15, 34, 0.96));
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 16px 36px -12px rgba(0, 0, 0, 0.7),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(18px);
+}
+
+.pet-speech::after {
+  content: '';
+  position: absolute;
+  bottom: -7px;
+  left: 50%;
+  width: 14px;
+  height: 14px;
+  transform: translateX(-50%) rotate(45deg);
+  background: rgba(18, 15, 34, 0.96);
+  border-right: 1px solid rgba(255, 255, 255, 0.14);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+/* Floating popups (+XP, +SC, ♥) */
+@keyframes pet-float-up {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 6px) scale(0.75);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -18px) scale(1.08);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -74px) scale(0.96);
+  }
+}
+
+.pet-float-popup {
+  animation: pet-float-up 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  pointer-events: none;
+}
+
+@keyframes pet-twinkle {
+  0%, 100% { opacity: 0.25; transform: scale(0.85); }
+  50% { opacity: 0.95; transform: scale(1.2); }
+}
+
+.pet-twinkle {
+  animation: pet-twinkle 3.2s ease-in-out infinite;
+}
+
+@keyframes pet-bubble-rise {
+  0% { opacity: 0; transform: translateY(0) scale(0.5); }
+  25% { opacity: 0.9; }
+  100% { opacity: 0; transform: translateY(-90px) scale(1.15); }
+}
+
+.pet-soap-bubble {
+  animation: pet-bubble-rise 1.2s ease-out forwards;
+  pointer-events: none;
+}
+
+@keyframes pet-gentle-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+.pet-gentle-bob {
+  animation: pet-gentle-bob 3s ease-in-out infinite;
+}
+
+@keyframes pet-gift-wiggle {
+  0%, 82%, 100% { transform: rotate(0deg) scale(1); }
+  86% { transform: rotate(-10deg) scale(1.08); }
+  90% { transform: rotate(10deg) scale(1.08); }
+  94% { transform: rotate(-6deg) scale(1.04); }
+  98% { transform: rotate(4deg) scale(1); }
+}
+
+.pet-gift-wiggle {
+  animation: pet-gift-wiggle 2.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pet-twinkle,
+  .pet-gentle-bob,
+  .pet-gift-wiggle,
+  .pet-soap-bubble,
+  .pet-float-popup,
+  .pet-hatch-dust,
+  .pet-egg-wobble,
+  .pet-egg-crack-shake,
+  .pet-hatch-flash {
+    animation: none !important;
+  }
+}
+
+/* ── Hatch Ceremony (estilo telón / intro SaltoAwards) ── */
+@keyframes pet-hatch-dust {
+  0%, 100% { transform: translateY(0) translateX(0); opacity: 0.15; }
+  50% { transform: translateY(-34px) translateX(10px); opacity: 0.65; }
+}
+
+.pet-hatch-dust {
+  animation: pet-hatch-dust 9s ease-in-out infinite;
+}
+
+@keyframes pet-egg-wobble {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  20% { transform: rotate(-10deg) translateY(-4px); }
+  40% { transform: rotate(10deg) translateY(-2px); }
+  60% { transform: rotate(-12deg) translateY(-5px); }
+  80% { transform: rotate(11deg) translateY(-1px); }
+}
+
+.pet-egg-wobble {
+  transform-origin: bottom center;
+  animation: pet-egg-wobble 0.65s ease-in-out infinite;
+}
+
+@keyframes pet-egg-crack-shake {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  15% { transform: rotate(-14deg) scale(1.04, 0.96); }
+  30% { transform: rotate(14deg) scale(0.96, 1.05); }
+  45% { transform: rotate(-16deg) scale(1.06, 0.94); }
+  60% { transform: rotate(16deg) scale(0.95, 1.06); }
+  75% { transform: rotate(-10deg) scale(1.03); }
+  90% { transform: rotate(10deg) scale(1.02); }
+}
+
+.pet-egg-crack-shake {
+  transform-origin: bottom center;
+  animation: pet-egg-crack-shake 0.42s ease-in-out infinite;
+}
+
+@keyframes pet-hatch-flash {
+  0% { opacity: 0; transform: scale(0.5); }
+  25% { opacity: 0.95; transform: scale(1.05); }
+  100% { opacity: 0; transform: scale(1.4); }
+}
+
+.pet-hatch-flash {
+  animation: pet-hatch-flash 0.68s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.pet-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.pet-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.pet-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+}

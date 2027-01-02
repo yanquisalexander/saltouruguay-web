@@ -880,9 +880,34 @@ export const PetsTable = pgTable('pets', {
     // Crucial for serverless lazy evaluation
     lastInteraction: timestamp('last_interaction').notNull().default(sql`current_timestamp`),
     sleepingSince: timestamp('sleeping_since'),
+    // Progression & retention (Mascota Saltana 2.0)
+    xp: integer('xp').notNull().default(0),
+    level: integer('level').notNull().default(1),
+    careStreak: integer('care_streak').notNull().default(0),
+    lastCareDate: varchar('last_care_date', { length: 10 }), // YYYY-MM-DD (America/Montevideo)
+    lastDailyGiftDate: varchar('last_daily_gift_date', { length: 10 }),
+    lastPettedAt: timestamp('last_petted_at'),
+    totalInteractions: integer('total_interactions').notNull().default(0),
+    // Hospital Saltano (recoverable intermediate state instead of permanent death)
+    hospitalizedAt: timestamp('hospitalized_at'),
+    hospitalRecoveryEndsAt: timestamp('hospital_recovery_ends_at'),
+    hospitalReason: varchar('hospital_reason', { length: 64 }),
     createdAt: timestamp('created_at').notNull().default(sql`current_timestamp`),
     updatedAt: timestamp('updated_at').notNull().default(sql`current_timestamp`),
 });
+
+// Daily missions & minigame coin cap tracking per user (lazy reset by dateKey)
+export const PetDailyProgressTable = pgTable('pet_daily_progress', {
+    id: serial('id').primaryKey(),
+    userId: integer('user_id').notNull().references(() => UsersTable.id, { onDelete: 'cascade' }),
+    dateKey: varchar('date_key', { length: 10 }).notNull(), // YYYY-MM-DD (America/Montevideo)
+    missions: jsonb('missions').notNull().default([]),
+    chestClaimed: boolean('chest_claimed').notNull().default(false),
+    coinsEarnedGames: integer('coins_earned_games').notNull().default(0),
+    updatedAt: timestamp('updated_at').notNull().default(sql`current_timestamp`),
+}, (t) => ({
+    uniqueUserDate: unique('pet_daily_user_date_idx').on(t.userId, t.dateKey),
+}));
 
 // User's inventory of purchased items
 export const PetUserInventoryTable = pgTable('pet_user_inventory', {
@@ -940,6 +965,13 @@ export const petHousesRelations = relations(PetHousesTable, ({ one }) => ({
 export const petMinigameScoresRelations = relations(PetMinigameScoresTable, ({ one }) => ({
     user: one(UsersTable, {
         fields: [PetMinigameScoresTable.userId],
+        references: [UsersTable.id],
+    }),
+}));
+
+export const petDailyProgressRelations = relations(PetDailyProgressTable, ({ one }) => ({
+    user: one(UsersTable, {
+        fields: [PetDailyProgressTable.userId],
         references: [UsersTable.id],
     }),
 }));

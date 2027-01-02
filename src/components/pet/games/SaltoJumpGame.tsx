@@ -1,389 +1,509 @@
 import { h } from 'preact';
 import { useState, useEffect, useRef } from 'preact/hooks';
-import { LucideTrophy, LucideX, LucidePlay, LucideArrowUp } from 'lucide-preact';
-import { playSound, STREAMER_WARS_SOUNDS } from "@/consts/Sounds";
-import PetSprite from '../PetSprite';
+import { LucideTrophy, LucideX, LucidePlay, LucideRotateCcw, LucideCoins, LucideArrowUp } from 'lucide-preact';
+import { playSound, STREAMER_WARS_SOUNDS } from '@/consts/Sounds';
+import PetBlobLottie from '../PetBlobLottie';
+import type { BlobAppearance, BlobMood } from '@/utils/petBlobLottie';
+import type { MinigameSubmitSummary } from './CitrusRainGame';
 
 interface SaltoJumpGameProps {
-    onComplete: (score: number) => void;
-    onClose: () => void;
-    appearance: {
-        color: string;
-        skinId: string | null;
-        hatId: string | null;
-        accessoryId: string | null;
-        eyesId: string | null;
-        mouthId: string | null;
-    };
+  appearance: Partial<BlobAppearance>;
+  personalBest: number;
+  muted?: boolean;
+  onFinishRun: (score: number, durationMs: number) => Promise<MinigameSubmitSummary | null>;
+  onClose: () => void;
 }
 
 interface Obstacle {
-    id: number;
-    x: number; // Percentage 0-100
-    type: 'rock' | 'puddle';
-    width: number;
-    height: number;
+  id: number;
+  x: number; // % 0-110
+  type: 'rock' | 'puddle' | 'drone';
+  width: number; // %
+  height: number; // px relative to ground
+  yOffset: number; // px above ground (0 for ground obstacles, >0 for aerial)
 }
 
 interface Coin {
-    id: number;
-    x: number;
-    y: number;
-    collected: boolean;
+  id: number;
+  x: number;
+  y: number; // px above ground
 }
 
-export default function SaltoJumpGame({ onComplete, onClose, appearance }: SaltoJumpGameProps) {
-    const [gameState, setGameState] = useState<'intro' | 'playing' | 'gameover'>('intro');
-    const [score, setScore] = useState(0);
-    const [highScore, setHighScore] = useState(0);
+const GRAVITY = 2100; // px/s^2
+const JUMP_VELOCITY = 760; // px/s
+const DOUBLE_JUMP_VELOCITY = 660;
+const GROUND_HEIGHT = 76;
 
-    // Physics state
-    const [playerY, setPlayerY] = useState(0); // 0 is ground, positive is up
-    const [isJumping, setIsJumping] = useState(false);
-    const velocityY = useRef(0);
-    const gravity = 0.6;
-    const jumpForce = 12;
+export default function SaltoJumpGame({
+  appearance,
+  personalBest,
+  muted = false,
+  onFinishRun,
+  onClose,
+}: SaltoJumpGameProps) {
+  const [phase, setPhase] = useState<'intro' | 'playing' | 'gameover'>('intro');
+  const [score, setScore] = useState(0);
+  const [playerY, setPlayerY] = useState(0);
+  const [isDucking, setIsDucking] = useState(false);
+  const [obstacles, setObstacles] = useState<Obstacle[]>([]);
+  const [coins, setCoins] = useState<Coin[]>([]);
+  const [blobMood, setBlobMood] = useState<BlobMood>('jugando');
+  const [bgOffset, setBgOffset] = useState(0);
+  const [summary, setSummary] = useState<MinigameSubmitSummary | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
-    const [obstacles, setObstacles] = useState<Obstacle[]>([]);
-    const [coins, setCoins] = useState<Coin[]>([]);
+  const rafRef = useRef<number>();
+  const lastTimeRef = useRef<number>(0);
+  const startedAtRef = useRef<number>(0);
+  const playerYRef = useRef<number>(0);
+  const velYRef = useRef<number>(0);
+  const jumpsUsedRef = useRef<number>(0);
+  const duckRef = useRef<boolean>(false);
+  const speedRef = useRef<number>(48); // % per second
+  const spawnTimerRef = useRef<number>(0);
+  const coinTimerRef = useRef<number>(0);
+  const scoreRef = useRef<number>(0);
+  const bgOffsetRef = useRef<number>(0);
+  const obstaclesRef = useRef<Obstacle[]>([]);
+  const coinsRef = useRef<Coin[]>([]);
+  const idRef = useRef<number>(1);
+  const finishedRef = useRef<boolean>(false);
 
-    const requestRef = useRef<number>();
-    const lastTimeRef = useRef<number>();
-    const spawnTimerRef = useRef<number>(0);
-    const scoreTimerRef = useRef<number>(0);
-    const gameSpeedRef = useRef<number>(0.8); // Increases over time
+  const triggerJump = () => {
+    if (phase !== 'playing' || finishedRef.current) return;
+    if (jumpsUsedRef.current < 2) {
+      velYRef.current = jumpsUsedRef.current === 0 ? JUMP_VELOCITY : DOUBLE_JUMP_VELOCITY;
+      jumpsUsedRef.current += 1;
+      setBlobMood(jumpsUsedRef.current === 2 ? 'sorpresa' : 'jugando');
+      if (!muted) playSound({ sound: STREAMER_WARS_SOUNDS.BUTTON_CLICK, volume: 0.25 });
+    }
+  };
 
-    // Ref for physics position to avoid stale closures and dependency loops
-    const playerYRef = useRef(0);
+  const endGame = async () => {
+    if (finishedRef.current) return;
+    finishedRef.current = true;
+    if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    setBlobMood('llanto');
+    setPhase('gameover');
+    if (!muted) playSound({ sound: STREAMER_WARS_SOUNDS.SIMON_SAYS_ERROR, volume: 0.4 });
+    const finalScore = Math.floor(scoreRef.current);
+    const durationMs = Math.max(1000, performance.now() - startedAtRef.current);
+    setSubmitting(true);
+    try {
+      const res = await onFinishRun(finalScore, durationMs);
+      setSummary(res);
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
-    // Game Loop
-    const animate = (time: number) => {
-        if (gameState !== 'playing') return;
+  const startGame = () => {
+    finishedRef.current = false;
+    playerYRef.current = 0;
+    velYRef.current = 0;
+    jumpsUsedRef.current = 0;
+    duckRef.current = false;
+    speedRef.current = 46;
+    spawnTimerRef.current = 0.6;
+    coinTimerRef.current = 1.2;
+    scoreRef.current = 0;
+    bgOffsetRef.current = 0;
+    obstaclesRef.current = [];
+    coinsRef.current = [];
+    startedAtRef.current = performance.now();
+    lastTimeRef.current = performance.now();
 
-        if (lastTimeRef.current !== undefined) {
-            // const deltaTime = time - lastTimeRef.current; // Use for smoother movement if needed
+    setScore(0);
+    setPlayerY(0);
+    setIsDucking(false);
+    setObstacles([]);
+    setCoins([]);
+    setSummary(null);
+    setBlobMood('jugando');
+    setPhase('playing');
+  };
 
-            // 1. Physics (Gravity & Jumping)
-            let newY = playerYRef.current + velocityY.current;
-
-            if (newY > 0) {
-                // In air
-                velocityY.current -= gravity;
-            } else {
-                // On ground
-                newY = 0;
-                velocityY.current = 0;
-                setIsJumping(false);
-            }
-            playerYRef.current = newY;
-            setPlayerY(newY);
-
-            // 2. Spawning Obstacles & Coins
-            spawnTimerRef.current += 1;
-            if (spawnTimerRef.current > 100 / gameSpeedRef.current) { // Spawn rate depends on speed
-                if (Math.random() > 0.3) {
-                    spawnObstacle();
-                } else {
-                    spawnCoin();
-                }
-                spawnTimerRef.current = 0;
-
-                // Increase speed slightly
-                if (gameSpeedRef.current < 2.5) {
-                    gameSpeedRef.current += 0.01;
-                }
-            }
-
-            // 3. Update Obstacles
-            setObstacles(prev => {
-                const newObstacles: Obstacle[] = [];
-                const playerRect = {
-                    left: 10, // Player is at 10-20% width
-                    right: 20,
-                    bottom: 10, // Ground level
-                    top: 10 + (newY * 2) // Height depends on jump
-                };
-
-                let collision = false;
-
-                prev.forEach(obs => {
-                    const newX = obs.x - gameSpeedRef.current;
-
-                    // Collision Detection
-                    // Simple box collision
-                    // Obstacle is at bottom, player jumps over
-                    if (
-                        newX < playerRect.right &&
-                        newX + obs.width > playerRect.left &&
-                        playerRect.bottom + newY < obs.height // Player is not high enough
-                    ) {
-                        collision = true;
-                    }
-
-                    if (newX > -20) {
-                        newObstacles.push({ ...obs, x: newX });
-                    }
-                });
-
-                if (collision) {
-                    handleGameOver();
-                }
-
-                return newObstacles;
-            });
-
-            // 4. Update Coins
-            setCoins(prev => {
-                const newCoins: Coin[] = [];
-                const playerRect = {
-                    left: 10,
-                    right: 20,
-                    bottom: newY,
-                    top: newY + 15
-                };
-
-                prev.forEach(coin => {
-                    const newX = coin.x - gameSpeedRef.current;
-                    let collected = coin.collected;
-
-                    if (!collected &&
-                        newX < playerRect.right &&
-                        newX + 5 > playerRect.left &&
-                        coin.y < playerRect.top &&
-                        coin.y + 5 > playerRect.bottom
-                    ) {
-                        collected = true;
-                        handleCollectCoin();
-                    }
-
-                    if (newX > -10 && !collected) {
-                        newCoins.push({ ...coin, x: newX });
-                    }
-                });
-                return newCoins;
-            });
-
-            // 5. Score
-            scoreTimerRef.current += 1;
-            if (scoreTimerRef.current > 10) {
-                setScore(s => s + 1);
-                scoreTimerRef.current = 0;
-            }
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      if (e.code === 'Space' || e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
+        e.preventDefault();
+        if (phase === 'playing') triggerJump();
+        else if (phase === 'intro') startGame();
+      }
+      if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
+        duckRef.current = true;
+        setIsDucking(true);
+        if (playerYRef.current > 0 && velYRef.current > -400) {
+          velYRef.current = -680; // fast fall
         }
-
-        lastTimeRef.current = time;
-        requestRef.current = requestAnimationFrame(animate);
+      }
     };
+    const up = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
+        duckRef.current = false;
+        setIsDucking(false);
+      }
+    };
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    return () => {
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+    };
+  }, [phase]);
 
-    useEffect(() => {
-        if (gameState === 'playing') {
-            lastTimeRef.current = performance.now();
-            requestRef.current = requestAnimationFrame(animate);
+  // Fixed deltaTime physics loop — consistent on 60Hz/120Hz/144Hz
+  useEffect(() => {
+    if (phase !== 'playing') return;
+
+    const loop = (now: number) => {
+      if (finishedRef.current) return;
+      const dt = Math.min(0.05, Math.max(0, (now - lastTimeRef.current) / 1000));
+      lastTimeRef.current = now;
+
+      // Speed progression
+      speedRef.current = Math.min(92, speedRef.current + dt * 1.45);
+      const speed = speedRef.current;
+
+      // Score progression
+      scoreRef.current += dt * (speed * 0.48);
+      setScore(Math.floor(scoreRef.current));
+
+      // Background parallax scroll
+      bgOffsetRef.current = (bgOffsetRef.current + speed * dt * 3.5) % 48;
+      setBgOffset(bgOffsetRef.current);
+
+      // Vertical physics
+      let ny = playerYRef.current + velYRef.current * dt;
+      velYRef.current -= GRAVITY * dt;
+      if (ny <= 0) {
+        ny = 0;
+        velYRef.current = 0;
+        if (jumpsUsedRef.current > 0) {
+          jumpsUsedRef.current = 0;
+          setBlobMood('jugando');
+        }
+      }
+      playerYRef.current = ny;
+      setPlayerY(ny);
+
+      // Spawn obstacles
+      spawnTimerRef.current -= dt;
+      if (spawnTimerRef.current <= 0) {
+        const r = Math.random();
+        if (r > 0.72 && scoreRef.current > 60) {
+          obstaclesRef.current.push({
+            id: idRef.current++,
+            x: 108,
+            type: 'drone',
+            width: 9,
+            height: 28,
+            yOffset: 58,
+          });
+        } else if (r > 0.35) {
+          obstaclesRef.current.push({
+            id: idRef.current++,
+            x: 108,
+            type: 'rock',
+            width: 7,
+            height: 44,
+            yOffset: 0,
+          });
         } else {
-            if (requestRef.current) cancelAnimationFrame(requestRef.current);
+          obstaclesRef.current.push({
+            id: idRef.current++,
+            x: 108,
+            type: 'puddle',
+            width: 11,
+            height: 16,
+            yOffset: 0,
+          });
         }
-        return () => {
-            if (requestRef.current) cancelAnimationFrame(requestRef.current);
-        };
-    }, [gameState]);
+        spawnTimerRef.current = Math.max(0.75, 1.45 - (speed - 46) * 0.014) + Math.random() * 0.35;
+      }
 
+      // Spawn coins
+      coinTimerRef.current -= dt;
+      if (coinTimerRef.current <= 0) {
+        coinsRef.current.push({
+          id: idRef.current++,
+          x: 108,
+          y: Math.random() > 0.5 ? 110 : 48,
+        });
+        coinTimerRef.current = 1.6 + Math.random() * 1.1;
+      }
 
+      // Player hitbox (in % horizontal, px vertical above ground)
+      const pLeft = 14;
+      const pRight = 23;
+      const pBottom = ny;
+      const pTop = ny + (duckRef.current ? 38 : 66);
 
+      // Update obstacles & check collisions
+      const nextObs: Obstacle[] = [];
+      let hit = false;
+      for (const obs of obstaclesRef.current) {
+        const nx = obs.x - speed * dt;
+        const oLeft = nx + 1;
+        const oRight = nx + obs.width - 1;
+        const oBottom = obs.yOffset;
+        const oTop = obs.yOffset + obs.height;
 
-    const spawnObstacle = () => {
-        const type = Math.random() > 0.5 ? 'rock' : 'puddle';
-        setObstacles(prev => [
-            ...prev,
-            {
-                id: Date.now(),
-                x: 100,
-                type,
-                width: 8,
-                height: type === 'rock' ? 12 : 8
-            }
-        ]);
-    };
-
-    const spawnCoin = () => {
-        setCoins(prev => [
-            ...prev,
-            {
-                id: Date.now(),
-                x: 100,
-                y: 25 + Math.random() * 20, // In the air
-                collected: false
-            }
-        ]);
-    };
-
-    const handleJump = () => {
-        if (gameState !== 'playing') return;
-        if (!isJumping) {
-            velocityY.current = jumpForce;
-            setIsJumping(true);
-            playSound({ sound: STREAMER_WARS_SOUNDS.BUTTON_CLICK, volume: 0.3 }); // Jump sound
+        if (pRight > oLeft && pLeft < oRight && pTop > oBottom && pBottom < oTop) {
+          hit = true;
         }
+        if (nx > -18) {
+          nextObs.push({ ...obs, x: nx });
+        }
+      }
+      obstaclesRef.current = nextObs;
+      setObstacles(nextObs);
+
+      if (hit) {
+        endGame();
+        return;
+      }
+
+      // Update coins
+      const nextCoins: Coin[] = [];
+      for (const c of coinsRef.current) {
+        const nx = c.x - speed * dt;
+        const overlap = pRight > nx - 3 && pLeft < nx + 5 && pTop > c.y - 8 && pBottom < c.y + 24;
+        if (overlap) {
+          scoreRef.current += 35;
+          setScore(Math.floor(scoreRef.current));
+          if (!muted) playSound({ sound: STREAMER_WARS_SOUNDS.SIMON_SAYS_CORRECT, volume: 0.35 });
+        } else if (nx > -10) {
+          nextCoins.push({ ...c, x: nx });
+        }
+      }
+      coinsRef.current = nextCoins;
+      setCoins(nextCoins);
+
+      rafRef.current = requestAnimationFrame(loop);
     };
 
-    const handleCollectCoin = () => {
-        setScore(s => s + 50);
-        playSound({ sound: STREAMER_WARS_SOUNDS.SIMON_SAYS_CORRECT, volume: 0.5 });
+    rafRef.current = requestAnimationFrame(loop);
+    return () => {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
+  }, [phase]);
 
-    const handleGameOver = () => {
-        setGameState('gameover');
-        if (score > highScore) setHighScore(score);
-    };
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-[#060109]/95 backdrop-blur-lg flex items-center justify-center p-3 sm:p-4 select-none"
+      onClick={() => phase === 'playing' && triggerJump()}
+    >
+      <div
+        className="w-full max-w-2xl h-[min(460px,82dvh)] rounded-[32px] border border-white/15 shadow-2xl relative overflow-hidden flex flex-col"
+        style={{
+          background: 'linear-gradient(180deg, #1b0f38 0%, #2d1847 58%, #1a2138 100%)',
+        }}
+      >
+        {/* Header */}
+        <div className="px-4 py-3 flex items-center justify-between z-20 bg-black/25 border-b border-white/10">
+          <div className="flex items-center gap-2">
+            <span className="text-xl">🏃</span>
+            <span className="pet-font-display font-bold text-white text-lg">Salto Jump</span>
+          </div>
 
-    const startGame = () => {
-        setScore(0);
-        setObstacles([]);
-        setCoins([]);
-        setPlayerY(0);
-        playerYRef.current = 0;
-        velocityY.current = 0;
-        gameSpeedRef.current = 0.8;
-        setGameState('playing');
-    };
-
-    return (
-        <div
-            className="absolute inset-0 z-50 bg-sky-900 overflow-hidden flex flex-col font-sans select-none"
-            onClick={handleJump}
-        >
-            {/* Background Elements */}
-            <div className="absolute inset-0 bg-linear-to-b from-sky-800 to-sky-900"></div>
-
-            {/* Clouds / Stars */}
-            <div className="absolute top-10 left-10 text-white/20 text-4xl animate-pulse">☁️</div>
-            <div className="absolute top-20 right-20 text-white/10 text-6xl animate-pulse delay-700">☁️</div>
-
-            {/* Ground */}
-            <div className="absolute bottom-0 left-0 right-0 h-16 bg-emerald-800 border-t-4 border-emerald-600">
-                <div className="w-full h-full opacity-20" style={{ backgroundImage: 'linear-gradient(45deg, #000 25%, transparent 25%, transparent 75%, #000 75%, #000), linear-gradient(45deg, #000 25%, transparent 25%, transparent 75%, #000 75%, #000)', backgroundSize: '20px 20px', backgroundPosition: '0 0, 10px 10px' }}></div>
-            </div>
-
-            {/* Game Area */}
-            <div className="relative flex-1 w-full h-full overflow-hidden">
-
-                {/* Score */}
-                <div className="absolute top-4 right-4 z-10 flex flex-col items-end">
-                    <div className="text-3xl font-black text-white drop-shadow-lg font-mono">{score}</div>
-                    {highScore > 0 && <div className="text-xs text-white/60 font-mono">HI: {highScore}</div>}
-                </div>
-
-                {/* Player */}
-                <div
-                    className="absolute left-[10%] bottom-[64px] w-16 h-16 flex items-center justify-center will-change-transform"
-                    style={{
-                        transform: `translateY(-${playerY * 3}px) rotate(${playerY > 0 ? '15deg' : '0deg'})`
-                    }}
-                >
-                    <div className="transform scale-[0.25] origin-center pointer-events-none">
-                        <PetSprite
-                            appearance={appearance}
-                            stats={{ hunger: 100, energy: 100, hygiene: 100, happiness: 100 }}
-                            isEating={false}
-                            isSleeping={false}
-                            disableAnimations={true}
-                        />
-                    </div>
-                </div>                {/* Obstacles */}
-                {obstacles.map(obs => (
-                    <div
-                        key={obs.id}
-                        className="absolute bottom-[64px] flex items-end justify-center"
-                        style={{
-                            left: `${obs.x}%`,
-                            width: `${obs.width}%`,
-                            height: `${obs.height * 3}px`
-                        }}
-                    >
-                        {obs.type === 'rock' ? (
-                            <div className="w-full h-full bg-gray-600 rounded-t-lg border-2 border-gray-500 relative">
-                                <div className="absolute top-1 left-1 w-2 h-2 bg-gray-400 rounded-full opacity-50"></div>
-                            </div>
-                        ) : (
-                            <div className="w-full h-4 bg-blue-500/80 rounded-full blur-xs scale-x-150"></div>
-                        )}
-                    </div>
-                ))}
-
-                {/* Coins */}
-                {coins.map(coin => (
-                    <div
-                        key={coin.id}
-                        className="absolute w-6 h-6 bg-yellow-400 rounded-full border-2 border-yellow-200 shadow-lg flex items-center justify-center animate-spin-slow"
-                        style={{
-                            left: `${coin.x}%`,
-                            bottom: `${64 + coin.y * 3}px`
-                        }}
-                    >
-                        <span className="text-[10px] font-bold text-yellow-700">$</span>
-                    </div>
-                ))}
-
-            </div>
-
-            {/* UI Overlays */}
-            {gameState === 'intro' && (
-                <div className="absolute inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50">
-                    <div className="bg-gray-900 p-8 rounded-3xl border border-white/10 text-center max-w-xs mx-4 shadow-2xl">
-                        <div className="w-20 h-20 bg-violet-500 rounded-2xl mx-auto mb-4 flex items-center justify-center shadow-lg rotate-3">
-                            <LucideArrowUp size={40} className="text-white" />
-                        </div>
-                        <h2 className="text-3xl font-black text-white mb-2">Salto Jump</h2>
-                        <p className="text-gray-400 mb-6">Toca la pantalla para saltar obstáculos y recoger monedas.</p>
-                        <div className="flex gap-3 justify-center">
-                            <button
-                                onClick={(e) => { e.stopPropagation(); onClose(); }}
-                                className="p-4 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors"
-                            >
-                                <LucideX size={24} />
-                            </button>
-                            <button
-                                onClick={(e) => { e.stopPropagation(); startGame(); }}
-                                className="flex-1 py-4 px-6 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-bold shadow-lg shadow-violet-900/20 flex items-center justify-center gap-2 transition-all hover:scale-105 active:scale-95"
-                            >
-                                <LucidePlay size={20} />
-                                <span>Jugar</span>
-                            </button>
-                        </div>
-                    </div>
-                </div>
+          <div className="flex items-center gap-3">
+            {phase === 'playing' && (
+              <span className="pet-font-display font-bold text-2xl text-[#b4cd02] tabular-nums">
+                {score}
+              </span>
             )}
-
-            {gameState === 'gameover' && (
-                <div className="absolute inset-0 bg-black/80 backdrop-blur-md flex items-center justify-center z-50">
-                    <div className="bg-gray-900 p-8 rounded-3xl border border-white/10 text-center max-w-xs mx-4 shadow-2xl animate-fade-in-up">
-                        <LucideTrophy className="mx-auto text-yellow-400 mb-4" size={48} />
-                        <h2 className="text-3xl font-black text-white mb-1">¡Fin del juego!</h2>
-                        <div className="text-5xl font-black text-violet-400 mb-6 tracking-tighter">{score}</div>
-
-                        <div className="flex flex-col gap-3">
-                            <button
-                                onClick={(e) => { e.stopPropagation(); startGame(); }}
-                                className="w-full py-4 rounded-xl bg-white text-black font-bold hover:bg-gray-200 transition-colors"
-                            >
-                                Intentar de nuevo
-                            </button>
-                            <button
-                                onClick={(e) => { e.stopPropagation(); onComplete(Math.floor(score / 10)); }}
-                                className="w-full py-4 rounded-xl bg-white/10 text-white font-bold hover:bg-white/20 transition-colors"
-                            >
-                                Salir y cobrar
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            {/* Tap hint */}
-            {gameState === 'playing' && (
-                <div className="absolute bottom-20 left-0 right-0 text-center pointer-events-none opacity-50 animate-pulse">
-                    <span className="text-sm font-bold text-white uppercase tracking-widest">Tap to Jump</span>
-                </div>
-            )}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onClose();
+              }}
+              className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/80"
+              aria-label="Salir"
+            >
+              <LucideX size={18} />
+            </button>
+          </div>
         </div>
-    );
+
+        {/* World */}
+        <div className="relative flex-1 overflow-hidden">
+          {/* Parallax Moon & Skyline */}
+          <div className="absolute top-6 right-12 w-14 h-14 rounded-full bg-[#e5be6a]/85 shadow-[0_0_45px_rgba(229,190,106,0.45)]" />
+          <div
+            className="absolute left-0 right-0 h-20 opacity-25"
+            style={{
+              bottom: `${GROUND_HEIGHT}px`,
+              backgroundImage:
+                'linear-gradient(180deg, transparent 40%, #090517 40%), linear-gradient(90deg, #140c29 0%, #140c29 22%, transparent 22%, transparent 28%, #190e33 28%, #190e33 55%, transparent 55%, transparent 62%, #120b24 62%, #120b24 92%, transparent 92%)',
+              backgroundSize: '260px 100%',
+              backgroundPositionX: `-${bgOffset * 1.4}px`,
+            }}
+          />
+
+          {/* Player Blob */}
+          <div
+            className="absolute will-change-transform z-10 pointer-events-none"
+            style={{
+              left: '12%',
+              bottom: `${GROUND_HEIGHT - 8}px`,
+              transform: `translateY(-${playerY}px) scaleY(${isDucking ? 0.68 : 1}) scaleX(${isDucking ? 1.18 : 1})`,
+              transformOrigin: 'bottom center',
+            }}
+          >
+            <PetBlobLottie mood={blobMood} appearance={appearance} size={96} />
+          </div>
+
+          {/* Obstacles */}
+          {obstacles.map((obs) => (
+            <div
+              key={obs.id}
+              className="absolute flex items-end justify-center pointer-events-none"
+              style={{
+                left: `${obs.x}%`,
+                width: `${obs.width}%`,
+                bottom: `${GROUND_HEIGHT + obs.yOffset}px`,
+                height: `${obs.height}px`,
+              }}
+            >
+              {obs.type === 'rock' && (
+                <div className="w-full h-full bg-slate-600 rounded-t-2xl border-2 border-slate-400/70 shadow-lg flex items-center justify-center text-lg">
+                  🪨
+                </div>
+              )}
+              {obs.type === 'puddle' && (
+                <div className="w-full h-4 bg-sky-400/80 rounded-full blur-[1px] shadow-[0_0_16px_rgba(56,189,248,0.65)]" />
+              )}
+              {obs.type === 'drone' && (
+                <div className="w-full h-full flex items-center justify-center text-2xl animate-bounce">
+                  🦇
+                </div>
+              )}
+            </div>
+          ))}
+
+          {/* Coins */}
+          {coins.map((c) => (
+            <div
+              key={c.id}
+              className="absolute w-7 h-7 rounded-full bg-amber-400 border-2 border-amber-100 shadow-[0_0_14px_rgba(251,191,36,0.75)] flex items-center justify-center text-xs font-black text-amber-950 pointer-events-none"
+              style={{
+                left: `${c.x}%`,
+                bottom: `${GROUND_HEIGHT + c.y}px`,
+              }}
+            >
+              $
+            </div>
+          ))}
+
+          {/* Scrolling Ground */}
+          <div
+            className="absolute bottom-0 left-0 right-0 border-t-4 border-[#b4cd02]/80"
+            style={{
+              height: `${GROUND_HEIGHT}px`,
+              background: 'linear-gradient(180deg, #1a2d20 0%, #0d1712 100%)',
+            }}
+          >
+            <div
+              className="w-full h-full opacity-25"
+              style={{
+                backgroundImage:
+                  'repeating-linear-gradient(90deg, #b4cd02 0px, #b4cd02 12px, transparent 12px, transparent 48px)',
+                backgroundPositionX: `-${bgOffset}px`,
+                height: '8px',
+              }}
+            />
+          </div>
+
+          {/* Intro Overlay */}
+          {phase === 'intro' && (
+            <div
+              className="absolute inset-0 z-30 bg-black/55 backdrop-blur-sm flex flex-col items-center justify-center text-center p-6 gap-3"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="w-16 h-16 rounded-2xl bg-[#9146ff] flex items-center justify-center shadow-lg">
+                <LucideArrowUp size={34} className="text-white" />
+              </div>
+              <h2 className="pet-font-display font-bold text-3xl text-white">Salto Jump</h2>
+              <p className="text-xs sm:text-sm text-white/75 max-w-xs">
+                Tocá o presioná <strong>Espacio / ↑</strong> para saltar (¡hay doble salto!).
+                <br />Usá <strong>↓</strong> para agacharte o caer rápido.
+              </p>
+              {personalBest > 0 && (
+                <div className="text-xs font-bold text-amber-300 bg-amber-400/15 border border-amber-400/30 px-3 py-1 rounded-full">
+                  Tu récord: {personalBest.toLocaleString('es-UY')} pts
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={startGame}
+                className="pet-btn-tactile mt-1 px-8 py-3 rounded-2xl bg-[#b4cd02] text-[#101a02] pet-font-display font-bold text-lg shadow-[0_4px_0_#7e9100] flex items-center gap-2"
+              >
+                <LucidePlay size={20} fill="currentColor" /> Jugar
+              </button>
+            </div>
+          )}
+
+          {/* Game Over */}
+          {phase === 'gameover' && (
+            <div
+              className="absolute inset-0 z-30 bg-black/68 backdrop-blur-md flex flex-col items-center justify-center text-center p-6 gap-3"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {summary?.isNewRecord && (
+                <div className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-300">
+                  <LucideTrophy size={13} /> ¡Nuevo Récord Personal!
+                </div>
+              )}
+              <h3 className="pet-font-display font-bold text-3xl text-white">¡Buen intento!</h3>
+              <div className="pet-font-display font-bold text-5xl text-[#b4cd02] tabular-nums">
+                {score.toLocaleString('es-UY')}
+              </div>
+
+              <div className="w-full max-w-xs rounded-2xl bg-white/8 border border-white/12 p-3 flex items-center justify-around">
+                <div className="text-center">
+                  <div className="text-[11px] text-white/55">SaltoCoins</div>
+                  <div className="pet-font-display font-bold text-lg text-amber-300 flex items-center justify-center gap-1 tabular-nums">
+                    <LucideCoins size={15} /> {submitting ? '…' : `+${summary?.coinsEarned ?? 0}`}
+                  </div>
+                </div>
+                <div className="w-px h-8 bg-white/12" />
+                <div className="text-center">
+                  <div className="text-[11px] text-white/55">Experiencia</div>
+                  <div className="pet-font-display font-bold text-lg text-violet-300 tabular-nums">
+                    {submitting ? '…' : `+${summary?.xpAdded ?? 0} XP`}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex gap-3 w-full max-w-xs mt-1">
+                <button
+                  type="button"
+                  onClick={startGame}
+                  className="pet-btn-tactile flex-1 py-3 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-bold text-sm flex items-center justify-center gap-1.5"
+                >
+                  <LucideRotateCcw size={16} /> Reintentar
+                </button>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="pet-btn-tactile flex-1 py-3 rounded-2xl bg-[#b4cd02] text-[#101a02] font-bold text-sm shadow-[0_4px_0_#7e9100]"
+                >
+                  Listo
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Subtle tap hint */}
+          {phase === 'playing' && (
+            <div className="absolute top-3 left-4 text-[10px] font-bold uppercase tracking-widest text-white/45 pointer-events-none">
+              Espacio / Tap · Doble salto
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
 }

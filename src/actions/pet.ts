@@ -1,412 +1,397 @@
 import { ActionError, defineAction } from 'astro:actions';
 import { z } from 'astro:schema';
 import { PetService } from '@/services/pet';
-import { getSession } from "auth-astro/server";
+import { getSession } from 'auth-astro/server';
+
+async function requireUserId(request: Request): Promise<number> {
+  const session = await getSession(request);
+  if (!session?.user?.id) {
+    throw new ActionError({
+      code: 'UNAUTHORIZED',
+      message: 'Debes iniciar sesión para acceder a tu mascota',
+    });
+  }
+  return session.user.id;
+}
 
 export const pet = {
-    /**
-     * Create a new pet
-     */
-    createPet: defineAction({
-        input: z.object({
-            name: z.string().min(1).max(50),
-            color: z.string().optional(),
-            skinId: z.string().optional(),
-        }),
-        handler: async (input, context) => {
-            const session = await getSession(context.request);
-            if (!session?.user?.id) {
-                throw new ActionError({
-                    code: 'UNAUTHORIZED',
-                    message: 'Debes iniciar sesión para adoptar una mascota',
-                });
-            }
+  /**
+   * Estado completo (mascota, inventario, saldo, misiones, récords, casa).
+   */
+  getOverview: defineAction({
+    handler: async (_, context) => {
+      const userId = await requireUserId(context.request);
+      try {
+        return await PetService.getPetOverview(userId);
+      } catch (error: any) {
+        throw new ActionError({
+          code: 'INTERNAL_SERVER_ERROR',
+          message: error.message || 'Error al cargar Mascota Saltana',
+        });
+      }
+    },
+  }),
 
-            try {
-                const pet = await PetService.createPet(session.user.id, input.name, {
-                    color: input.color || 'blue',
-                    skinId: input.skinId || 'A',
-                });
-                return {
-                    success: true,
-                    pet,
-                };
-            } catch (error: any) {
-                if (error.message === 'User already has a pet') {
-                    throw new ActionError({
-                        code: 'BAD_REQUEST',
-                        message: 'Ya tienes una mascota',
-                    });
-                }
-                throw new ActionError({
-                    code: 'INTERNAL_SERVER_ERROR',
-                    message: error.message || 'Error al crear la mascota',
-                });
-            }
-        },
+  createPet: defineAction({
+    input: z.object({
+      name: z.string().min(1).max(50),
+      bodyColor: z.string().optional(),
+      footColor: z.string().optional(),
+      headphoneColor: z.string().optional(),
+      color: z.string().optional(),
+      skinId: z.string().optional(),
     }),
+    handler: async (input, context) => {
+      const userId = await requireUserId(context.request);
+      try {
+        const created = await PetService.createPet(userId, input.name, {
+          bodyColor: input.bodyColor,
+          footColor: input.footColor,
+          headphoneColor: input.headphoneColor,
+          color: input.color,
+          skinId: input.skinId,
+        });
+        return { success: true, pet: created };
+      } catch (error: any) {
+        if (error.message === 'User already has a pet') {
+          throw new ActionError({ code: 'BAD_REQUEST', message: 'Ya tienes una mascota' });
+        }
+        throw new ActionError({
+          code: 'INTERNAL_SERVER_ERROR',
+          message: error.message || 'Error al crear la mascota',
+        });
+      }
+    },
+  }),
 
-    /**
-     * Get pet with current stats
-     */
-    getPet: defineAction({
-        handler: async (_, context) => {
-            const session = await getSession(context.request);
-            if (!session?.user?.id) {
-                throw new ActionError({
-                    code: 'UNAUTHORIZED',
-                    message: 'Debes iniciar sesión para ver tu mascota',
-                });
-            }
+  getPet: defineAction({
+    handler: async (_, context) => {
+      const userId = await requireUserId(context.request);
+      try {
+        return await PetService.getPet(userId);
+      } catch (error: any) {
+        throw new ActionError({
+          code: 'INTERNAL_SERVER_ERROR',
+          message: error.message || 'Error al obtener la mascota',
+        });
+      }
+    },
+  }),
 
-            try {
-                const pet = await PetService.getPet(session.user.id);
-                return pet;
-            } catch (error: any) {
-                throw new ActionError({
-                    code: 'INTERNAL_SERVER_ERROR',
-                    message: error.message || 'Error al obtener la mascota',
-                });
-            }
-        },
+  petInteraction: defineAction({
+    handler: async (_, context) => {
+      const userId = await requireUserId(context.request);
+      try {
+        return await PetService.petInteraction(userId);
+      } catch (error: any) {
+        throw new ActionError({
+          code: 'BAD_REQUEST',
+          message: error.message || 'No se pudo interactuar con tu mascota',
+        });
+      }
+    },
+  }),
+
+  claimDailyGift: defineAction({
+    handler: async (_, context) => {
+      const userId = await requireUserId(context.request);
+      try {
+        return await PetService.claimDailyGift(userId);
+      } catch (error: any) {
+        throw new ActionError({
+          code: 'BAD_REQUEST',
+          message: error.message || 'No se pudo reclamar el regalo diario',
+        });
+      }
+    },
+  }),
+
+  dischargeFromHospital: defineAction({
+    input: z.object({
+      mode: z.enum(['free', 'instant']),
     }),
+    handler: async (input, context) => {
+      const userId = await requireUserId(context.request);
+      try {
+        return await PetService.dischargeFromHospital(userId, input.mode);
+      } catch (error: any) {
+        throw new ActionError({
+          code: 'BAD_REQUEST',
+          message: error.message || 'No se pudo dar el alta',
+        });
+      }
+    },
+  }),
 
-    /**
-     * Feed the pet
-     */
-    feedPet: defineAction({
-        input: z.object({
-            itemId: z.number(),
-        }),
-        handler: async (input, context) => {
-            const session = await getSession(context.request);
-            if (!session?.user?.id) {
-                throw new ActionError({
-                    code: 'UNAUTHORIZED',
-                    message: 'Debes iniciar sesión para alimentar tu mascota',
-                });
-            }
+  feedPet: defineAction({
+    input: z.object({ itemId: z.number() }),
+    handler: async (input, context) => {
+      const userId = await requireUserId(context.request);
+      try {
+        return await PetService.feedPet(userId, input.itemId);
+      } catch (error: any) {
+        throw new ActionError({
+          code: 'BAD_REQUEST',
+          message: error.message || 'Error al alimentar la mascota',
+        });
+      }
+    },
+  }),
 
-            try {
-                const result = await PetService.feedPet(session.user.id, input.itemId);
-                return result;
-            } catch (error: any) {
-                throw new ActionError({
-                    code: 'INTERNAL_SERVER_ERROR',
-                    message: error.message || 'Error al alimentar la mascota',
-                });
-            }
-        },
+  cleanPet: defineAction({
+    handler: async (_, context) => {
+      const userId = await requireUserId(context.request);
+      try {
+        return await PetService.cleanPet(userId);
+      } catch (error: any) {
+        throw new ActionError({
+          code: 'BAD_REQUEST',
+          message: error.message || 'Error al limpiar la mascota',
+        });
+      }
+    },
+  }),
+
+  playWithPet: defineAction({
+    input: z.object({ itemId: z.number().optional() }),
+    handler: async (input, context) => {
+      const userId = await requireUserId(context.request);
+      try {
+        return await PetService.playWithPet(userId, input.itemId);
+      } catch (error: any) {
+        throw new ActionError({
+          code: 'BAD_REQUEST',
+          message: error.message || 'Error al jugar con la mascota',
+        });
+      }
+    },
+  }),
+
+  submitMinigameScore: defineAction({
+    input: z.object({
+      gameName: z.enum(['citrus', 'jump', 'ritmo']),
+      score: z.number().min(0).max(50000),
+      durationMs: z.number().min(0).optional(),
     }),
+    handler: async (input, context) => {
+      const userId = await requireUserId(context.request);
+      try {
+        return await PetService.submitMinigameScore(userId, input);
+      } catch (error: any) {
+        throw new ActionError({
+          code: 'INTERNAL_SERVER_ERROR',
+          message: error.message || 'Error al guardar el puntaje',
+        });
+      }
+    },
+  }),
 
-    /**
-     * Clean the pet
-     */
-    cleanPet: defineAction({
-        handler: async (_, context) => {
-            const session = await getSession(context.request);
-            if (!session?.user?.id) {
-                throw new ActionError({
-                    code: 'UNAUTHORIZED',
-                    message: 'Debes iniciar sesión para limpiar tu mascota',
-                });
-            }
-
-            try {
-                const result = await PetService.cleanPet(session.user.id);
-                return result;
-            } catch (error: any) {
-                throw new ActionError({
-                    code: 'INTERNAL_SERVER_ERROR',
-                    message: error.message || 'Error al limpiar la mascota',
-                });
-            }
-        },
+  getMinigameLeaderboard: defineAction({
+    input: z.object({
+      gameName: z.enum(['citrus', 'jump', 'ritmo']),
     }),
+    handler: async (input, context) => {
+      await requireUserId(context.request);
+      try {
+        return await PetService.getMinigameLeaderboard(input.gameName);
+      } catch (error: any) {
+        throw new ActionError({
+          code: 'INTERNAL_SERVER_ERROR',
+          message: error.message || 'Error al cargar el ranking',
+        });
+      }
+    },
+  }),
 
-    /**
-     * Play with the pet
-     */
-    playWithPet: defineAction({
-        input: z.object({
-            itemId: z.number().optional(),
-        }),
-        handler: async (input, context) => {
-            const session = await getSession(context.request);
-            if (!session?.user?.id) {
-                throw new ActionError({
-                    code: 'UNAUTHORIZED',
-                    message: 'Debes iniciar sesión para jugar con tu mascota',
-                });
-            }
+  claimMission: defineAction({
+    input: z.object({ missionId: z.string().min(1) }),
+    handler: async (input, context) => {
+      const userId = await requireUserId(context.request);
+      try {
+        return await PetService.claimMission(userId, input.missionId);
+      } catch (error: any) {
+        throw new ActionError({
+          code: 'BAD_REQUEST',
+          message: error.message || 'No se pudo reclamar la misión',
+        });
+      }
+    },
+  }),
 
-            try {
-                const result = await PetService.playWithPet(session.user.id, input.itemId);
-                return result;
-            } catch (error: any) {
-                throw new ActionError({
-                    code: 'INTERNAL_SERVER_ERROR',
-                    message: error.message || 'Error al jugar con la mascota',
-                });
-            }
-        },
+  claimDailyChest: defineAction({
+    handler: async (_, context) => {
+      const userId = await requireUserId(context.request);
+      try {
+        return await PetService.claimDailyChest(userId);
+      } catch (error: any) {
+        throw new ActionError({
+          code: 'BAD_REQUEST',
+          message: error.message || 'No se pudo abrir el cofre diario',
+        });
+      }
+    },
+  }),
+
+  putPetToSleep: defineAction({
+    handler: async (_, context) => {
+      const userId = await requireUserId(context.request);
+      try {
+        return await PetService.putPetToSleep(userId);
+      } catch (error: any) {
+        throw new ActionError({
+          code: 'BAD_REQUEST',
+          message: error.message || 'Error al dormir la mascota',
+        });
+      }
+    },
+  }),
+
+  wakePet: defineAction({
+    handler: async (_, context) => {
+      const userId = await requireUserId(context.request);
+      try {
+        return await PetService.wakePet(userId);
+      } catch (error: any) {
+        throw new ActionError({
+          code: 'BAD_REQUEST',
+          message: error.message || 'Error al despertar la mascota',
+        });
+      }
+    },
+  }),
+
+  purchaseItem: defineAction({
+    input: z.object({
+      itemId: z.number(),
+      quantity: z.number().min(1).max(20).default(1),
     }),
+    handler: async (input, context) => {
+      const userId = await requireUserId(context.request);
+      try {
+        return await PetService.purchaseItem(userId, input.itemId, input.quantity);
+      } catch (error: any) {
+        if (error.message === 'Insufficient balance') {
+          throw new ActionError({ code: 'BAD_REQUEST', message: 'Saldo insuficiente de SaltoCoins' });
+        }
+        throw new ActionError({
+          code: 'BAD_REQUEST',
+          message: error.message || 'Error al comprar el ítem',
+        });
+      }
+    },
+  }),
 
-    /**
-     * Put pet to sleep
-     */
-    putPetToSleep: defineAction({
-        handler: async (_, context) => {
-            const session = await getSession(context.request);
-            if (!session?.user?.id) {
-                throw new ActionError({
-                    code: 'UNAUTHORIZED',
-                    message: 'Debes iniciar sesión para dormir tu mascota',
-                });
-            }
+  getUserInventory: defineAction({
+    handler: async (_, context) => {
+      const userId = await requireUserId(context.request);
+      try {
+        return await PetService.getUserInventory(userId);
+      } catch (error: any) {
+        throw new ActionError({
+          code: 'INTERNAL_SERVER_ERROR',
+          message: error.message || 'Error al obtener el inventario',
+        });
+      }
+    },
+  }),
 
-            try {
-                const result = await PetService.putPetToSleep(session.user.id);
-                return result;
-            } catch (error: any) {
-                throw new ActionError({
-                    code: 'INTERNAL_SERVER_ERROR',
-                    message: error.message || 'Error al dormir la mascota',
-                });
-            }
-        },
+  getStoreItems: defineAction({
+    input: z.object({ category: z.string().optional() }),
+    handler: async (input, context) => {
+      await requireUserId(context.request);
+      try {
+        return await PetService.getStoreItems(input.category as any);
+      } catch (error: any) {
+        throw new ActionError({
+          code: 'INTERNAL_SERVER_ERROR',
+          message: error.message || 'Error al obtener los ítems',
+        });
+      }
+    },
+  }),
+
+  getPetHouse: defineAction({
+    handler: async (_, context) => {
+      const userId = await requireUserId(context.request);
+      try {
+        return await PetService.getPetHouse(userId);
+      } catch (error: any) {
+        throw new ActionError({
+          code: 'INTERNAL_SERVER_ERROR',
+          message: error.message || 'Error al obtener la casa',
+        });
+      }
+    },
+  }),
+
+  updateHouseLayout: defineAction({
+    input: z.object({
+      layout: z.array(
+        z.object({
+          item_id: z.string(),
+          position_x: z.number(),
+          position_y: z.number(),
+          rotation: z.number(),
+        })
+      ),
+      backgroundId: z.string().optional(),
     }),
+    handler: async (input, context) => {
+      const userId = await requireUserId(context.request);
+      try {
+        return await PetService.updateHouseLayout(userId, input.layout, input.backgroundId);
+      } catch (error: any) {
+        throw new ActionError({
+          code: 'INTERNAL_SERVER_ERROR',
+          message: error.message || 'Error al actualizar la casa',
+        });
+      }
+    },
+  }),
 
-    /**
-     * Purchase item from store
-     */
-    purchaseItem: defineAction({
-        input: z.object({
-            itemId: z.number(),
-            quantity: z.number().min(1).default(1),
-        }),
-        handler: async (input, context) => {
-            const session = await getSession(context.request);
-            if (!session?.user?.id) {
-                throw new ActionError({
-                    code: 'UNAUTHORIZED',
-                    message: 'Debes iniciar sesión para comprar items',
-                });
-            }
+  equipItem: defineAction({
+    input: z.object({ itemId: z.number() }),
+    handler: async (input, context) => {
+      const userId = await requireUserId(context.request);
+      try {
+        return await PetService.equipItem(userId, input.itemId);
+      } catch (error: any) {
+        throw new ActionError({
+          code: 'BAD_REQUEST',
+          message: error.message || 'Error al equipar el ítem',
+        });
+      }
+    },
+  }),
 
-            try {
-                const result = await PetService.purchaseItem(
-                    session.user.id,
-                    input.itemId,
-                    input.quantity
-                );
-                return result;
-            } catch (error: any) {
-                if (error.message === 'Insufficient balance') {
-                    throw new ActionError({
-                        code: 'BAD_REQUEST',
-                        message: 'Saldo insuficiente',
-                    });
-                }
-                throw new ActionError({
-                    code: 'INTERNAL_SERVER_ERROR',
-                    message: error.message || 'Error al comprar el item',
-                });
-            }
-        },
+  unequipSlot: defineAction({
+    input: z.object({
+      slot: z.enum(['bodyColor', 'headphoneColor', 'hat', 'glasses', 'aura', 'bgTheme']),
     }),
+    handler: async (input, context) => {
+      const userId = await requireUserId(context.request);
+      try {
+        return await PetService.unequipSlot(userId, input.slot);
+      } catch (error: any) {
+        throw new ActionError({
+          code: 'BAD_REQUEST',
+          message: error.message || 'Error al desequipar',
+        });
+      }
+    },
+  }),
 
-    /**
-     * Get user inventory
-     */
-    getUserInventory: defineAction({
-        handler: async (_, context) => {
-            const session = await getSession(context.request);
-            if (!session?.user?.id) {
-                throw new ActionError({
-                    code: 'UNAUTHORIZED',
-                    message: 'Debes iniciar sesión para ver tu inventario',
-                });
-            }
-
-            try {
-                const inventory = await PetService.getUserInventory(session.user.id);
-                return inventory;
-            } catch (error: any) {
-                throw new ActionError({
-                    code: 'INTERNAL_SERVER_ERROR',
-                    message: error.message || 'Error al obtener el inventario',
-                });
-            }
-        },
-    }),
-
-    /**
-     * Get store items
-     */
-    getStoreItems: defineAction({
-        input: z.object({
-            category: z.string().optional(),
-        }),
-        handler: async (input, context) => {
-            const session = await getSession(context.request);
-            if (!session?.user?.id) {
-                throw new ActionError({
-                    code: 'UNAUTHORIZED',
-                    message: 'Debes iniciar sesión para ver la tienda',
-                });
-            }
-
-            try {
-                const items = await PetService.getStoreItems(input.category as any);
-                return items;
-            } catch (error: any) {
-                throw new ActionError({
-                    code: 'INTERNAL_SERVER_ERROR',
-                    message: error.message || 'Error al obtener los items',
-                });
-            }
-        },
-    }),
-
-    /**
-     * Get pet house
-     */
-    getPetHouse: defineAction({
-        handler: async (_, context) => {
-            const session = await getSession(context.request);
-            if (!session?.user?.id) {
-                throw new ActionError({
-                    code: 'UNAUTHORIZED',
-                    message: 'Debes iniciar sesión para ver la casa',
-                });
-            }
-
-            try {
-                const house = await PetService.getPetHouse(session.user.id);
-                return house;
-            } catch (error: any) {
-                throw new ActionError({
-                    code: 'INTERNAL_SERVER_ERROR',
-                    message: error.message || 'Error al obtener la casa',
-                });
-            }
-        },
-    }),
-
-    /**
-     * Update house layout
-     */
-    updateHouseLayout: defineAction({
-        input: z.object({
-            layout: z.array(z.object({
-                item_id: z.string(),
-                position_x: z.number(),
-                position_y: z.number(),
-                rotation: z.number(),
-            })),
-            backgroundId: z.string().optional(),
-        }),
-        handler: async (input, context) => {
-            const session = await getSession(context.request);
-            if (!session?.user?.id) {
-                throw new ActionError({
-                    code: 'UNAUTHORIZED',
-                    message: 'Debes iniciar sesión para actualizar la casa',
-                });
-            }
-
-            try {
-                const result = await PetService.updateHouseLayout(
-                    session.user.id,
-                    input.layout,
-                    input.backgroundId
-                );
-                return result;
-            } catch (error: any) {
-                throw new ActionError({
-                    code: 'INTERNAL_SERVER_ERROR',
-                    message: error.message || 'Error al actualizar la casa',
-                });
-            }
-        },
-    }),
-
-    /**
-     * Wake up pet
-     */
-    wakePet: defineAction({
-        handler: async (_, context) => {
-            const session = await getSession(context.request);
-            if (!session?.user?.id) {
-                throw new ActionError({
-                    code: 'UNAUTHORIZED',
-                    message: 'Debes iniciar sesión para despertar tu mascota',
-                });
-            }
-
-            try {
-                const result = await PetService.wakePet(session.user.id);
-                return result;
-            } catch (error: any) {
-                throw new ActionError({
-                    code: 'INTERNAL_SERVER_ERROR',
-                    message: error.message || 'Error al despertar la mascota',
-                });
-            }
-        },
-    }),
-
-    /**
-     * Equip item
-     */
-    equipItem: defineAction({
-        input: z.object({
-            itemId: z.number(),
-        }),
-        handler: async (input, context) => {
-            const session = await getSession(context.request);
-            if (!session?.user?.id) {
-                throw new ActionError({
-                    code: 'UNAUTHORIZED',
-                    message: 'Debes iniciar sesión para equipar items',
-                });
-            }
-
-            try {
-                const result = await PetService.equipItem(session.user.id, input.itemId);
-                return result;
-            } catch (error: any) {
-                throw new ActionError({
-                    code: 'INTERNAL_SERVER_ERROR',
-                    message: error.message || 'Error al equipar el item',
-                });
-            }
-        },
-    }),
-
-    /**
-     * Bury the pet (delete it)
-     */
-    buryPet: defineAction({
-        handler: async (_, context) => {
-            const session = await getSession(context.request);
-            if (!session?.user?.id) {
-                throw new ActionError({
-                    code: 'UNAUTHORIZED',
-                    message: 'Debes iniciar sesión para enterrar tu mascota',
-                });
-            }
-
-            try {
-                const result = await PetService.deletePet(session.user.id);
-                return result;
-            } catch (error: any) {
-                throw new ActionError({
-                    code: 'INTERNAL_SERVER_ERROR',
-                    message: error.message || 'Error al enterrar la mascota',
-                });
-            }
-        },
-    }),
+  buryPet: defineAction({
+    handler: async (_, context) => {
+      const userId = await requireUserId(context.request);
+      try {
+        return await PetService.deletePet(userId);
+      } catch (error: any) {
+        throw new ActionError({
+          code: 'INTERNAL_SERVER_ERROR',
+          message: error.message || 'Error al despedirse de la mascota',
+        });
+      }
+    },
+  }),
 };
