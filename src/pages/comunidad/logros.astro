@@ -1,230 +1,2521 @@
 ---
-import { ACHIEVEMENT_RARITIES, getAchievementsByRarity, getAchievementCardUrl, getAchievementIconUrl, type AchievementRarity } from "@/consts/Achievements";
+import {
+  ACHIEVEMENT_RARITIES,
+  ACHIEVEMENT_RARITY_ORDER,
+  getAchievementsByRarity,
+  getAchievementCardUrl,
+  getAchievementIconUrl,
+  type AchievementRarity,
+} from "@/consts/Achievements";
 import Layout from "@/layouts/Layout.astro";
 import PageBackdrop from "@/components/PageBackdrop.astro";
 import PageBreadcrumb from "@/components/PageBreadcrumb.astro";
-import { getUserAchievements } from "@/utils/user";
+import AchievementVaultCard from "@/components/achievements/AchievementVaultCard.astro";
+import { getAchievementUnlockCounts, getUserAchievements } from "@/utils/user";
 import { getSession } from "auth-astro/server";
-import { LucideLock, LucideTrophy, LucideCheck, LucideArrowUpRight } from "lucide-preact";
+import {
+  LucideArrowDown,
+  LucideArrowUpRight,
+  LucideCheck,
+  LucideChevronLeft,
+  LucideChevronRight,
+  LucideLayoutGrid,
+  LucideLayers,
+  LucideLock,
+  LucideShare2,
+  LucideSparkles,
+  LucideTrophy,
+  LucideX,
+} from "lucide-preact";
 
 const session = await getSession(Astro.request);
 if (!session) return new Response(null, { status: 404 });
-const rows = await getUserAchievements(session.user.id);
-const catalog = getAchievementsByRarity().map(achievement => ({
-  ...achievement,
-  unlockedAt: rows.find(row => row.achievementId === achievement.id)?.unlockedAt ?? null,
-  category: achievement.condition?.event === 'twitch.subscription' ? 'twitch' : achievement.id === 'created-member-card' ? 'community' : 'events',
-}));
-const unlocked = catalog.filter(a => a.unlockedAt);
-const progress = Math.round(unlocked.length / catalog.length * 100);
-const recent = [...unlocked].sort((a, b) => b.unlockedAt!.getTime() - a.unlockedAt!.getTime())[0];
-const nextCommunity = catalog.find(a => a.category === 'community' && !a.unlockedAt);
-const nextTwitch = catalog.find(a => a.category === 'twitch' && !a.unlockedAt);
-const next = [nextCommunity, nextTwitch].filter((a): a is typeof catalog[number] => !!a);
+
+const [rows, unlockCounts] = await Promise.all([
+  getUserAchievements(session.user.id),
+  getAchievementUnlockCounts(),
+]);
+
+type Category = "community" | "events" | "twitch";
+
+const catalog = getAchievementsByRarity().map((achievement, idx) => {
+  const unlockedAt = rows.find((row) => row.achievementId === achievement.id)?.unlockedAt ?? null;
+  const category: Category =
+    achievement.condition?.event === "twitch.subscription"
+      ? "twitch"
+      : achievement.id === "created-member-card"
+        ? "community"
+        : "events";
+
+  return {
+    ...achievement,
+    index: idx,
+    unlockedAt,
+    category,
+    holdersCount: unlockCounts[achievement.id] ?? 0,
+    cardUrl: getAchievementCardUrl(achievement.id),
+    iconUrl: getAchievementIconUrl(achievement.id),
+  };
+});
+
+const unlocked = catalog.filter((a) => a.unlockedAt);
+const locked = catalog.filter((a) => !a.unlockedAt);
+const progress = catalog.length > 0 ? Math.round((unlocked.length / catalog.length) * 100) : 0;
+
+// Anillo circular de maestría
+const ringRadius = 42;
+const ringCircumference = 2 * Math.PI * ringRadius;
+const ringOffset = ringCircumference * (1 - progress / 100);
+
+// Destacados para la vitrina principal: último desbloqueado y más raro
+const recent = [...unlocked].sort((a, b) => b.unlockedAt!.getTime() - a.unlockedAt!.getTime())[0] ?? null;
+const rarest =
+  [...unlocked].sort((a, b) => {
+    const rarityDiff = ACHIEVEMENT_RARITY_ORDER[b.rarity] - ACHIEVEMENT_RARITY_ORDER[a.rarity];
+    if (rarityDiff !== 0) return rarityDiff;
+    return a.holdersCount - b.holdersCount;
+  })[0] ?? null;
+const hasDualShowcase = !!(recent && rarest && recent.id !== rarest.id);
+
+// Próximos hitos accionables
+const memberCardAch = catalog.find((a) => a.id === "created-member-card" && !a.unlockedAt) ?? null;
+const twitchMilestones = catalog
+  .filter((a) => a.category === "twitch")
+  .sort((a, b) => (a.condition?.minMonths ?? 0) - (b.condition?.minMonths ?? 0));
+const nextTwitch = twitchMilestones.find((a) => !a.unlockedAt) ?? null;
+const unlockedTwitchCount = twitchMilestones.filter((a) => a.unlockedAt).length;
+const hasNextSection = !!(memberCardAch || nextTwitch);
+
 const rarities = Object.keys(ACHIEVEMENT_RARITIES) as AchievementRarity[];
-const formatDate = (date: Date) => date.toLocaleDateString('es-UY', { day: 'numeric', month: 'short', year: 'numeric' });
+const rarityStats = rarities.map((rarity) => {
+  const group = catalog.filter((a) => a.rarity === rarity);
+  const done = group.filter((a) => a.unlockedAt).length;
+  return {
+    rarity,
+    label: ACHIEVEMENT_RARITIES[rarity],
+    total: group.length,
+    done,
+    pct: group.length > 0 ? Math.round((done / group.length) * 100) : 0,
+  };
+});
+
+const categoryLabels: Record<Category, string> = {
+  community: "Comunidad",
+  events: "Eventos",
+  twitch: "Twitch",
+};
+
+const formatDate = (date: Date) =>
+  date.toLocaleDateString("es-UY", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+
+const vaultParticles = [
+  { left: "10%", top: "16%", size: 2, delay: "0s", dur: "12s", op: 0.34 },
+  { left: "26%", top: "54%", size: 3, delay: "-3s", dur: "15s", op: 0.22 },
+  { left: "44%", top: "14%", size: 2, delay: "-5s", dur: "11s", op: 0.3 },
+  { left: "63%", top: "40%", size: 2, delay: "-2s", dur: "14s", op: 0.28 },
+  { left: "78%", top: "18%", size: 3, delay: "-6s", dur: "13s", op: 0.35 },
+  { left: "89%", top: "58%", size: 2, delay: "-1s", dur: "16s", op: 0.24 },
+];
+
+const inspectorPayload = catalog.map((a) => ({
+  id: a.id,
+  title: a.title,
+  subtitle: a.subtitle ?? "",
+  description: a.description,
+  rarity: a.rarity,
+  rarityLabel: ACHIEVEMENT_RARITIES[a.rarity],
+  category: a.category,
+  categoryLabel: categoryLabels[a.category],
+  hasCardArt: !!a.card,
+  cardUrl: a.cardUrl,
+  iconUrl: a.iconUrl,
+  unlocked: !!a.unlockedAt,
+  unlockedLabel: a.unlockedAt ? formatDate(a.unlockedAt) : null,
+  holdersCount: a.holdersCount,
+  requirement: a.condition
+    ? `Acumulá ${a.condition.minMonths} ${a.condition.minMonths === 1 ? "mes" : "meses"} de suscripción en Twitch.`
+    : a.id === "created-member-card"
+      ? "Creá y personalizá tu tarjeta de miembro en la comunidad."
+      : a.subtitle
+        ? a.subtitle.charAt(0).toUpperCase() + a.subtitle.slice(1).toLowerCase()
+        : "Disponible en eventos y ligas especiales de Salto.",
+  actionHref:
+    a.category === "twitch"
+      ? "https://www.twitch.tv/saltouruguayserver"
+      : a.id === "created-member-card"
+        ? "/comunidad/member-card"
+        : null,
+  actionLabel:
+    a.category === "twitch"
+      ? "Ir al canal de Twitch"
+      : a.id === "created-member-card"
+        ? "Crear mi Member Card"
+        : null,
+  actionExternal: a.category === "twitch",
+}));
 ---
 
-<Layout title="Mis logros" description="Tu historia en la comunidad, logro a logro." noindex>
+<Layout title="Salón de logros" description="Tu historia en la comunidad, logro a logro." noindex>
   <PageBackdrop tone="amber" />
-  <div class="achievement-hall max-w-6xl mx-auto mt-14 sm:mt-20 px-4 pb-24">
-    <PageBreadcrumb pathname="/comunidad/logros" breadcrumbs={[{ text: 'Comunidad', href: '/comunidad' }, { text: 'Salón de logros', href: '/comunidad/logros' }]} />
 
-    <header class="hall-intro">
-      <div>
-        <h1>Salón de logros</h1>
-        <p>Las partidas terminan. Las historias se quedan.<br />Esta es tu huella en la comunidad saltana.</p>
+  {/* Atmósfera de bóveda / galería nocturna */}
+  <div class="vault-atmosphere" aria-hidden="true">
+    <div class="vault-beam"></div>
+    {vaultParticles.map((p) => (
+      <span
+        class="vault-dust"
+        style={`left:${p.left};top:${p.top};width:${p.size}px;height:${p.size}px;animation-delay:${p.delay};animation-duration:${p.dur};--dust-op:${p.op};`}
+      />
+    ))}
+  </div>
+
+  <div class="achievement-hall max-w-6xl mx-auto pt-24 sm:pt-28 px-4 pb-28">
+    <PageBreadcrumb
+      pathname="/comunidad/logros"
+      breadcrumbs={[
+        { text: "Comunidad", href: "/comunidad" },
+        { text: "Salón de logros", href: "/comunidad/logros" },
+      ]}
+    />
+
+    {/* ── HERO + VITRINA PRINCIPAL ── */}
+    <header class="vault-hero">
+      <div class="vault-hero-copy">
+        <div class="vault-eyebrow hero-in" style="--hero-delay: 0ms">
+          <LucideTrophy size={14} />
+          <span>Colección personal</span>
+        </div>
+
+        <h1 class="vault-title hero-in" style="--hero-delay: 70ms">
+          Salón de logros
+        </h1>
+
+        <p class="vault-lead hero-in" style="--hero-delay: 130ms">
+          Las partidas terminan. Las historias se quedan.<br class="hidden sm:inline" />
+          Esta es tu huella en la comunidad saltana.
+        </p>
+
+        {/* Panel compacto de progreso + desglose por rareza */}
+        <div class="mastery-panel hero-in" style="--hero-delay: 200ms">
+          <div class="mastery-gauge" role="progressbar" aria-label="Progreso de logros" aria-valuenow={unlocked.length} aria-valuemin={0} aria-valuemax={catalog.length}>
+            <svg viewBox="0 0 100 100" aria-hidden="true">
+              <circle class="gauge-track" cx="50" cy="50" r={ringRadius} />
+              <circle
+                class="gauge-fill"
+                cx="50"
+                cy="50"
+                r={ringRadius}
+                stroke-dasharray={ringCircumference}
+                style={`--ring-target: ${ringOffset}; --ring-full: ${ringCircumference};`}
+              />
+            </svg>
+            <div class="gauge-center">
+              <strong class="gauge-pct">{progress}%</strong>
+              <span class="gauge-sub">{unlocked.length}/{catalog.length}</span>
+            </div>
+          </div>
+
+          <div class="rarity-ledger" aria-label="Progreso por rareza">
+            {rarityStats.map((stat) => (
+              <div class="ledger-row" data-rarity={stat.rarity}>
+                <div class="ledger-head">
+                  <span class="ledger-name">
+                    <span class="ledger-gem" aria-hidden="true"></span>
+                    {stat.label}
+                  </span>
+                  <span class="ledger-count">{stat.done}/{stat.total}</span>
+                </div>
+                <div class="ledger-track">
+                  <span class="ledger-fill" style={`width: ${stat.pct}%`}></span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div class="hero-actions hero-in" style="--hero-delay: 260ms">
+          <a href="#collection" class="vault-cta-primary">
+            Explorar colección <LucideArrowDown size={16} />
+          </a>
+          {hasNextSection && (
+            <a href="#next-achievements" class="vault-cta-secondary">
+              Próximos hitos <LucideArrowUpRight size={15} />
+            </a>
+          )}
+        </div>
       </div>
-      <a href="#collection" class="collection-link">Ver mi colección <LucideArrowUpRight size={18} /></a>
+
+      {/* Vitrina destacada 3D */}
+      <div class="vault-vitrine hero-in" style="--hero-delay: 160ms">
+        {recent ? (
+          <div class="vitrine-shell" id="vitrine-shell" data-rarity={recent.rarity}>
+            <div class="vitrine-aura" aria-hidden="true"></div>
+            <div class="vitrine-sheen-line" aria-hidden="true"></div>
+
+            <div class="vitrine-head">
+              <span class="vitrine-kicker" id="vitrine-kicker">
+                <LucideSparkles size={12} /> Último desbloqueado
+              </span>
+              {hasDualShowcase && (
+                <div class="vitrine-switch" role="group" aria-label="Cambiar reliquia destacada">
+                  <button
+                    type="button"
+                    data-vitrine-tab="recent"
+                    aria-pressed="true"
+                  >
+                    Último
+                  </button>
+                  <button
+                    type="button"
+                    data-vitrine-tab="rarest"
+                    aria-pressed="false"
+                  >
+                    Más raro
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {[
+              { key: "recent", item: recent, label: "Último desbloqueado" },
+              ...(hasDualShowcase ? [{ key: "rarest", item: rarest!, label: "Tu logro más raro" }] : []),
+            ].map(({ key, item, label }) => (
+              <button
+                type="button"
+                class="vitrine-stage"
+                data-vitrine-panel={key}
+                data-rarity={item.rarity}
+                data-open-achievement={item.id}
+                data-tilt-card
+                hidden={key !== "recent"}
+                aria-label={`Inspeccionar ${label}: ${item.title}`}
+              >
+                <div class="vitrine-card-wrap">
+                  <div class="vitrine-foil" aria-hidden="true"></div>
+                  {item.card ? (
+                    <div class="vitrine-art-box">
+                      <img
+                        src={item.cardUrl}
+                        alt=""
+                        loading="eager"
+                        decoding="async"
+                        class="vitrine-art-img"
+                        data-fallback-src={item.iconUrl}
+                      />
+                      <div class="vitrine-fallback" aria-hidden="true">
+                        <div class="vitrine-disc">
+                          <img src={item.iconUrl} alt="" loading="eager" />
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div class="vitrine-emblem-box">
+                      <div class="vitrine-ring-outer" aria-hidden="true"></div>
+                      <div class="vitrine-ring-inner" aria-hidden="true"></div>
+                      <div class="vitrine-disc">
+                        <img src={item.iconUrl} alt="" loading="eager" />
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div class="vitrine-copy">
+                  <span class="vitrine-rarity">{ACHIEVEMENT_RARITIES[item.rarity]}</span>
+                  <h2>{item.title}</h2>
+                  <p>{item.description}</p>
+                  <div class="vitrine-foot">
+                    <span class="vitrine-date">
+                      <LucideCheck size={13} strokeWidth={2.6} /> {formatDate(item.unlockedAt!)}
+                    </span>
+                    <span class="vitrine-cta">
+                      Ver relicario <LucideArrowUpRight size={13} />
+                    </span>
+                  </div>
+                </div>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div class="vitrine-shell vitrine-empty" data-rarity="gold">
+            <div class="vitrine-aura" aria-hidden="true"></div>
+            <div class="empty-pedestal">
+              <div class="empty-ring" aria-hidden="true"></div>
+              <div class="empty-icon">
+                <LucideTrophy size={42} />
+              </div>
+              <h2>Un pedestal para tu primer logro</h2>
+              <p>
+                Cuando desbloquees tu primera historia, va a lucir iluminada en esta vitrina.
+              </p>
+              <a href="#next-achievements" class="vault-cta-primary">
+                Encontrá por dónde empezar <LucideArrowUpRight size={15} />
+              </a>
+            </div>
+          </div>
+        )}
+      </div>
     </header>
 
-    <section class="personal-shelf" aria-label="Tu colección personal">
-      <div class="collection-summary">
-        <LucideTrophy size={28} class="text-amber-300" />
-        <h2>{unlocked.length ? 'Cada logro tiene su historia.' : 'Tu historia empieza acá.'}</h2>
-        <p>{unlocked.length ? 'Un pedacito de todo lo que compartiste con nosotros.' : 'Participá, hacete parte y empezá tu colección.'}</p>
-        <div class="collection-count"><strong>{unlocked.length}</strong><span>de {catalog.length}<br />logros desbloqueados</span></div>
-        <div class="collection-progress" role="progressbar" aria-label="Logros desbloqueados" aria-valuenow={unlocked.length} aria-valuemin={0} aria-valuemax={catalog.length}><span style={{ width: progress + '%' }} /></div>
-        <span class="progress-caption">{progress}% de tu colección</span>
-      </div>
-      <div class="recent-achievement" data-rarity={recent?.rarity ?? 'bronze'}>
-        {recent ? <>
-          <div class="recent-art"><img src={getAchievementCardUrl(recent.id)} alt="" loading="eager" /></div>
-          <div class="recent-copy"><span class="quiet-label">Tu último logro</span><span class="rarity-label">{ACHIEVEMENT_RARITIES[recent.rarity]}</span><h2>{recent.title}</h2><p>{recent.description}</p><span class="unlocked-date"><LucideCheck size={14} /> {formatDate(recent.unlockedAt!)}</span></div>
-        </> : <div class="empty-shelf"><LucideTrophy size={64} /><h2>Un lugar para tu primer logro</h2><p>Cuando lo desbloquees, lo vas a encontrar acá.</p><a href="#next-achievements">Encontrá por dónde empezar</a></div>}
-      </div>
-    </section>
-
-    {next.length > 0 && <section id="next-achievements" class="next-section" aria-labelledby="next-title">
-      <h2 id="next-title" class="section-title">Todavía hay historia por hacer</h2>
-      <div class="next-grid">{next.map(a => <a class="next-achievement" href={a.category === 'twitch' ? 'https://www.twitch.tv/saltouruguayserver' : '/comunidad/member-card'}>
-        <img src={getAchievementIconUrl(a.id)} alt="" loading="lazy" />
-        <div><span class="quiet-label">{a.category === 'twitch' ? 'Tu próximo hito en Twitch' : 'Empezá por acá'}</span><h3>{a.title}</h3><p>{a.condition ? 'Acumulá ' + a.condition.minMonths + (a.condition.minMonths === 1 ? ' mes' : ' meses') + ' de suscripción en Twitch.' : 'Creá y personalizá tu tarjeta de miembro.'}</p></div><LucideArrowUpRight size={20} />
-      </a>)}</div>
-      {nextTwitch && <p class="twitch-note">Los hitos de meses se actualizan cuando compartís tu resuscripción en el chat de Twitch.</p>}
-    </section>}
-
-    <section id="collection" aria-labelledby="collection-title">
-      <div class="collection-heading"><h2 id="collection-title" class="section-title">Tu colección</h2><span>{catalog.length} historias para coleccionar</span></div>
-      <div class="collection-controls">
-        <div class="status-filters" role="group" aria-label="Filtrar por estado">
-          <button type="button" data-status-filter="all" aria-pressed="true">Todos <span>{catalog.length}</span></button>
-          <button type="button" data-status-filter="unlocked" aria-pressed="false">Desbloqueados <span>{unlocked.length}</span></button>
-          <button type="button" data-status-filter="locked" aria-pressed="false">Pendientes <span>{catalog.length - unlocked.length}</span></button>
+    {/* ── PRÓXIMOS HITOS (Camino interactivo) ── */}
+    {hasNextSection && (
+      <section id="next-achievements" class="next-section reveal" aria-labelledby="next-title">
+        <div class="section-heading">
+          <div>
+            <h2 id="next-title" class="section-title">Todavía hay historia por hacer</h2>
+            <p class="section-subtitle">Los próximos hitos que podés sumar a tu vitrina hoy.</p>
+          </div>
         </div>
-        <label class="category-filter">Categoría <select id="achievement-category"><option value="all">Todas</option><option value="community">Comunidad</option><option value="events">Eventos</option><option value="twitch">Twitch</option></select></label>
-      </div>
-      <p id="collection-empty" class="collection-empty" role="status" hidden>No hay logros con estos filtros. Probá otra categoría o estado.</p>
-      {rarities.map(rarity => {
-        const group = catalog.filter(a => a.rarity === rarity);
-        return <section class="rarity-section" data-rarity={rarity} data-rarity-group aria-label={ACHIEVEMENT_RARITIES[rarity]}>
-          <div class="rarity-heading"><h3><span class="rarity-dot" />{ACHIEVEMENT_RARITIES[rarity]}</h3><span>{group.filter(a => a.unlockedAt).length} de {group.length} desbloqueados</span></div>
-          <ul class="achievement-grid">{group.map(a => <li data-collection-item data-category={a.category} data-state={a.unlockedAt ? 'unlocked' : 'locked'}>
-            <button type="button" class="achievement-card" data-open-achievement={a.id} aria-label={'Ver logro: ' + a.title}>
-              <div class="card-art" class:list={{ 'is-locked': !a.unlockedAt, 'has-card-art': !!a.card }}><img src={a.card ? getAchievementCardUrl(a.id) : getAchievementIconUrl(a.id)} alt="" loading="lazy" />
-                <span class="card-state">{a.unlockedAt ? <><LucideCheck size={13} /> Desbloqueado</> : <><LucideLock size={13} /> Pendiente</>}</span>
+
+        <div class:list={["next-layout", { "single-card": !(memberCardAch && nextTwitch) }]}>
+          {memberCardAch && (
+            <a class="next-starter" href="/comunidad/member-card">
+              <div class="next-starter-thumb">
+                <img src={memberCardAch.cardUrl} alt="" loading="lazy" data-fallback-src={memberCardAch.iconUrl} />
               </div>
-              <div class="card-copy"><span class="rarity-label">{ACHIEVEMENT_RARITIES[a.rarity]}</span><h4>{a.title}</h4><p>{a.unlockedAt ? formatDate(a.unlockedAt) : a.condition ? a.condition.minMonths + (a.condition.minMonths === 1 ? ' mes' : ' meses') + ' de suscripción' : a.id === 'created-member-card' ? 'Personalizá tu tarjeta de miembro' : a.subtitle || 'Descubrí cómo conseguirlo'}</p></div>
+              <div class="next-starter-copy">
+                <span class="next-tag">Empezá por acá</span>
+                <h3>{memberCardAch.title}</h3>
+                <p>Creá y personalizá tu tarjeta de miembro para reclamar tu primer logro de comunidad.</p>
+                <span class="next-link">
+                  Crear Member Card <LucideArrowUpRight size={14} />
+                </span>
+              </div>
+            </a>
+          )}
+
+          {nextTwitch && (
+            <div class="twitch-track-card">
+              <div class="twitch-track-head">
+                <div class="twitch-track-title">
+                  <span class="next-tag next-tag--twitch">Hitos de lealtad en Twitch ({unlockedTwitchCount}/{twitchMilestones.length})</span>
+                  <h3>{nextTwitch.title}</h3>
+                  <p>
+                    Próximo objetivo: acumulá {nextTwitch.condition?.minMonths}{" "}
+                    {nextTwitch.condition?.minMonths === 1 ? "mes" : "meses"} de suscripción.
+                  </p>
+                </div>
+                <a
+                  href="https://www.twitch.tv/saltouruguayserver"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="twitch-cta"
+                >
+                  Ir a Twitch <LucideArrowUpRight size={14} />
+                </a>
+              </div>
+
+              <ol class="twitch-timeline" aria-label="Progresión de suscripción en Twitch">
+                {twitchMilestones.map((m) => {
+                  const isDone = !!m.unlockedAt;
+                  const isCurrent = m.id === nextTwitch.id;
+                  return (
+                    <li
+                      class:list={["timeline-node", { "is-done": isDone, "is-next": isCurrent }]}
+                      data-rarity={m.rarity}
+                    >
+                      <button
+                        type="button"
+                        class="timeline-btn"
+                        data-open-achievement={m.id}
+                        aria-label={`Ver hito ${m.condition?.minMonths} meses: ${m.title}`}
+                      >
+                        <span class="node-marker">
+                          {isDone ? (
+                            <LucideCheck size={13} strokeWidth={3} />
+                          ) : (
+                            <span>{m.condition?.minMonths}m</span>
+                          )}
+                        </span>
+                        <span class="node-title">{m.title}</span>
+                        <span class="node-meta">
+                          {isDone ? "Desbloqueado" : isCurrent ? "Siguiente" : ACHIEVEMENT_RARITIES[m.rarity]}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+
+              <p class="twitch-footnote">
+                Los hitos de meses se actualizan automáticamente cuando compartís tu resuscripción en el chat de Twitch.
+              </p>
+            </div>
+          )}
+        </div>
+      </section>
+    )}
+
+    {/* ── COLECCIÓN ── */}
+    <section id="collection" class="collection-section" aria-labelledby="collection-title">
+      <div class="section-heading reveal">
+        <div>
+          <h2 id="collection-title" class="section-title">Tu colección</h2>
+          <p class="section-subtitle">
+            {catalog.length} piezas para descubrir, inspeccionar y coleccionar.
+          </p>
+        </div>
+        <span class="collection-live-count" id="visible-count" aria-live="polite">
+          Mostrando {catalog.length} de {catalog.length}
+        </span>
+      </div>
+
+      {/* Barra de controles flotante estilo isla */}
+      <div class="vault-toolbar">
+        <div class="status-track" id="status-track" role="group" aria-label="Filtrar por estado">
+          <span class="status-pill" id="status-pill" aria-hidden="true"></span>
+          <button type="button" data-status-filter="all" aria-pressed="true">
+            Todos <span>{catalog.length}</span>
+          </button>
+          <button type="button" data-status-filter="unlocked" aria-pressed="false">
+            Desbloqueados <span>{unlocked.length}</span>
+          </button>
+          <button type="button" data-status-filter="locked" aria-pressed="false">
+            Pendientes <span>{locked.length}</span>
+          </button>
+        </div>
+
+        <div class="toolbar-right">
+          <div class="category-chips" role="group" aria-label="Filtrar por categoría">
+            <button type="button" data-category-filter="all" aria-pressed="true">Todas</button>
+            <button type="button" data-category-filter="community" aria-pressed="false">Comunidad</button>
+            <button type="button" data-category-filter="events" aria-pressed="false">Eventos</button>
+            <button type="button" data-category-filter="twitch" aria-pressed="false">Twitch</button>
+          </div>
+
+          <div class="view-toggle" role="group" aria-label="Modo de vista">
+            <button type="button" data-view-mode="rarity" aria-pressed="true" title="Agrupar por rareza">
+              <LucideLayers size={15} />
+              <span class="sr-only">Por rareza</span>
             </button>
-            <dialog id={'achievement-' + a.id} class="achievement-dialog" aria-labelledby={'title-' + a.id}>
-              <div class="dialog-layout"><div class="dialog-art"><img src={getAchievementCardUrl(a.id)} alt="" loading="lazy" class:list={{ 'full-art': !!a.card }} /></div><div class="dialog-copy"><span class="rarity-label">{ACHIEVEMENT_RARITIES[a.rarity]}</span><h2 id={'title-' + a.id}>{a.title}</h2><p>{a.description}</p><span class="dialog-status">{a.unlockedAt ? 'Desbloqueado el ' + formatDate(a.unlockedAt) : 'Todavía por desbloquear'}</span><form method="dialog"><button class="close-dialog">Volver a la colección</button></form></div></div>
-            </dialog>
-          </li>)}</ul>
-        </section>;
-      })}
+            <button type="button" data-view-mode="flat" aria-pressed="false" title="Galería continua">
+              <LucideLayoutGrid size={15} />
+              <span class="sr-only">Galería continua</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="collection-empty" class="collection-empty" role="status" hidden>
+        <LucideLock size={28} />
+        <p>No hay logros que coincidan con estos filtros.</p>
+        <button type="button" id="reset-filters" class="vault-cta-secondary">
+          Ver toda la colección
+        </button>
+      </div>
+
+      <div class="collection-canvas" id="collection-canvas" data-view="rarity">
+        {rarities.map((rarity) => {
+          const group = catalog.filter((a) => a.rarity === rarity);
+          const groupDone = group.filter((a) => a.unlockedAt).length;
+          const groupPct = group.length > 0 ? Math.round((groupDone / group.length) * 100) : 0;
+          return (
+            <section
+              class="rarity-section"
+              data-rarity={rarity}
+              data-rarity-group
+              aria-label={ACHIEVEMENT_RARITIES[rarity]}
+            >
+              <div class="rarity-heading">
+                <div class="rarity-heading-left">
+                  <span class="rarity-diamond" aria-hidden="true"></span>
+                  <h3>{ACHIEVEMENT_RARITIES[rarity]}</h3>
+                </div>
+                <div class="rarity-heading-right">
+                  <div class="rarity-mini-bar" aria-hidden="true">
+                    <span style={`width: ${groupPct}%`}></span>
+                  </div>
+                  <span>{groupDone} de {group.length}</span>
+                </div>
+              </div>
+
+              <ul class="vault-grid">
+                {group.map((a) => (
+                  <AchievementVaultCard
+                    achievement={a}
+                    unlockedAt={a.unlockedAt}
+                    category={a.category}
+                    holdersCount={a.holdersCount}
+                    index={a.index}
+                  />
+                ))}
+              </ul>
+            </section>
+          );
+        })}
+      </div>
     </section>
+
+    {/* ── INSPECTOR DE RELIQUIA (Modal único con navegación ← / →) ── */}
+    <dialog id="achievement-inspector" class="inspector-dialog" aria-labelledby="inspector-title">
+      <div class="inspector-aura" aria-hidden="true"></div>
+
+      <button type="button" class="inspector-close" id="inspector-close" aria-label="Cerrar inspección">
+        <LucideX size={18} />
+      </button>
+
+      <div class="inspector-layout">
+        <div class="inspector-stage">
+          <div class="inspector-card" id="inspector-tilt" data-tilt-card>
+            <div class="inspector-foil" aria-hidden="true"></div>
+            <img id="inspector-art" class="inspector-art-img" alt="" />
+            <div id="inspector-emblem" class="inspector-emblem" hidden>
+              <div class="inspector-ring-outer" aria-hidden="true"></div>
+              <div class="inspector-ring-inner" aria-hidden="true"></div>
+              <div class="inspector-disc">
+                <img id="inspector-icon" alt="" />
+              </div>
+            </div>
+          </div>
+          <p class="inspector-hint">Mové el cursor sobre la pieza para ver el reflejo.</p>
+        </div>
+
+        <div class="inspector-details">
+          <div class="inspector-badges">
+            <span class="inspector-rarity" id="inspector-rarity">
+              <span class="rarity-gem" aria-hidden="true"></span>
+              <span id="inspector-rarity-text"></span>
+            </span>
+            <span class="inspector-category" id="inspector-category"></span>
+          </div>
+
+          <h2 id="inspector-title"></h2>
+          <p id="inspector-subtitle" class="inspector-subtitle" hidden></p>
+          <p id="inspector-description" class="inspector-description"></p>
+
+          <div class="inspector-status-card" id="inspector-status-card">
+            <span class="inspector-status-icon" id="inspector-status-icon"></span>
+            <div>
+              <strong id="inspector-status-label"></strong>
+              <span id="inspector-status-sub"></span>
+            </div>
+          </div>
+
+          <div class="inspector-meta-row">
+            <span id="inspector-holders"></span>
+          </div>
+
+          <div class="inspector-actions">
+            <a id="inspector-cta" class="vault-cta-primary" hidden>
+              <span id="inspector-cta-text"></span>
+              <LucideArrowUpRight size={15} />
+            </a>
+            <button type="button" id="inspector-share" class="vault-cta-secondary">
+              <LucideShare2 size={14} />
+              <span id="inspector-share-text">Copiar enlace</span>
+            </button>
+          </div>
+
+          <div class="inspector-nav">
+            <button type="button" id="inspector-prev" aria-label="Logro anterior">
+              <LucideChevronLeft size={16} /> Anterior
+            </button>
+            <span id="inspector-position"></span>
+            <button type="button" id="inspector-next" aria-label="Logro siguiente">
+              Siguiente <LucideChevronRight size={16} />
+            </button>
+          </div>
+        </div>
+      </div>
+    </dialog>
+
+    <script
+      is:inline
+      type="application/json"
+      id="achievements-data"
+      set:html={JSON.stringify(inspectorPayload).replace(/</g, "\\u003c")}
+    />
   </div>
 </Layout>
 
 <style>
-  .achievement-hall { color: #f4f1eb; font-family: var(--font-rubik); }
-  .hall-intro { display:flex; align-items:end; justify-content:space-between; gap:24px; margin:32px 0; }
-  h1, .section-title, .collection-summary h2, .recent-copy h2, .empty-shelf h2, .dialog-copy h2 { font-family:var(--font-anton); font-weight:400; }
-  h1 { font-size:clamp(2.8rem,7vw,5rem); line-height:1.05; letter-spacing:-.025em; }
-  .hall-intro p { color:#a8a5b2; line-height:1.7; margin-top:16px; }
-  .collection-link { display:flex; gap:8px; align-items:center; white-space:nowrap; padding-bottom:6px; border-bottom:1px solid #8d743e; color:#e9cd8c; font-size:13px; }
-  .personal-shelf { display:grid; grid-template-columns:1fr 1.4fr; border:1px solid #ffffff18; border-radius:20px; overflow:hidden; background:#111018; }
-  .collection-summary { padding:32px; background:#191620; }
-  .collection-summary h2 { font-size:28px; margin:18px 0 12px; max-width:280px; line-height:1.2; }
-  .collection-summary p, .recent-copy p { color:#b7b1be; font-size:13px; line-height:1.7; max-width:42ch; }
-  .collection-count { display:flex; align-items:center; gap:16px; margin-top:26px; }
-  .collection-count strong { font-family:var(--font-anton); font-size:64px; line-height:1; color:#ebcd8c; }
-  .collection-count span { font-size:12px; color:#b7b1be; line-height:1.6; }
-  .collection-progress { height:5px; background:#ffffff12; border-radius:4px; margin-top:20px; overflow:hidden; }
-  .collection-progress span { display:block; height:100%; background:#ebcd8c; }
-  .progress-caption { display:block; font-size:11px; color:#aaa1b3; margin-top:8px; }
-  [data-rarity="bronze"] { --rarity:#e0a47d; --rarity-bg:#2b201d; }
-  [data-rarity="silver"] { --rarity:#c2d2e4; --rarity-bg:#1d2530; }
-  [data-rarity="gold"] { --rarity:#efcc78; --rarity-bg:#2c2618; }
-  [data-rarity="legendary"] { --rarity:#c9a4ff; --rarity-bg:#281e38; }
-  .recent-achievement { display:flex; align-items:stretch; min-width:0; background:var(--rarity-bg); }
-  .recent-art { width:40%; flex-shrink:0; position:relative; overflow:hidden; }
-  .recent-art img { width:100%; height:100%; object-fit:cover; }
-  .recent-copy { padding:32px 24px; align-self:center; }
-  .quiet-label { display:block; font-size:11px; color:#b7b1be; margin-bottom:12px; }
-  .rarity-label { font-size:11px; color:var(--rarity,#ebcd8c); }
-  .recent-copy h2 { font-size:30px; line-height:1.2; margin:8px 0 16px; }
-  .unlocked-date { display:flex; align-items:center; gap:6px; font-size:11px; color:var(--rarity); margin-top:16px; }
-  .empty-shelf { padding:32px; margin:auto; text-align:center; }
-  .empty-shelf svg { margin:0 auto 20px; color:#968271; }
-  .empty-shelf h2 { font-size:26px; }
-  .empty-shelf p { color:#b7b1be; font-size:13px; margin:12px 0 20px; }
-  .empty-shelf a { color:#ebcd8c; font-size:13px; text-decoration:underline; text-underline-offset:4px; }
-  .next-section { margin:40px 0 48px; scroll-margin-top:90px; }
-  .section-title { font-size:28px; }
-  .next-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin-top:18px; }
-  .next-achievement { display:flex; gap:16px; align-items:center; padding:20px; border:1px solid #ffffff18; border-radius:12px; background:#14121c; }
-  .next-achievement:hover { border-color:#ebcd8c70; }
-  .next-achievement img { width:48px; height:48px; object-fit:contain; flex-shrink:0; }
-  .next-achievement .quiet-label { margin-bottom:4px; }
-  .next-achievement h3 { font-size:15px; font-weight:600; }
-  .next-achievement p { color:#b7b1be; font-size:12px; margin-top:6px; }
-  .next-achievement > svg { margin-left:auto; flex-shrink:0; color:#ebcd8c; }
-  .twitch-note { color:#a8a5b2; font-size:11px; margin-top:12px; }
-  #collection { margin-top:40px; scroll-margin-top:90px; }
-  .collection-heading { display:flex; gap:16px; align-items:center; justify-content:space-between; }
-  .collection-heading > span { font-size:12px; color:#aaa1b3; }
-  .collection-controls { display:flex; gap:20px; align-items:center; justify-content:space-between; margin:24px 0 32px; flex-wrap:wrap; }
-  .status-filters { display:flex; gap:4px; flex-wrap:wrap; }
-  .status-filters button { padding:9px 12px; border-radius:6px; color:#b7b1be; font-size:12px; cursor:pointer; }
-  .status-filters button[aria-pressed="true"] { background:#ebcd8c; color:#21190c; }
-  .status-filters button span { margin-left:5px; opacity:.7; }
-  .category-filter { display:flex; gap:10px; align-items:center; font-size:12px; color:#b7b1be; }
-  select { background:#191620; color:#f4f1eb; border:1px solid #ffffff25; border-radius:6px; padding:8px; }
-  .rarity-section { margin-bottom:32px; }
-  .rarity-heading { display:flex; align-items:center; gap:16px; justify-content:space-between; padding-bottom:14px; border-bottom:1px solid #ffffff18; margin-bottom:18px; }
-  .rarity-heading h3 { display:flex; align-items:center; gap:10px; color:var(--rarity); font-size:16px; font-weight:500; }
-  .rarity-dot { width:9px; height:9px; background:var(--rarity); transform:rotate(45deg); }
-  .rarity-heading > span { color:#aaa1b3; font-size:11px; }
-  .achievement-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:18px; list-style:none; }
-  .achievement-card { display:block; width:100%; text-align:left; overflow:hidden; border-radius:12px; background:#15131c; border:1px solid #ffffff20; cursor:pointer; height:100%; transition:border-color .15s; }
-  .achievement-card:hover { border-color:var(--rarity); }
-  .card-art { position:relative; height:170px; background:var(--rarity-bg); display:flex; align-items:center; justify-content:center; overflow:hidden; }
-  .card-art img { width:76px; height:76px; object-fit:contain; }
-  .card-art.has-card-art img { width:100%; height:100%; object-fit:cover; object-position:top; }
-  .card-art.is-locked img { filter:grayscale(1); opacity:.5; }
-  .card-state { position:absolute; top:10px; left:10px; display:flex; align-items:center; gap:5px; font-size:10px; color:#ece8ef; background:#111018e6; padding:5px 8px; border-radius:4px; }
-  .card-copy { padding:16px; border-top:2px solid var(--rarity); }
-  .card-copy h4 { font-weight:600; font-size:15px; line-height:1.4; margin:6px 0 10px; }
-  .card-copy p { color:#b7b1be; font-size:11px; line-height:1.6; }
-  .collection-empty { padding:40px 20px; text-align:center; color:#b7b1be; }
-  [hidden] { display:none !important; }
-  .achievement-dialog { margin:auto; width:min(740px,calc(100vw - 32px)); max-height:90dvh; padding:0; overflow:auto; border:1px solid var(--rarity); border-radius:16px; background:#15131c; color:#f4f1eb; }
-  .achievement-dialog::backdrop { background:#090710df; backdrop-filter:blur(6px); }
-  .dialog-layout { display:grid; grid-template-columns:1fr 1fr; }
-  .dialog-art { min-height:300px; background:var(--rarity-bg); display:flex; align-items:center; justify-content:center; }
-  .dialog-art img { width:100px; height:100px; object-fit:contain; }
-  .dialog-art img.full-art { width:100%; height:100%; max-height:65dvh; object-fit:contain; }
-  .dialog-copy { padding:32px; align-self:center; }
-  .dialog-copy h2 { font-size:32px; line-height:1.2; margin:12px 0 20px; }
-  .dialog-copy p { color:#ccc4d0; font-size:14px; line-height:1.8; }
-  .dialog-status { display:block; margin:24px 0; font-size:12px; color:var(--rarity); }
-  .close-dialog { padding:10px 14px; background:#ffffff10; border:1px solid #ffffff30; border-radius:6px; font-size:12px; cursor:pointer; }
-  button:focus-visible, a:focus-visible, select:focus-visible { outline:2px solid #ebcd8c; outline-offset:4px; }
-  @media(max-width:800px) { .personal-shelf { grid-template-columns:1fr; } .recent-art { width:35%; max-height:280px; } .achievement-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } .hall-intro { align-items:start; } .collection-link { display:none; } }
-  @media(max-width:540px) { .hall-intro { margin:24px 0; } .hall-intro p { font-size:13px; } .collection-summary { padding:24px; } .recent-copy { padding:24px 18px; } .recent-copy h2 { font-size:24px; } .recent-copy p { font-size:12px; } .next-grid { grid-template-columns:1fr; } .achievement-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; } .card-art { height:140px; } .card-copy { padding:12px; } .card-copy h4 { font-size:13px; } .collection-heading { align-items:start; flex-direction:column; gap:4px; } .dialog-layout { grid-template-columns:1fr; } .dialog-art { min-height:180px; max-height:35dvh; } .dialog-art img.full-art { max-height:35dvh; } .dialog-copy { padding:24px; } .status-filters button { padding:8px; font-size:11px; } }
-  @media(prefers-reduced-motion:reduce) { * { transition:none !important; scroll-behavior:auto !important; } }
+  .achievement-hall {
+    --vault-gold: #f0cf86;
+    --vault-ivory: #f6f2ea;
+    --vault-muted: rgba(228, 220, 238, 0.58);
+    position: relative;
+    color: var(--vault-ivory);
+    font-family: var(--font-rubik);
+  }
+
+  /* Rareza unificada para toda la página */
+  [data-rarity="bronze"] {
+    --rarity: #df9a6c;
+    --rarity-bg: #2a1d17;
+  }
+  [data-rarity="silver"] {
+    --rarity: #bcd2ea;
+    --rarity-bg: #182330;
+  }
+  [data-rarity="gold"] {
+    --rarity: #f0c96e;
+    --rarity-bg: #2a2214;
+  }
+  [data-rarity="legendary"] {
+    --rarity: #c9a1ff;
+    --rarity-bg: #241738;
+  }
+
+  /* Atmósfera superior */
+  .vault-atmosphere {
+    position: fixed;
+    inset: 0;
+    z-index: -9;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .vault-beam {
+    position: absolute;
+    top: -14%;
+    left: 62%;
+    transform: translateX(-50%);
+    width: min(820px, 120vw);
+    height: 70vh;
+    background: conic-gradient(
+      from 180deg at 50% 0%,
+      transparent 148deg,
+      rgba(240, 207, 134, 0.06) 174deg,
+      rgba(240, 207, 134, 0.11) 180deg,
+      rgba(240, 207, 134, 0.06) 186deg,
+      transparent 212deg
+    );
+    filter: blur(26px);
+  }
+  .vault-dust {
+    position: absolute;
+    border-radius: 999px;
+    background: radial-gradient(circle, #fff3c9 0%, #d4a24c 68%, transparent 100%);
+    opacity: var(--dust-op, 0.25);
+    animation: vault-dust-drift linear infinite;
+  }
+  @keyframes vault-dust-drift {
+    0% { transform: translateY(0) translateX(0); opacity: 0; }
+    20% { opacity: var(--dust-op, 0.25); }
+    80% { opacity: var(--dust-op, 0.25); }
+    100% { transform: translateY(-48px) translateX(14px); opacity: 0; }
+  }
+
+  /* ── HERO ── */
+  .vault-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    gap: 44px;
+    align-items: center;
+    margin: 22px 0 56px;
+  }
+
+  .vault-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 13px;
+    border-radius: 999px;
+    border: 1px solid rgba(240, 207, 134, 0.28);
+    background: rgba(240, 207, 134, 0.08);
+    color: var(--vault-gold);
+    font-size: 11.5px;
+    font-weight: 500;
+    margin-bottom: 18px;
+  }
+
+  .vault-title {
+    margin: 0;
+    font-family: var(--font-anton);
+    font-weight: 400;
+    font-size: clamp(3rem, 7vw, 5.25rem);
+    line-height: 0.98;
+    letter-spacing: -0.01em;
+    background: linear-gradient(180deg, #fffaf0 0%, #f5dfb0 48%, #c99741 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    /* Protege tildes y ascendentes en Anton */
+    padding-block: 0.16em 0.08em;
+    margin-block: -0.16em -0.08em;
+    filter: drop-shadow(0 10px 28px rgba(212, 162, 76, 0.18));
+  }
+
+  .vault-lead {
+    margin: 18px 0 0;
+    max-width: 48ch;
+    font-size: 15px;
+    line-height: 1.7;
+    color: var(--vault-muted);
+  }
+
+  /* Panel de maestría */
+  .mastery-panel {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 24px;
+    align-items: center;
+    margin-top: 28px;
+    padding: 20px 22px;
+    border-radius: 22px;
+    background: linear-gradient(155deg, rgba(24, 19, 34, 0.85), rgba(10, 8, 16, 0.92));
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow:
+      0 22px 48px -28px rgba(0, 0, 0, 0.9),
+      inset 0 1px 0 rgba(255, 245, 214, 0.1);
+    backdrop-filter: blur(16px);
+  }
+
+  .mastery-gauge {
+    position: relative;
+    width: 108px;
+    height: 108px;
+    flex-shrink: 0;
+  }
+  .mastery-gauge svg {
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+  }
+  .gauge-track {
+    fill: none;
+    stroke: rgba(255, 255, 255, 0.08);
+    stroke-width: 7;
+  }
+  .gauge-fill {
+    fill: none;
+    stroke: var(--vault-gold);
+    stroke-width: 7;
+    stroke-linecap: round;
+    stroke-dashoffset: var(--ring-target);
+    animation: gauge-draw 1.1s var(--ease-out-expo) 0.25s both;
+    filter: drop-shadow(0 0 8px rgba(240, 207, 134, 0.45));
+  }
+  @keyframes gauge-draw {
+    from { stroke-dashoffset: var(--ring-full); }
+    to { stroke-dashoffset: var(--ring-target); }
+  }
+  .gauge-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+  }
+  .gauge-pct {
+    font-family: var(--font-anton);
+    font-weight: 400;
+    font-size: 27px;
+    color: #fffaf0;
+  }
+  .gauge-sub {
+    margin-top: 3px;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--vault-gold);
+  }
+
+  .rarity-ledger {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+  }
+  .ledger-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 11.5px;
+  }
+  .ledger-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--rarity);
+    font-weight: 500;
+  }
+  .ledger-gem {
+    width: 6px;
+    height: 6px;
+    transform: rotate(45deg);
+    background: var(--rarity);
+  }
+  .ledger-count {
+    color: rgba(232, 224, 240, 0.62);
+    font-variant-numeric: tabular-nums;
+  }
+  .ledger-track {
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.07);
+    overflow: hidden;
+    margin-top: 4px;
+  }
+  .ledger-fill {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--rarity);
+    box-shadow: 0 0 10px color-mix(in srgb, var(--rarity) 65%, transparent);
+    transition: width 0.7s var(--ease-out-expo);
+  }
+
+  .hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin-top: 26px;
+  }
+
+  .vault-cta-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 11px 20px;
+    border-radius: 999px;
+    border: 0;
+    background: linear-gradient(135deg, #f7e4b2 0%, #e4b960 56%, #be8e36 100%);
+    color: #171005;
+    font-family: var(--font-rubik);
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    box-shadow:
+      0 12px 30px -12px rgba(228, 185, 96, 0.62),
+      inset 0 1px 0 rgba(255, 255, 255, 0.55);
+    transition: transform 0.35s var(--ease-spring), box-shadow 0.3s ease;
+  }
+  .vault-cta-primary:hover {
+    transform: translateY(-2px);
+    box-shadow:
+      0 18px 36px -10px rgba(228, 185, 96, 0.75),
+      inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  }
+  .vault-cta-primary:active {
+    transform: scale(0.97);
+  }
+
+  .vault-cta-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 10px 18px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.04);
+    color: #ede6f4;
+    font-family: var(--font-rubik);
+    font-size: 13px;
+    font-weight: 500;
+    text-decoration: none;
+    cursor: pointer;
+    transition: transform 0.3s var(--ease-spring), border-color 0.25s ease, background 0.25s ease;
+  }
+  .vault-cta-secondary:hover {
+    border-color: rgba(240, 207, 134, 0.45);
+    background: rgba(240, 207, 134, 0.08);
+    color: #fff;
+    transform: translateY(-1px);
+  }
+
+  /* ── VITRINA DESTACADA ── */
+  .vitrine-shell {
+    position: relative;
+    overflow: hidden;
+    padding: 22px;
+    border-radius: 26px;
+    background:
+      radial-gradient(ellipse 90% 60% at 50% 0%, color-mix(in srgb, var(--rarity) 18%, transparent), transparent 68%),
+      linear-gradient(160deg, rgba(22, 18, 32, 0.92), rgba(9, 7, 15, 0.97) 68%);
+    border: 1px solid color-mix(in srgb, var(--rarity) 30%, rgba(255, 255, 255, 0.08));
+    box-shadow:
+      0 32px 72px -28px rgba(0, 0, 0, 0.92),
+      0 0 64px -26px color-mix(in srgb, var(--rarity) 38%, transparent),
+      inset 0 1px 0 rgba(255, 245, 214, 0.14);
+    backdrop-filter: blur(20px);
+    transition: border-color 0.35s ease, box-shadow 0.35s ease;
+  }
+  .vitrine-sheen-line {
+    position: absolute;
+    top: 0;
+    left: 14%;
+    right: 14%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--rarity), transparent);
+    opacity: 0.7;
+    pointer-events: none;
+  }
+  .vitrine-aura {
+    position: absolute;
+    top: -40px;
+    right: -30px;
+    width: 240px;
+    height: 240px;
+    border-radius: 999px;
+    background: radial-gradient(circle, color-mix(in srgb, var(--rarity) 24%, transparent), transparent 70%);
+    filter: blur(36px);
+    pointer-events: none;
+  }
+
+  .vitrine-head {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .vitrine-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--rarity);
+  }
+  .vitrine-switch {
+    display: inline-flex;
+    padding: 3px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.4);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .vitrine-switch button {
+    padding: 5px 11px;
+    border-radius: 999px;
+    border: 0;
+    background: transparent;
+    color: rgba(232, 224, 240, 0.56);
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.25s ease, color 0.25s ease;
+  }
+  .vitrine-switch button[aria-pressed="true"] {
+    background: color-mix(in srgb, var(--rarity) 24%, rgba(255, 255, 255, 0.08));
+    color: #fff;
+  }
+
+  .vitrine-stage {
+    --mx: 50%;
+    --my: 30%;
+    --rx: 0deg;
+    --ry: 0deg;
+    position: relative;
+    z-index: 2;
+    display: grid;
+    grid-template-columns: 168px minmax(0, 1fr);
+    gap: 20px;
+    align-items: center;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    perspective: 900px;
+  }
+  .vitrine-card-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 2 / 3;
+    overflow: hidden;
+    border-radius: 16px;
+    border: 1px solid color-mix(in srgb, var(--rarity) 42%, rgba(255, 255, 255, 0.14));
+    background: radial-gradient(circle at 50% 35%, var(--rarity-bg), #08060d 82%);
+    box-shadow:
+      0 22px 44px -16px rgba(0, 0, 0, 0.92),
+      0 0 32px -16px color-mix(in srgb, var(--rarity) 60%, transparent);
+    transform: rotateX(var(--rx)) rotateY(var(--ry));
+    transition: transform 0.35s var(--ease-out-expo);
+  }
+  .vitrine-foil {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+    mix-blend-mode: screen;
+    opacity: 0;
+    background: radial-gradient(
+      200px circle at var(--mx) var(--my),
+      color-mix(in srgb, var(--rarity) 45%, rgba(255, 255, 255, 0.25)),
+      transparent 65%
+    );
+    transition: opacity 0.3s ease;
+  }
+  .vitrine-stage:hover .vitrine-foil {
+    opacity: 0.95;
+  }
+  .vitrine-art-box {
+    position: relative;
+    width: 100%;
+    height: 100%;
+  }
+  .vitrine-art-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .vitrine-fallback {
+    display: none;
+    position: absolute;
+    inset: 0;
+    align-items: center;
+    justify-content: center;
+  }
+  .vitrine-art-box.is-fallback .vitrine-art-img {
+    display: none;
+  }
+  .vitrine-art-box.is-fallback .vitrine-fallback {
+    display: flex;
+  }
+  .vitrine-emblem-box {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: grid;
+    place-items: center;
+  }
+  .vitrine-ring-outer,
+  .vitrine-ring-inner {
+    position: absolute;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--rarity) 28%, transparent);
+  }
+  .vitrine-ring-outer {
+    width: 128px;
+    height: 128px;
+    border-style: dashed;
+  }
+  .vitrine-ring-inner {
+    width: 102px;
+    height: 102px;
+  }
+  .vitrine-disc {
+    position: relative;
+    z-index: 2;
+    width: 82px;
+    height: 82px;
+    padding: 13px;
+    border-radius: 24px;
+    background: radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.14), rgba(10, 8, 18, 0.95));
+    border: 1px solid color-mix(in srgb, var(--rarity) 48%, rgba(255, 255, 255, 0.15));
+    display: grid;
+    place-items: center;
+  }
+  .vitrine-disc img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  .vitrine-copy {
+    min-width: 0;
+  }
+  .vitrine-rarity {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--rarity);
+  }
+  .vitrine-copy h2 {
+    margin: 6px 0 10px;
+    font-family: var(--font-anton);
+    font-weight: 400;
+    font-size: clamp(1.6rem, 2.5vw, 2.15rem);
+    line-height: 1.08;
+    color: #fffaf0;
+  }
+  .vitrine-copy p {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.65;
+    color: rgba(228, 220, 238, 0.68);
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .vitrine-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .vitrine-date {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--rarity);
+  }
+  .vitrine-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11.5px;
+    font-weight: 500;
+    color: #fff;
+    opacity: 0.78;
+    transition: opacity 0.25s ease, transform 0.3s var(--ease-spring);
+  }
+  .vitrine-stage:hover .vitrine-cta {
+    opacity: 1;
+    transform: translateX(2px);
+  }
+
+  /* Estado vacío */
+  .vitrine-empty {
+    min-height: 300px;
+    display: grid;
+    place-items: center;
+    text-align: center;
+  }
+  .empty-pedestal {
+    position: relative;
+    z-index: 2;
+    max-width: 320px;
+    padding: 18px 10px;
+  }
+  .empty-ring {
+    position: absolute;
+    top: -12px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 112px;
+    height: 112px;
+    border-radius: 999px;
+    border: 1px dashed rgba(240, 207, 134, 0.32);
+  }
+  .empty-icon {
+    position: relative;
+    width: 82px;
+    height: 82px;
+    margin: 0 auto 18px;
+    display: grid;
+    place-items: center;
+    border-radius: 26px;
+    background: rgba(240, 207, 134, 0.08);
+    border: 1px solid rgba(240, 207, 134, 0.28);
+    color: var(--vault-gold);
+  }
+  .empty-pedestal h2 {
+    font-family: var(--font-anton);
+    font-weight: 400;
+    font-size: 26px;
+    line-height: 1.12;
+  }
+  .empty-pedestal p {
+    margin: 10px 0 22px;
+    font-size: 13px;
+    line-height: 1.65;
+    color: var(--vault-muted);
+  }
+
+  /* ── PRÓXIMOS HITOS ── */
+  .next-section {
+    margin: 0 0 60px;
+    scroll-margin-top: 96px;
+  }
+  .section-heading {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+  .section-title {
+    margin: 0;
+    font-family: var(--font-anton);
+    font-weight: 400;
+    font-size: clamp(1.75rem, 3vw, 2.3rem);
+    line-height: 1.08;
+    color: #fffaf0;
+  }
+  .section-subtitle {
+    margin: 5px 0 0;
+    font-size: 13.5px;
+    color: var(--vault-muted);
+  }
+
+  .next-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.38fr);
+    gap: 18px;
+  }
+  .next-layout.single-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .next-starter {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 18px;
+    border-radius: 22px;
+    background: linear-gradient(150deg, rgba(24, 19, 34, 0.88), rgba(11, 9, 17, 0.95));
+    border: 1px solid rgba(223, 154, 108, 0.25);
+    text-decoration: none;
+    color: inherit;
+    transition: transform 0.35s var(--ease-spring), border-color 0.28s ease;
+  }
+  .next-starter:hover {
+    transform: translateY(-3px);
+    border-color: rgba(223, 154, 108, 0.55);
+  }
+  .next-starter-thumb {
+    width: 82px;
+    aspect-ratio: 2 / 3;
+    flex-shrink: 0;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: #1b1523;
+  }
+  .next-starter-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .next-tag {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--vault-gold);
+    margin-bottom: 6px;
+  }
+  .next-tag--twitch {
+    color: #c4a3ff;
+  }
+  .next-starter-copy h3,
+  .twitch-track-title h3 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 600;
+    color: #fff;
+  }
+  .next-starter-copy p,
+  .twitch-track-title p {
+    margin: 6px 0 0;
+    font-size: 12.5px;
+    line-height: 1.6;
+    color: var(--vault-muted);
+  }
+  .next-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-top: 12px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--vault-gold);
+  }
+
+  /* Timeline de lealtad Twitch */
+  .twitch-track-card {
+    padding: 22px;
+    border-radius: 22px;
+    background:
+      radial-gradient(ellipse 80% 70% at 100% 0%, rgba(145, 70, 255, 0.16), transparent 65%),
+      linear-gradient(155deg, rgba(20, 15, 32, 0.9), rgba(10, 8, 16, 0.96));
+    border: 1px solid rgba(168, 132, 255, 0.24);
+  }
+  .twitch-track-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .twitch-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: rgba(145, 70, 255, 0.2);
+    border: 1px solid rgba(192, 132, 252, 0.4);
+    color: #eadcff;
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background 0.25s ease, transform 0.3s var(--ease-spring);
+  }
+  .twitch-cta:hover {
+    background: rgba(145, 70, 255, 0.34);
+    transform: translateY(-1px);
+  }
+
+  .twitch-timeline {
+    list-style: none;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    margin: 22px 0 14px;
+    padding: 0;
+    position: relative;
+  }
+  .twitch-timeline::before {
+    content: "";
+    position: absolute;
+    top: 23px;
+    left: 12%;
+    right: 12%;
+    height: 2px;
+    background: rgba(255, 255, 255, 0.08);
+    pointer-events: none;
+  }
+  .timeline-node {
+    position: relative;
+    z-index: 1;
+  }
+  .timeline-btn {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 8px 6px;
+    border-radius: 14px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    transition: background 0.22s ease, border-color 0.22s ease;
+  }
+  .timeline-btn:hover {
+    background: rgba(255, 255, 255, 0.04);
+    border-color: rgba(255, 255, 255, 0.08);
+  }
+  .node-marker {
+    width: 30px;
+    height: 30px;
+    display: grid;
+    place-items: center;
+    border-radius: 999px;
+    background: #141020;
+    border: 1.5px solid rgba(255, 255, 255, 0.16);
+    font-family: var(--font-teko);
+    font-size: 14px;
+    line-height: 1;
+    color: rgba(232, 224, 240, 0.65);
+    margin-bottom: 8px;
+  }
+  .timeline-node.is-done .node-marker {
+    background: var(--rarity);
+    border-color: var(--rarity);
+    color: #161006;
+    box-shadow: 0 0 18px color-mix(in srgb, var(--rarity) 65%, transparent);
+  }
+  .timeline-node.is-next .node-marker {
+    border-color: #c4a3ff;
+    color: #fff;
+    background: rgba(145, 70, 255, 0.32);
+    box-shadow: 0 0 0 4px rgba(145, 70, 255, 0.16);
+  }
+  .node-title {
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.25;
+    color: rgba(246, 242, 234, 0.72);
+  }
+  .timeline-node.is-done .node-title,
+  .timeline-node.is-next .node-title {
+    color: #fff;
+  }
+  .node-meta {
+    margin-top: 3px;
+    font-size: 10px;
+    color: var(--vault-muted);
+  }
+  .timeline-node.is-done .node-meta {
+    color: var(--rarity);
+  }
+  .timeline-node.is-next .node-meta {
+    color: #c4a3ff;
+  }
+  .twitch-footnote {
+    margin: 0;
+    font-size: 11.5px;
+    color: rgba(226, 218, 236, 0.48);
+  }
+
+  /* ── TOOLBAR FLOTANTE ── */
+  .collection-section {
+    scroll-margin-top: 96px;
+  }
+  .collection-live-count {
+    font-size: 12px;
+    color: var(--vault-muted);
+    white-space: nowrap;
+  }
+
+  .vault-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+    padding: 10px 12px;
+    margin-bottom: 30px;
+    border-radius: 18px;
+    background: rgba(12, 9, 20, 0.82);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    box-shadow: 0 18px 40px -24px rgba(0, 0, 0, 0.85);
+  }
+
+  .status-track {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.36);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+  }
+  .status-pill {
+    position: absolute;
+    top: 3px;
+    bottom: 3px;
+    left: 0;
+    width: 0;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #f6e2b0, #dfb358);
+    box-shadow: 0 6px 18px -6px rgba(223, 179, 88, 0.55);
+    transition: transform 0.38s var(--ease-spring), width 0.38s var(--ease-spring);
+    pointer-events: none;
+  }
+  .status-track button {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: rgba(232, 224, 240, 0.64);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: color 0.25s ease;
+  }
+  .status-track button span {
+    font-size: 10.5px;
+    opacity: 0.72;
+    font-variant-numeric: tabular-nums;
+  }
+  .status-track button[aria-pressed="true"] {
+    color: #181105;
+    font-weight: 600;
+  }
+
+  .toolbar-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .category-chips {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .category-chips button {
+    padding: 7px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.03);
+    color: rgba(232, 224, 240, 0.64);
+    font-size: 11.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+  }
+  .category-chips button:hover {
+    color: #fff;
+    border-color: rgba(255, 255, 255, 0.2);
+  }
+  .category-chips button[aria-pressed="true"] {
+    background: rgba(240, 207, 134, 0.14);
+    border-color: rgba(240, 207, 134, 0.42);
+    color: var(--vault-gold);
+  }
+
+  .view-toggle {
+    display: inline-flex;
+    padding: 3px;
+    border-radius: 12px;
+    background: rgba(0, 0, 0, 0.36);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .view-toggle button {
+    width: 32px;
+    height: 30px;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: rgba(232, 224, 240, 0.48);
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease;
+  }
+  .view-toggle button[aria-pressed="true"] {
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+  }
+
+  /* ── GRILLA Y BANDAS DE RAREZA ── */
+  .rarity-section {
+    margin-bottom: 42px;
+  }
+  .rarity-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 12px;
+    margin-bottom: 20px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  }
+  .rarity-heading-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .rarity-diamond {
+    width: 10px;
+    height: 10px;
+    transform: rotate(45deg);
+    background: var(--rarity);
+    box-shadow: 0 0 12px color-mix(in srgb, var(--rarity) 75%, transparent);
+  }
+  .rarity-heading h3 {
+    margin: 0;
+    font-family: var(--font-anton);
+    font-weight: 400;
+    font-size: 22px;
+    letter-spacing: 0.02em;
+    color: var(--rarity);
+  }
+  .rarity-heading-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 11.5px;
+    color: var(--vault-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .rarity-mini-bar {
+    width: 72px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+  }
+  .rarity-mini-bar span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--rarity);
+  }
+
+  .vault-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 20px;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  /* Vista galería continua: sin duplicar el DOM */
+  .collection-canvas[data-view="flat"] {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 20px;
+  }
+  .collection-canvas[data-view="flat"] .rarity-section,
+  .collection-canvas[data-view="flat"] .vault-grid {
+    display: contents;
+  }
+  .collection-canvas[data-view="flat"] .rarity-heading {
+    display: none;
+  }
+
+  .collection-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 64px 20px;
+    border-radius: 22px;
+    border: 1px dashed rgba(255, 255, 255, 0.14);
+    background: rgba(14, 11, 22, 0.5);
+    color: var(--vault-muted);
+    text-align: center;
+  }
+
+  /* ── INSPECTOR DE RELIQUIA ── */
+  .inspector-dialog {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    width: min(860px, calc(100vw - 28px));
+    max-height: 92dvh;
+    padding: 0;
+    overflow-y: auto;
+    border-radius: 26px;
+    border: 1px solid color-mix(in srgb, var(--rarity, #f0cf86) 45%, rgba(255, 255, 255, 0.12));
+    background:
+      radial-gradient(ellipse 80% 70% at 22% 20%, color-mix(in srgb, var(--rarity, #f0cf86) 18%, transparent), transparent 62%),
+      #0c0914;
+    color: var(--vault-ivory);
+    box-shadow:
+      0 40px 100px -20px rgba(0, 0, 0, 0.95),
+      0 0 80px -24px color-mix(in srgb, var(--rarity, #f0cf86) 45%, transparent);
+  }
+  .inspector-dialog::backdrop {
+    background: rgba(4, 3, 9, 0.82);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+  }
+  .inspector-aura {
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--rarity, #f0cf86), transparent);
+    opacity: 0.8;
+    pointer-events: none;
+  }
+  .inspector-close {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    z-index: 6;
+    width: 36px;
+    height: 36px;
+    display: grid;
+    place-items: center;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(12, 9, 20, 0.82);
+    color: rgba(255, 255, 255, 0.72);
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease, transform 0.25s var(--ease-spring);
+  }
+  .inspector-close:hover {
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+    transform: scale(1.06);
+  }
+
+  .inspector-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+    min-height: 480px;
+  }
+
+  .inspector-stage {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 36px 28px;
+    background:
+      radial-gradient(ellipse 85% 75% at 50% 45%, var(--rarity-bg, #1f172b), #09070f 85%);
+    border-right: 1px solid rgba(255, 255, 255, 0.06);
+  }
+  .inspector-card {
+    --mx: 50%;
+    --my: 30%;
+    --rx: 0deg;
+    --ry: 0deg;
+    position: relative;
+    width: min(260px, 100%);
+    aspect-ratio: 2 / 3;
+    overflow: hidden;
+    border-radius: 18px;
+    border: 1px solid color-mix(in srgb, var(--rarity, #f0cf86) 46%, rgba(255, 255, 255, 0.14));
+    background: radial-gradient(circle at 50% 35%, var(--rarity-bg, #1f172b), #09070f 84%);
+    box-shadow:
+      0 28px 60px -18px rgba(0, 0, 0, 0.94),
+      0 0 42px -18px color-mix(in srgb, var(--rarity, #f0cf86) 65%, transparent);
+    transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry));
+    transition: transform 0.25s var(--ease-out-expo);
+  }
+  .inspector-foil {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+    mix-blend-mode: screen;
+    opacity: 0;
+    background:
+      radial-gradient(
+        260px circle at var(--mx) var(--my),
+        color-mix(in srgb, var(--rarity, #f0cf86) 48%, rgba(255, 255, 255, 0.28)),
+        transparent 62%
+      ),
+      linear-gradient(125deg, transparent 25%, rgba(255, 255, 255, 0.12) 48%, transparent 70%);
+    transition: opacity 0.28s ease;
+  }
+  .inspector-card:hover .inspector-foil {
+    opacity: 1;
+  }
+  .inspector-art-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .inspector-dialog[data-unlocked="false"] .inspector-art-img,
+  .inspector-dialog[data-unlocked="false"] .inspector-disc img {
+    filter: grayscale(0.82) brightness(0.72);
+  }
+  .inspector-emblem {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: grid;
+    place-items: center;
+  }
+  .inspector-ring-outer,
+  .inspector-ring-inner {
+    position: absolute;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--rarity, #f0cf86) 30%, transparent);
+  }
+  .inspector-ring-outer {
+    width: 196px;
+    height: 196px;
+    border-style: dashed;
+  }
+  .inspector-ring-inner {
+    width: 152px;
+    height: 152px;
+  }
+  .inspector-disc {
+    position: relative;
+    z-index: 2;
+    width: 118px;
+    height: 118px;
+    padding: 18px;
+    border-radius: 32px;
+    background: radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.16), rgba(10, 8, 18, 0.96));
+    border: 1px solid color-mix(in srgb, var(--rarity, #f0cf86) 50%, rgba(255, 255, 255, 0.16));
+    display: grid;
+    place-items: center;
+  }
+  .inspector-disc img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  .inspector-hint {
+    margin: 0;
+    font-size: 11px;
+    color: rgba(226, 218, 236, 0.42);
+    text-align: center;
+  }
+
+  .inspector-details {
+    display: flex;
+    flex-direction: column;
+    padding: 36px 34px 26px;
+    min-width: 0;
+  }
+  .inspector-badges {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding-right: 34px;
+  }
+  .inspector-rarity {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--rarity, #f0cf86) 16%, transparent);
+    border: 1px solid color-mix(in srgb, var(--rarity, #f0cf86) 40%, transparent);
+    color: var(--rarity, #f0cf86);
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .inspector-category {
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: rgba(232, 224, 240, 0.72);
+    font-size: 11px;
+  }
+  .inspector-details h2 {
+    margin: 16px 0 8px;
+    font-family: var(--font-anton);
+    font-weight: 400;
+    font-size: clamp(2rem, 3.8vw, 2.6rem);
+    line-height: 1.06;
+    color: #fffaf0;
+  }
+  .inspector-subtitle {
+    margin: 0 0 12px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: var(--rarity, #f0cf86);
+  }
+  .inspector-description {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.75;
+    color: rgba(232, 224, 240, 0.78);
+  }
+
+  .inspector-status-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 22px;
+    padding: 13px 15px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+  }
+  .inspector-dialog[data-unlocked="true"] .inspector-status-card {
+    background: color-mix(in srgb, var(--rarity) 10%, rgba(255, 255, 255, 0.02));
+    border-color: color-mix(in srgb, var(--rarity) 34%, transparent);
+  }
+  .inspector-status-icon {
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    border-radius: 11px;
+    background: rgba(255, 255, 255, 0.08);
+    color: rgba(255, 255, 255, 0.65);
+  }
+  .inspector-dialog[data-unlocked="true"] .inspector-status-icon {
+    background: var(--rarity);
+    color: #161006;
+  }
+  .inspector-status-card strong {
+    display: block;
+    font-size: 13px;
+    color: #fff;
+  }
+  .inspector-status-card div > span {
+    display: block;
+    margin-top: 2px;
+    font-size: 11.5px;
+    color: var(--vault-muted);
+  }
+
+  .inspector-meta-row {
+    margin-top: 12px;
+    font-size: 12px;
+    color: rgba(226, 218, 236, 0.56);
+  }
+
+  .inspector-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 20px 0 24px;
+  }
+
+  .inspector-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: auto;
+    padding-top: 22px;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+  }
+  .inspector-nav button {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 7px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.03);
+    color: rgba(232, 224, 240, 0.78);
+    font-size: 12px;
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+  }
+  .inspector-nav button:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.09);
+    border-color: rgba(255, 255, 255, 0.22);
+    color: #fff;
+  }
+  .inspector-nav button:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+  #inspector-position {
+    font-size: 11.5px;
+    color: var(--vault-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  [hidden] {
+    display: none !important;
+  }
+
+  button:focus-visible,
+  a:focus-visible {
+    outline: 2px solid var(--vault-gold);
+    outline-offset: 3px;
+  }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 980px) {
+    .vault-hero {
+      grid-template-columns: 1fr;
+      gap: 28px;
+      margin-bottom: 44px;
+    }
+    .next-layout {
+      grid-template-columns: 1fr;
+    }
+    .vault-grid,
+    .collection-canvas[data-view="flat"] {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+  }
+
+  @media (max-width: 720px) {
+    .inspector-layout {
+      grid-template-columns: 1fr;
+      min-height: 0;
+    }
+    .inspector-stage {
+      border-right: 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+      padding: 28px 20px 20px;
+    }
+    .inspector-card {
+      width: 190px;
+    }
+    .inspector-details {
+      padding: 24px 20px 20px;
+    }
+    .inspector-hint {
+      display: none;
+    }
+  }
+
+  @media (max-width: 600px) {
+    .mastery-panel {
+      grid-template-columns: 1fr;
+      justify-items: center;
+      text-align: center;
+    }
+    .rarity-ledger {
+      width: 100%;
+    }
+    .vitrine-stage {
+      grid-template-columns: 122px minmax(0, 1fr);
+      gap: 14px;
+    }
+    .twitch-timeline {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .twitch-timeline::before {
+      display: none;
+    }
+    .vault-grid,
+    .collection-canvas[data-view="flat"] {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .vault-toolbar {
+      padding: 10px;
+    }
+    .status-track {
+      width: 100%;
+      justify-content: space-between;
+    }
+    .status-track button {
+      flex: 1;
+      justify-content: center;
+      padding: 7px 8px;
+      font-size: 11px;
+    }
+    .toolbar-right {
+      width: 100%;
+      justify-content: space-between;
+    }
+    .section-heading {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .vault-dust,
+    .gauge-fill {
+      animation: none !important;
+    }
+    .gauge-fill {
+      stroke-dashoffset: var(--ring-target);
+    }
+    .vitrine-card-wrap,
+    .inspector-card,
+    .status-pill,
+    .vault-cta-primary,
+    .vault-cta-secondary,
+    .next-starter {
+      transition: none !important;
+      transform: none !important;
+    }
+  }
 </style>
 
 <script>
-  function setupHall() {
-    const hall = document.querySelector<HTMLElement>('.achievement-hall');
-    if (!hall || hall.dataset.initialized) return;
-    hall.dataset.initialized = 'true';
-    let status = 'all';
-    const category = hall.querySelector<HTMLSelectElement>('#achievement-category');
-    const filters = hall.querySelectorAll<HTMLButtonElement>('[data-status-filter]');
-    function applyFilters() {
-      let visible = 0;
-      hall!.querySelectorAll<HTMLElement>('[data-collection-item]').forEach(item => {
-        item.hidden = !(status === 'all' || item.dataset.state === status) || !(category?.value === 'all' || item.dataset.category === category?.value);
-        if (!item.hidden) visible++;
-      });
-      hall!.querySelectorAll<HTMLElement>('[data-rarity-group]').forEach(group => {
-        group.hidden = !Array.from(group.querySelectorAll<HTMLElement>('[data-collection-item]')).some(item => !item.hidden);
-      });
-      const empty = hall!.querySelector<HTMLElement>('#collection-empty');
-      if (empty) empty.hidden = visible > 0;
-    }
-    filters.forEach(button => button.addEventListener('click', () => {
-      status = button.dataset.statusFilter || 'all';
-      filters.forEach(filter => filter.setAttribute('aria-pressed', String(filter === button)));
-      applyFilters();
-    }));
-    category?.addEventListener('change', applyFilters);
-    hall.querySelectorAll<HTMLButtonElement>('[data-open-achievement]').forEach(button => {
-      button.addEventListener('click', () => {
-        const dialog = document.getElementById('achievement-' + button.dataset.openAchievement) as HTMLDialogElement | null;
-        dialog?.showModal();
-      });
+  import { $, $$ } from "@/lib/dom-selector";
+
+  interface InspectorItem {
+    id: string;
+    title: string;
+    subtitle: string;
+    description: string;
+    rarity: string;
+    rarityLabel: string;
+    category: string;
+    categoryLabel: string;
+    hasCardArt: boolean;
+    cardUrl: string;
+    iconUrl: string;
+    unlocked: boolean;
+    unlockedLabel: string | null;
+    holdersCount: number;
+    requirement: string;
+    actionHref: string | null;
+    actionLabel: string | null;
+    actionExternal: boolean;
+  }
+
+  function bindFallbacks(root: Document | HTMLElement) {
+    $$<HTMLImageElement>("img[data-fallback-src]", root).forEach((img) => {
+      if (img.dataset.fallbackBound === "true") return;
+      img.dataset.fallbackBound = "true";
+      const applyFallback = () => {
+        const container = img.closest(".vault-art-wrap, .vitrine-art-box");
+        if (container) {
+          container.classList.add("is-fallback");
+        } else if (img.dataset.fallbackSrc && img.src !== img.dataset.fallbackSrc) {
+          img.src = img.dataset.fallbackSrc;
+        }
+      };
+      img.addEventListener("error", applyFallback, { once: true });
+      if (img.complete && img.naturalWidth === 0) applyFallback();
     });
-    hall.querySelectorAll<HTMLDialogElement>('dialog').forEach(dialog => {
-      dialog.addEventListener('click', event => {
-        const rect = dialog.getBoundingClientRect();
-        if (event.target === dialog && (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom)) dialog.close();
+  }
+
+  function bindTiltCards(root: Document | HTMLElement) {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    $$<HTMLElement>("[data-tilt-card]", root).forEach((el) => {
+      if (el.dataset.tiltBound === "true") return;
+      el.dataset.tiltBound = "true";
+
+      const isStrong = el.id === "inspector-tilt";
+      const maxDeg = isStrong ? 11 : 7;
+
+      el.addEventListener("pointermove", (e) => {
+        if (e.pointerType !== "mouse") return;
+        const rect = el.getBoundingClientRect();
+        const px = (e.clientX - rect.left) / rect.width;
+        const py = (e.clientY - rect.top) / rect.height;
+        el.style.setProperty("--mx", `${(px * 100).toFixed(1)}%`);
+        el.style.setProperty("--my", `${(py * 100).toFixed(1)}%`);
+        el.style.setProperty("--rx", `${((0.5 - py) * maxDeg * 2).toFixed(2)}deg`);
+        el.style.setProperty("--ry", `${((px - 0.5) * maxDeg * 2).toFixed(2)}deg`);
+      });
+
+      el.addEventListener("pointerleave", () => {
+        el.style.setProperty("--rx", "0deg");
+        el.style.setProperty("--ry", "0deg");
       });
     });
   }
+
+  function setupHall() {
+    const hall = $<HTMLElement>(".achievement-hall");
+    if (!hall || hall.dataset.initialized === "true") return;
+    hall.dataset.initialized = "true";
+
+    // Scroll reveal
+    const reveals = $$<HTMLElement>(".reveal", hall);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) {
+      reveals.forEach((el) => el.classList.add("is-visible"));
+    } else {
+      const io = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              entry.target.classList.add("is-visible");
+              io.unobserve(entry.target);
+            }
+          });
+        },
+        { threshold: 0.08, rootMargin: "0px 0px -24px 0px" }
+      );
+      reveals.forEach((el) => io.observe(el));
+    }
+
+    bindFallbacks(hall);
+    bindTiltCards(hall);
+
+    // Vitrine switcher (Último / Más raro)
+    const vitrineShell = $<HTMLElement>("#vitrine-shell", hall);
+    const vitrineKicker = $<HTMLElement>("#vitrine-kicker", hall);
+    const vitrineTabs = $$<HTMLButtonElement>("[data-vitrine-tab]", hall);
+    const vitrinePanels = $$<HTMLElement>("[data-vitrine-panel]", hall);
+    vitrineTabs.forEach((tab) => {
+      tab.addEventListener("click", () => {
+        const target = tab.dataset.vitrineTab;
+        vitrineTabs.forEach((t) => t.setAttribute("aria-pressed", String(t === tab)));
+        vitrinePanels.forEach((panel) => {
+          const match = panel.dataset.vitrinePanel === target;
+          panel.hidden = !match;
+          if (match && vitrineShell && panel.dataset.rarity) {
+            vitrineShell.dataset.rarity = panel.dataset.rarity;
+          }
+        });
+        if (vitrineKicker) {
+          const label = target === "rarest" ? "Tu logro más raro" : "Último desbloqueado";
+          const svg = vitrineKicker.querySelector("svg");
+          vitrineKicker.textContent = "";
+          if (svg) vitrineKicker.appendChild(svg);
+          vitrineKicker.appendChild(document.createTextNode(` ${label}`));
+        }
+      });
+    });
+
+    // Sliding status pill
+    const statusTrack = $<HTMLElement>("#status-track", hall);
+    const statusPill = $<HTMLElement>("#status-pill", hall);
+    const statusButtons = $$<HTMLButtonElement>("[data-status-filter]", hall);
+    const categoryButtons = $$<HTMLButtonElement>("[data-category-filter]", hall);
+    const viewButtons = $$<HTMLButtonElement>("[data-view-mode]", hall);
+    const canvas = $<HTMLElement>("#collection-canvas", hall);
+    const visibleCountEl = $<HTMLElement>("#visible-count", hall);
+    const emptyEl = $<HTMLElement>("#collection-empty", hall);
+
+    let status = "all";
+    let category = "all";
+    const totalCount = $$("[data-collection-item]", hall).length;
+
+    function moveStatusPill() {
+      if (!hall!.isConnected) {
+        window.removeEventListener("resize", moveStatusPill);
+        return;
+      }
+      if (!statusTrack || !statusPill) return;
+      const active = $<HTMLButtonElement>('[aria-pressed="true"]', statusTrack);
+      if (!active) return;
+      statusPill.style.width = `${active.offsetWidth}px`;
+      statusPill.style.transform = `translateX(${active.offsetLeft}px)`;
+    }
+
+    function applyFilters() {
+      let visible = 0;
+      $$<HTMLElement>("[data-collection-item]", hall!).forEach((item) => {
+        const matchStatus = status === "all" || item.dataset.state === status;
+        const matchCat = category === "all" || item.dataset.category === category;
+        item.hidden = !(matchStatus && matchCat);
+        if (!item.hidden) visible++;
+      });
+      $$<HTMLElement>("[data-rarity-group]", hall!).forEach((group) => {
+        const hasVisible = Array.from(
+          $$<HTMLElement>("[data-collection-item]", group)
+        ).some((item) => !item.hidden);
+        group.hidden = !hasVisible;
+      });
+      if (emptyEl) emptyEl.hidden = visible > 0;
+      if (visibleCountEl) {
+        visibleCountEl.textContent = `Mostrando ${visible} de ${totalCount}`;
+      }
+      moveStatusPill();
+    }
+
+    statusButtons.forEach((btn) =>
+      btn.addEventListener("click", () => {
+        status = btn.dataset.statusFilter || "all";
+        statusButtons.forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+        applyFilters();
+      })
+    );
+
+    categoryButtons.forEach((btn) =>
+      btn.addEventListener("click", () => {
+        category = btn.dataset.categoryFilter || "all";
+        categoryButtons.forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+        applyFilters();
+      })
+    );
+
+    viewButtons.forEach((btn) =>
+      btn.addEventListener("click", () => {
+        const mode = btn.dataset.viewMode || "rarity";
+        if (canvas) canvas.dataset.view = mode;
+        viewButtons.forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+      })
+    );
+
+    $<HTMLButtonElement>("#reset-filters", hall)?.addEventListener("click", () => {
+      status = "all";
+      category = "all";
+      statusButtons.forEach((b) =>
+        b.setAttribute("aria-pressed", String(b.dataset.statusFilter === "all"))
+      );
+      categoryButtons.forEach((b) =>
+        b.setAttribute("aria-pressed", String(b.dataset.categoryFilter === "all"))
+      );
+      applyFilters();
+    });
+
+    requestAnimationFrame(moveStatusPill);
+    window.addEventListener("resize", moveStatusPill);
+
+    // Inspector modal único
+    const dataEl = $<HTMLScriptElement>("#achievements-data", hall);
+    const items: InspectorItem[] = dataEl?.textContent ? JSON.parse(dataEl.textContent) : [];
+    const byId = new Map(items.map((item) => [item.id, item]));
+    const dialog = $<HTMLDialogElement>("#achievement-inspector", hall);
+
+    const artImg = $<HTMLImageElement>("#inspector-art", hall);
+    const emblemWrap = $<HTMLElement>("#inspector-emblem", hall);
+    const iconImg = $<HTMLImageElement>("#inspector-icon", hall);
+    const rarityText = $<HTMLElement>("#inspector-rarity-text", hall);
+    const categoryText = $<HTMLElement>("#inspector-category", hall);
+    const titleEl = $<HTMLElement>("#inspector-title", hall);
+    const subtitleEl = $<HTMLElement>("#inspector-subtitle", hall);
+    const descEl = $<HTMLElement>("#inspector-description", hall);
+    const statusIcon = $<HTMLElement>("#inspector-status-icon", hall);
+    const statusLabel = $<HTMLElement>("#inspector-status-label", hall);
+    const statusSub = $<HTMLElement>("#inspector-status-sub", hall);
+    const holdersEl = $<HTMLElement>("#inspector-holders", hall);
+    const ctaEl = $<HTMLAnchorElement>("#inspector-cta", hall);
+    const ctaText = $<HTMLElement>("#inspector-cta-text", hall);
+    const shareBtn = $<HTMLButtonElement>("#inspector-share", hall);
+    const shareText = $<HTMLElement>("#inspector-share-text", hall);
+    const prevBtn = $<HTMLButtonElement>("#inspector-prev", hall);
+    const nextBtn = $<HTMLButtonElement>("#inspector-next", hall);
+    const positionEl = $<HTMLElement>("#inspector-position", hall);
+
+    let activeId: string | null = null;
+    let shareTimer: number | undefined;
+
+    function getNavOrder(): string[] {
+      const visible = Array.from(
+        $$<HTMLElement>("[data-collection-item]:not([hidden]) [data-open-achievement]", hall!)
+      )
+        .map((btn) => btn.dataset.openAchievement!)
+        .filter(Boolean);
+      return visible.length > 0 ? visible : items.map((i) => i.id);
+    }
+
+    function showEmblem(item: InspectorItem) {
+      if (artImg) artImg.hidden = true;
+      if (emblemWrap) emblemWrap.hidden = false;
+      if (iconImg) iconImg.src = item.iconUrl;
+    }
+
+    function renderInspector(id: string) {
+      const item = byId.get(id);
+      if (!item || !dialog) return;
+      activeId = id;
+
+      dialog.dataset.rarity = item.rarity;
+      dialog.dataset.unlocked = String(item.unlocked);
+
+      if (item.hasCardArt && artImg && emblemWrap) {
+        emblemWrap.hidden = true;
+        artImg.hidden = false;
+        artImg.onerror = () => showEmblem(item);
+        artImg.src = item.cardUrl;
+      } else {
+        showEmblem(item);
+      }
+
+      if (rarityText) rarityText.textContent = item.rarityLabel;
+      if (categoryText) categoryText.textContent = item.categoryLabel;
+      if (titleEl) titleEl.textContent = item.title;
+      if (subtitleEl) {
+        subtitleEl.textContent = item.subtitle;
+        subtitleEl.hidden = !item.subtitle;
+      }
+      if (descEl) descEl.textContent = item.description;
+
+      if (statusIcon) {
+        statusIcon.innerHTML = item.unlocked
+          ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>`
+          : `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`;
+      }
+      if (statusLabel) {
+        statusLabel.textContent = item.unlocked
+          ? `Desbloqueado el ${item.unlockedLabel}`
+          : "Todavía por desbloquear";
+      }
+      if (statusSub) {
+        statusSub.textContent = item.unlocked
+          ? "Forma parte permanente de tu colección."
+          : item.requirement;
+      }
+      if (holdersEl) {
+        holdersEl.textContent =
+          item.holdersCount > 0
+            ? `Desbloqueado por ${item.holdersCount.toLocaleString("es-UY")} ${item.holdersCount === 1 ? "saltano" : "saltanos"} en la comunidad.`
+            : "Logro exclusivo de la comunidad.";
+      }
+
+      if (ctaEl && ctaText) {
+        if (!item.unlocked && item.actionHref && item.actionLabel) {
+          ctaEl.href = item.actionHref;
+          ctaText.textContent = item.actionLabel;
+          if (item.actionExternal) {
+            ctaEl.target = "_blank";
+            ctaEl.rel = "noopener noreferrer";
+          } else {
+            ctaEl.removeAttribute("target");
+            ctaEl.removeAttribute("rel");
+          }
+          ctaEl.hidden = false;
+        } else {
+          ctaEl.hidden = true;
+        }
+      }
+
+      if (shareText) shareText.textContent = "Copiar enlace";
+
+      const order = getNavOrder();
+      const pos = order.indexOf(id);
+      if (prevBtn) prevBtn.disabled = order.length <= 1;
+      if (nextBtn) nextBtn.disabled = order.length <= 1;
+      if (positionEl) {
+        positionEl.textContent = pos >= 0 ? `${pos + 1} / ${order.length}` : "";
+      }
+
+      // Reset tilt
+      const tilt = $<HTMLElement>("#inspector-tilt", hall!);
+      if (tilt) {
+        tilt.style.setProperty("--rx", "0deg");
+        tilt.style.setProperty("--ry", "0deg");
+      }
+    }
+
+    function openAchievement(id: string) {
+      if (!byId.has(id) || !dialog) return;
+      renderInspector(id);
+      if (!dialog.open) dialog.showModal();
+      history.replaceState(null, "", `#${id}`);
+    }
+
+    function stepAchievement(delta: number) {
+      if (!activeId) return;
+      const order = getNavOrder();
+      if (order.length <= 1) return;
+      const current = order.indexOf(activeId);
+      const next = (current + delta + order.length) % order.length;
+      openAchievement(order[next]);
+    }
+
+    $$<HTMLButtonElement>("[data-open-achievement]", hall).forEach((button) => {
+      button.addEventListener("click", () => {
+        const id = button.dataset.openAchievement;
+        if (id) openAchievement(id);
+      });
+    });
+
+    $<HTMLButtonElement>("#inspector-close", hall)?.addEventListener("click", () => {
+      dialog?.close();
+    });
+    prevBtn?.addEventListener("click", () => stepAchievement(-1));
+    nextBtn?.addEventListener("click", () => stepAchievement(1));
+
+    shareBtn?.addEventListener("click", async () => {
+      if (!activeId) return;
+      const url = `${window.location.origin}${window.location.pathname}#${activeId}`;
+      try {
+        await navigator.clipboard.writeText(url);
+        if (shareText) shareText.textContent = "Enlace copiado";
+        window.clearTimeout(shareTimer);
+        shareTimer = window.setTimeout(() => {
+          if (shareText) shareText.textContent = "Copiar enlace";
+        }, 2200);
+      } catch {
+        if (shareText) shareText.textContent = "No se pudo copiar";
+      }
+    });
+
+    dialog?.addEventListener("close", () => {
+      if (window.location.hash && byId.has(window.location.hash.slice(1))) {
+        history.replaceState(null, "", window.location.pathname + window.location.search);
+      }
+    });
+
+    dialog?.addEventListener("click", (event) => {
+      if (event.target === dialog) {
+        const rect = dialog.getBoundingClientRect();
+        if (
+          event.clientX < rect.left ||
+          event.clientX > rect.right ||
+          event.clientY < rect.top ||
+          event.clientY > rect.bottom
+        ) {
+          dialog.close();
+        }
+      }
+    });
+
+    dialog?.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        stepAchievement(-1);
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        stepAchievement(1);
+      }
+    });
+
+    // Deep-link: /comunidad/logros#condenado-iv
+    const hashId = window.location.hash.slice(1);
+    if (hashId && byId.has(hashId)) {
+      openAchievement(hashId);
+    }
+  }
+
   setupHall();
-  document.addEventListener('astro:page-load', setupHall);
+  document.addEventListener("astro:page-load", setupHall);
 </script>

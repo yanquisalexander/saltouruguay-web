@@ -1,301 +1,709 @@
-import { useState, useEffect, useRef } from "preact/hooks";
+import { useState, useEffect, useRef, useId, useCallback } from "preact/hooks";
 import { actions } from "astro:actions";
+import { toast } from "sonner";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
+import { CHRISTMAS_MODE, HALLOWEEN_MODE } from "@/config";
 import {
     LucideBell,
     LucideCheckCheck,
-    LucideX,
     LucideInbox,
-    LucideExternalLink,
+    LucideArrowUpRight,
     LucideMegaphone,
-    LucideRadio
+    LucideRadio,
+    LucideTrophy,
+    LucideCheckCircle2,
+    LucideAlertTriangle,
+    LucideAlertCircle,
+    LucideImage,
+    LucideMessageCircle,
+    LucideHeart,
+    LucideLoader2,
+    LucideRefreshCw,
+    LucideX,
 } from "lucide-preact";
+import "./styles/notifications.css";
 
-// --- TYPES ---
 interface NotificationLink {
     title: string;
     url: string;
 }
 
-interface NotificationTag {
-    type: "ads" | "info" | "alert" | "success";
-    title: string;
-}
-
-interface Notification {
+interface NotificationItemData {
     id: string | number;
     title: string;
     description: string;
+    type: string;
+    tagLabel?: string;
     imageURL?: string;
     link: NotificationLink;
-    tags: NotificationTag[];
-    date?: string;
-    isDynamic?: boolean;
+    createdAt?: string;
+    isDynamic: boolean;
+    read: boolean;
 }
 
-interface NotificationState {
-    read: Notification[];
-    unread: Notification[];
+type NotificationTone = "violet" | "amber" | "emerald" | "rose" | "sky" | "pink";
+
+interface NotificationMeta {
+    label: string;
+    tone: NotificationTone;
+    icon: typeof LucideBell;
 }
 
-// --- MOCK DATA (Ejemplo) ---
-const NOTIFICATIONS_DATA: Notification[] = [
+type FilterTab = "all" | "unread";
+
+const READ_STORAGE_KEY = "notifications-read-ids";
+const PUSH_DISMISS_KEY = "notifications-push-dismissed";
+const REFRESH_COOLDOWN_MS = 30_000;
+
+const STATIC_NOTIFICATIONS: Omit<NotificationItemData, "read">[] = [
     {
         id: "new-page-ui",
-        title: "Acabamos de mejorar para ti",
-        description: "Estamos trabajando en una nueva interfaz de usuario para mejorar tu experiencia en SaltoUruguayServer.",
+        title: "Renovamos la web para vos",
+        description:
+            "Estamos trabajando en una nueva interfaz para que disfrutes mejor SaltoUruguayServer.",
+        type: "info",
+        tagLabel: "Novedad",
         imageURL: "/og.webp",
-        link: { title: "Descubre más", url: "#" },
-        tags: [{ type: "info", title: "Novedad" }],
-    }
+        link: { title: "Ver", url: "#" },
+        isDynamic: false,
+    },
 ];
 
+function readStoredIds(): Array<string | number> {
+    try {
+        const raw = localStorage.getItem(READ_STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+    } catch {
+        return [];
+    }
+}
+
+function saveStoredIds(ids: Array<string | number>) {
+    try {
+        localStorage.setItem(READ_STORAGE_KEY, JSON.stringify([...new Set(ids)]));
+    } catch {
+        // Storage unavailable
+    }
+}
+
+function getNotificationMeta(type: string, overrideLabel?: string): NotificationMeta {
+    switch (type) {
+        case "announcement":
+        case "ads":
+            return { label: overrideLabel || "Anuncio", tone: "violet", icon: LucideMegaphone };
+        case "achievement":
+            return { label: overrideLabel || "Logro", tone: "amber", icon: LucideTrophy };
+        case "success":
+            return { label: overrideLabel || "Éxito", tone: "emerald", icon: LucideCheckCircle2 };
+        case "warning":
+            return { label: overrideLabel || "Aviso", tone: "amber", icon: LucideAlertTriangle };
+        case "error":
+        case "alert":
+            return { label: overrideLabel || "Urgente", tone: "rose", icon: LucideAlertCircle };
+        case "saltogram_post":
+            return { label: overrideLabel || "Saltogram", tone: "violet", icon: LucideImage };
+        case "saltogram_comment":
+            return { label: overrideLabel || "Comentario", tone: "sky", icon: LucideMessageCircle };
+        case "saltogram_reply":
+            return { label: overrideLabel || "Respuesta", tone: "sky", icon: LucideMessageCircle };
+        case "saltogram_reaction":
+        case "saltogram_comment_reaction":
+            return { label: overrideLabel || "Reacción", tone: "pink", icon: LucideHeart };
+        case "story_like":
+            return { label: overrideLabel || "Historia", tone: "pink", icon: LucideHeart };
+        default:
+            return { label: overrideLabel || "Novedad", tone: "violet", icon: LucideBell };
+    }
+}
+
+function formatRelativeTime(value?: string): { short: string; full?: string } {
+    if (!value) return { short: "" };
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return { short: "" };
+
+    const full = date.toLocaleString("es-UY", {
+        day: "numeric",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+    });
+
+    const diffMs = Date.now() - date.getTime();
+    const diffMin = Math.floor(diffMs / 60_000);
+    if (diffMin < 1) return { short: "Ahora", full };
+    if (diffMin < 60) return { short: `${diffMin} min`, full };
+
+    const diffHours = Math.floor(diffMin / 60);
+    if (diffHours < 24) return { short: `${diffHours} h`, full };
+
+    const diffDays = Math.floor(diffHours / 24);
+    if (diffDays === 1) return { short: "Ayer", full };
+    if (diffDays < 7) return { short: `${diffDays} d`, full };
+
+    return {
+        short: date.toLocaleDateString("es-UY", { day: "numeric", month: "short" }),
+        full,
+    };
+}
+
+function isRealLink(url?: string): url is string {
+    return !!url && url.trim() !== "" && url.trim() !== "#";
+}
+
+function isExternalUrl(url: string): boolean {
+    return /^https?:\/\//i.test(url);
+}
+
 export const Notifications = ({ unreadCount }: { unreadCount?: number }) => {
-    const [state, setState] = useState<NotificationState>({ read: [], unread: [] });
+    const [items, setItems] = useState<NotificationItemData[]>([]);
     const [isOpen, setIsOpen] = useState(false);
-    const { isSubscribed, loading: loadingPush, subscribe } = usePushNotifications();
-    const ref = useRef<HTMLDivElement>(null);
+    const [activeTab, setActiveTab] = useState<FilterTab>("all");
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState(false);
+    const [markingAll, setMarkingAll] = useState(false);
+    const [pushDismissed, setPushDismissed] = useState(() => {
+        try {
+            return sessionStorage.getItem(PUSH_DISMISS_KEY) === "1";
+        } catch {
+            return false;
+        }
+    });
 
-    // Cargar estado inicial
-    useEffect(() => {
-        const loadNotifications = async () => {
-            // 1. Load Static
-            const storedReadIds = JSON.parse(localStorage.getItem("notifications-read-ids") || "[]");
-            const staticRead = NOTIFICATIONS_DATA.filter(n => storedReadIds.includes(n.id));
-            const staticUnread = NOTIFICATIONS_DATA.filter(n => !storedReadIds.includes(n.id));
+    const { isSupported, isSubscribed, permission, loading: loadingPush, subscribe } =
+        usePushNotifications();
 
-            // 2. Load Dynamic
-            let dynamicUnread: Notification[] = [];
-            let dynamicRead: Notification[] = [];
+    const rootRef = useRef<HTMLDivElement>(null);
+    const triggerRef = useRef<HTMLButtonElement>(null);
+    const lastFetchedRef = useRef<number>(0);
+    const hasLoadedRef = useRef<boolean>(false);
+    const panelId = useId();
+    const season = HALLOWEEN_MODE ? "halloween" : CHRISTMAS_MODE ? "christmas" : "regular";
 
-            try {
-                const { data, error } = await actions.notifications.get();
-                if (data && data.notifications) {
-                    const mapped = data.notifications.map((n: any) => ({
-                        id: n.id,
-                        title: n.title,
-                        description: n.message,
-                        imageURL: n.image,
-                        link: { title: "Ver", url: n.link || "#" },
-                        tags: [{ type: "info", title: n.type || "Info" }],
-                        date: new Date(n.createdAt).toLocaleDateString(),
-                        isDynamic: true,
-                        read: n.read
-                    }));
+    const loadNotifications = useCallback(async (showSpinner = false) => {
+        if (showSpinner) setLoading(true);
+        setError(false);
 
-                    dynamicUnread = mapped.filter((n: any) => !n.read);
-                    dynamicRead = mapped.filter((n: any) => n.read);
-                }
-            } catch (e) {
-                console.error("Error loading dynamic notifications", e);
+        const storedReadIds = readStoredIds();
+        const staticItems: NotificationItemData[] = STATIC_NOTIFICATIONS.map((item) => ({
+            ...item,
+            read: storedReadIds.includes(item.id),
+        }));
+
+        try {
+            const { data, error: actionError } = await actions.notifications.get();
+            if (actionError) {
+                setError(true);
+                setItems(staticItems);
+                return;
             }
 
-            setState({
-                read: [...staticRead, ...dynamicRead],
-                unread: [...staticUnread, ...dynamicUnread]
-            });
-        };
+            const dynamicItems: NotificationItemData[] = (data?.notifications ?? []).map(
+                (n: {
+                    id: number;
+                    title: string;
+                    message: string;
+                    type?: string | null;
+                    image?: string | null;
+                    link?: string | null;
+                    createdAt: string | Date;
+                    read: boolean;
+                }) => ({
+                    id: n.id,
+                    title: n.title,
+                    description: n.message,
+                    type: n.type || "info",
+                    imageURL: n.image || undefined,
+                    link: { title: "Abrir", url: n.link || "#" },
+                    createdAt:
+                        n.createdAt instanceof Date ? n.createdAt.toISOString() : n.createdAt,
+                    isDynamic: true,
+                    read: Boolean(n.read),
+                })
+            );
 
-        loadNotifications();
-    }, [unreadCount]); // Reload when unreadCount changes (from polling)
+            setItems([...dynamicItems, ...staticItems]);
+            lastFetchedRef.current = Date.now();
+            hasLoadedRef.current = true;
+        } catch (err) {
+            console.error("Error loading dynamic notifications", err);
+            setError(true);
+            setItems(staticItems);
+        } finally {
+            setLoading(false);
+        }
+    }, []);
 
-    // Click Outside
     useEffect(() => {
-        const handleClickOutside = (event: MouseEvent) => {
-            if (ref.current && !ref.current.contains(event.target as Node)) {
+        void loadNotifications(!hasLoadedRef.current);
+    }, [unreadCount, loadNotifications]);
+
+    useEffect(() => {
+        const close = () => setIsOpen(false);
+        document.addEventListener("astro:before-swap", close);
+        return () => document.removeEventListener("astro:before-swap", close);
+    }, []);
+
+    useEffect(() => {
+        if (!isOpen) return;
+
+        const handleOutside = (event: PointerEvent) => {
+            if (!rootRef.current?.contains(event.target as Node)) {
                 setIsOpen(false);
             }
         };
-        document.addEventListener("mousedown", handleClickOutside);
-        return () => document.removeEventListener("mousedown", handleClickOutside);
-    }, []);
+        const handleKey = (event: KeyboardEvent) => {
+            if (event.key === "Escape") {
+                event.preventDefault();
+                setIsOpen(false);
+                triggerRef.current?.focus();
+            }
+        };
 
-    const markAllAsRead = async () => {
-        if (state.unread.length === 0) return;
+        const root = rootRef.current;
+        document.addEventListener("pointerdown", handleOutside);
+        root?.addEventListener("keydown", handleKey);
+        return () => {
+            document.removeEventListener("pointerdown", handleOutside);
+            root?.removeEventListener("keydown", handleKey);
+        };
+    }, [isOpen]);
 
-        // Optimistic update
-        const newRead = [...state.unread, ...state.read];
-        setState({ read: newRead, unread: [] });
+    const unreadItems = items.filter((item) => !item.read);
+    const readItems = items.filter((item) => item.read);
+    const unreadTotal = unreadItems.length;
+    const badgeLabel = unreadTotal > 99 ? "99+" : String(unreadTotal);
 
-        // 1. Mark Static
-        const staticIds = state.unread.filter(n => !n.isDynamic).map(n => n.id);
-        const storedReadIds = JSON.parse(localStorage.getItem("notifications-read-ids") || "[]");
-        localStorage.setItem("notifications-read-ids", JSON.stringify([...storedReadIds, ...staticIds]));
-
-        // 2. Mark Dynamic
-        const dynamicIds = state.unread.filter(n => n.isDynamic).map(n => n.id as number);
-        if (dynamicIds.length > 0) {
-            await actions.notifications.markRead({ notificationIds: dynamicIds });
+    const handleToggle = () => {
+        const nextOpen = !isOpen;
+        setIsOpen(nextOpen);
+        if (nextOpen && Date.now() - lastFetchedRef.current > REFRESH_COOLDOWN_MS) {
+            void loadNotifications(!hasLoadedRef.current);
         }
     };
 
-    const toggleOpen = () => setIsOpen(!isOpen);
+    const markOneAsRead = (target: NotificationItemData) => {
+        if (target.read) return;
+
+        setItems((prev) =>
+            prev.map((item) => (item.id === target.id && item.isDynamic === target.isDynamic
+                ? { ...item, read: true }
+                : item))
+        );
+
+        if (!target.isDynamic) {
+            saveStoredIds([...readStoredIds(), target.id]);
+            return;
+        }
+
+        void actions.notifications
+            .markRead({ notificationIds: [target.id as number] })
+            .catch(() => {
+                // Keep optimistic UI smooth; next refresh reconciles
+            });
+    };
+
+    const markAllAsRead = async () => {
+        if (unreadItems.length === 0 || markingAll) return;
+
+        const previous = items;
+        const staticIds = unreadItems.filter((item) => !item.isDynamic).map((item) => item.id);
+        const dynamicIds = unreadItems
+            .filter((item) => item.isDynamic)
+            .map((item) => item.id as number);
+
+        setMarkingAll(true);
+        setItems((prev) => prev.map((item) => ({ ...item, read: true })));
+
+        if (staticIds.length > 0) {
+            saveStoredIds([...readStoredIds(), ...staticIds]);
+        }
+
+        if (dynamicIds.length > 0) {
+            try {
+                const { error: actionError } = await actions.notifications.markRead({
+                    notificationIds: dynamicIds,
+                });
+                if (actionError) {
+                    setItems(previous);
+                    toast.error("No pudimos marcar las notificaciones como leídas.");
+                }
+            } catch {
+                setItems(previous);
+                toast.error("No pudimos marcar las notificaciones como leídas.");
+            }
+        }
+
+        setMarkingAll(false);
+    };
+
+    const dismissPushBanner = () => {
+        setPushDismissed(true);
+        try {
+            sessionStorage.setItem(PUSH_DISMISS_KEY, "1");
+        } catch {
+            // Storage unavailable
+        }
+    };
+
+    const showPushBar =
+        isSupported && !isSubscribed && permission !== "denied" && !pushDismissed;
+
+    const triggerLabel =
+        unreadTotal > 0
+            ? `Notificaciones, ${unreadTotal} sin leer`
+            : "Notificaciones";
+
+    const hasBothGroups = unreadItems.length > 0 && readItems.length > 0;
+    const isEmptyAll = !loading && !error && items.length === 0;
+    const isEmptyUnread = !loading && !error && activeTab === "unread" && unreadItems.length === 0;
 
     return (
-        <div ref={ref} className="relative z-50">
-            {/* --- TRIGGER BUTTON --- */}
+        <div
+            class="notif-control"
+            data-season={season}
+            ref={rootRef}
+            onFocusOut={(event) => {
+                if (
+                    event.relatedTarget &&
+                    !event.currentTarget.contains(event.relatedTarget as Node)
+                ) {
+                    setIsOpen(false);
+                }
+            }}
+        >
             <button
-                onClick={toggleOpen}
-                className={`
-                    relative p-2 rounded-xl transition-all duration-300
-                    ${isOpen
-                        ? 'bg-white/10 text-white shadow-[0_0_15px_rgba(255,255,255,0.1)]'
-                        : 'text-white/70 hover:text-white hover:bg-white/5'
-                    }
-                `}
-                aria-label="Notificaciones"
+                type="button"
+                class="notif-trigger"
+                ref={triggerRef}
+                aria-expanded={isOpen}
+                aria-haspopup="true"
+                aria-controls={panelId}
+                aria-label={triggerLabel}
+                onClick={handleToggle}
             >
-                <LucideBell size={20} className={state.unread.length > 0 ? 'animate-swing' : ''} />
-
-                {state.unread.length > 0 && (
-                    <span className="absolute top-1 right-1 flex h-2.5 w-2.5">
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-                        <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-500 border border-[#0a0a0a]"></span>
+                <LucideBell
+                    size={18}
+                    class="notif-bell-icon"
+                    data-unread={unreadTotal > 0 ? "true" : "false"}
+                />
+                {unreadTotal > 0 && (
+                    <span class="notif-badge" aria-hidden="true">
+                        {badgeLabel}
                     </span>
                 )}
             </button>
 
-            {/* --- DROPDOWN PANEL --- */}
             {isOpen && (
-                <div className="absolute right-0 mt-4 w-80 md:w-96 origin-top-right animate-in fade-in zoom-in-95 duration-200">
-                    <div className="bg-[#0a0a0a]/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl overflow-hidden ring-1 ring-white/5">
+                <div
+                    class="notif-panel"
+                    id={panelId}
+                    role="region"
+                    aria-label="Centro de notificaciones"
+                >
+                    {/* Header */}
+                    <div class="notif-header">
+                        <div class="notif-header-row">
+                            <div class="notif-title-group">
+                                <h3 class="notif-title">Notificaciones</h3>
+                            </div>
+                            {unreadTotal > 0 && (
+                                <button
+                                    type="button"
+                                    class="notif-mark-all"
+                                    onClick={markAllAsRead}
+                                    disabled={markingAll}
+                                    title="Marcar todas como leídas"
+                                >
+                                    {markingAll ? (
+                                        <LucideLoader2 size={13} class="animate-spin" />
+                                    ) : (
+                                        <LucideCheckCheck size={13} />
+                                    )}
+                                    <span>Marcar leídas</span>
+                                </button>
+                            )}
+                        </div>
 
-                        {/* Header */}
-                        <div className="flex items-center justify-between p-4 border-b border-white/5 bg-white/2">
-                            <h3 className="font-anton text-lg tracking-wide text-white">Notificaciones</h3>
-                            <div className="flex gap-3">
-                                {!isSubscribed && (
+                        {items.length > 0 && (
+                            <div class="notif-tabs" role="tablist" aria-label="Filtrar notificaciones">
+                                <button
+                                    type="button"
+                                    role="tab"
+                                    class="notif-tab"
+                                    aria-selected={activeTab === "all"}
+                                    onClick={() => setActiveTab("all")}
+                                >
+                                    <span>Todas</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    role="tab"
+                                    class="notif-tab"
+                                    aria-selected={activeTab === "unread"}
+                                    onClick={() => setActiveTab("unread")}
+                                >
+                                    <span>Sin leer</span>
+                                    {unreadTotal > 0 && (
+                                        <span class="notif-tab-count">{unreadTotal}</span>
+                                    )}
+                                </button>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Body */}
+                    <div class="notif-body">
+                        {loading && (
+                            <div class="notif-skeleton-list" role="status" aria-label="Cargando notificaciones">
+                                {[0, 1, 2].map((i) => (
+                                    <div class="notif-skeleton" key={i}>
+                                        <div class="notif-skeleton-box" />
+                                        <div class="notif-skeleton-lines">
+                                            <div class="notif-skeleton-line is-title" />
+                                            <div class="notif-skeleton-line" />
+                                            <div class="notif-skeleton-line is-short" />
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+
+                        {!loading && error && items.length === 0 && (
+                            <div class="notif-empty">
+                                <div class="notif-empty-icon">
+                                    <LucideAlertCircle size={22} />
+                                </div>
+                                <p class="notif-empty-title">No pudimos cargar las alertas</p>
+                                <p class="notif-empty-desc">
+                                    Hubo un problema al conectar. Probá recargar en un momento.
+                                </p>
+                                <button
+                                    type="button"
+                                    class="notif-empty-action"
+                                    onClick={() => void loadNotifications(true)}
+                                >
+                                    <LucideRefreshCw size={13} />
+                                    <span>Reintentar</span>
+                                </button>
+                            </div>
+                        )}
+
+                        {isEmptyAll && (
+                            <div class="notif-empty">
+                                <div class="notif-empty-icon">
+                                    <LucideInbox size={22} />
+                                </div>
+                                <p class="notif-empty-title">Estás al día</p>
+                                <p class="notif-empty-desc">
+                                    Cuando pase algo nuevo en la comunidad, lo vas a ver acá.
+                                </p>
+                            </div>
+                        )}
+
+                        {isEmptyUnread && (
+                            <div class="notif-empty">
+                                <div class="notif-empty-icon">
+                                    <LucideCheckCheck size={22} />
+                                </div>
+                                <p class="notif-empty-title">Sin alertas pendientes</p>
+                                <p class="notif-empty-desc">
+                                    Ya leíste todas tus notificaciones recientes.
+                                </p>
+                                {readItems.length > 0 && (
                                     <button
-                                        onClick={subscribe}
-                                        disabled={loadingPush}
-                                        className="text-[10px] uppercase font-bold tracking-widest text-blue-400 hover:text-blue-300 flex items-center gap-1 transition-colors disabled:opacity-50"
-                                        title="Activar notificaciones push"
+                                        type="button"
+                                        class="notif-empty-action"
+                                        onClick={() => setActiveTab("all")}
                                     >
-                                        <LucideRadio size={14} className={loadingPush ? "animate-spin" : ""} />
-                                        {loadingPush ? "Activando..." : "Activar Push"}
-                                    </button>
-                                )}
-                                {state.unread.length > 0 && (
-                                    <button
-                                        onClick={markAllAsRead}
-                                        className="text-[10px] uppercase font-bold tracking-widest text-white/50 hover:text-yellow-400 flex items-center gap-1 transition-colors"
-                                        title="Marcar todas como leídas"
-                                    >
-                                        <LucideCheckCheck size={14} /> Marcar Leídas
+                                        <span>Ver anteriores</span>
                                     </button>
                                 )}
                             </div>
-                        </div>
+                        )}
 
-                        {/* Body Scrollable */}
-                        <div className="max-h-[60vh] overflow-y-auto custom-scrollbar">
-
-                            {/* Estado Vacío */}
-                            {state.unread.length === 0 && state.read.length === 0 && (
-                                <div className="flex flex-col items-center justify-center py-12 px-6 text-center">
-                                    <div className="p-4 bg-white/5 rounded-full mb-3 text-white/20">
-                                        <LucideInbox size={32} />
-                                    </div>
-                                    <p className="text-white/60 font-rubik text-sm">Estás al día.</p>
-                                    <p className="text-white/30 text-xs mt-1">No hay nuevas alertas.</p>
-                                </div>
-                            )}
-
-                            {/* Lista de No Leídas */}
-                            {state.unread.length > 0 && (
-                                <div className="py-2">
-                                    <div className="px-4 py-1 text-[10px] font-bold text-blue-400 uppercase tracking-widest flex items-center gap-2">
-                                        <span className="size-1.5 rounded-full bg-blue-500 animate-pulse"></span>
-                                        Nuevas ({state.unread.length})
-                                    </div>
-                                    {state.unread.map(notification => (
-                                        <NotificationItem key={notification.id} data={notification} isRead={false} />
+                        {!loading && unreadItems.length > 0 && (
+                            <div class="notif-section">
+                                {hasBothGroups && activeTab === "all" && (
+                                    <div class="notif-section-label">Nuevas</div>
+                                )}
+                                <div class="notif-list">
+                                    {unreadItems.map((notification, index) => (
+                                        <NotificationItem
+                                            key={`${notification.isDynamic ? "d" : "s"}-${notification.id}`}
+                                            data={notification}
+                                            index={index}
+                                            onSelect={() => {
+                                                markOneAsRead(notification);
+                                                if (isRealLink(notification.link.url)) {
+                                                    setIsOpen(false);
+                                                }
+                                            }}
+                                        />
                                     ))}
                                 </div>
-                            )}
+                            </div>
+                        )}
 
-                            {/* Lista de Leídas */}
-                            {state.read.length > 0 && (
-                                <div className="py-2 border-t border-white/5 bg-black/20">
-                                    <div className="px-4 py-1 text-[10px] font-bold text-white/30 uppercase tracking-widest">
-                                        Anteriores
-                                    </div>
-                                    {state.read.map(notification => (
-                                        <NotificationItem key={notification.id} data={notification} isRead={true} />
+                        {!loading && activeTab === "all" && readItems.length > 0 && (
+                            <div class="notif-section">
+                                {hasBothGroups && (
+                                    <div class="notif-section-label">Anteriores</div>
+                                )}
+                                <div class="notif-list">
+                                    {readItems.map((notification, index) => (
+                                        <NotificationItem
+                                            key={`${notification.isDynamic ? "d" : "s"}-${notification.id}`}
+                                            data={notification}
+                                            index={Math.min(index + unreadItems.length, 10)}
+                                            onSelect={() => {
+                                                if (isRealLink(notification.link.url)) {
+                                                    setIsOpen(false);
+                                                }
+                                            }}
+                                        />
                                     ))}
                                 </div>
-                            )}
-                        </div>
-
-                        {/* Footer (Opcional) */}
-                        {/* <div className="p-2 border-t border-white/5 text-center bg-black/40">
-                            <a href="/notificaciones" className="text-xs text-white/40 hover:text-white transition-colors">Ver historial completo</a>
-                        </div> */}
+                            </div>
+                        )}
                     </div>
+
+                    {/* Push Banner */}
+                    {showPushBar && (
+                        <div class="notif-push-bar">
+                            <span class="notif-push-icon" aria-hidden="true">
+                                <LucideRadio size={15} />
+                            </span>
+                            <div class="notif-push-text">
+                                <strong>Alertas en tiempo real</strong>
+                                <span>Enterate al instante en tu navegador</span>
+                            </div>
+                            <button
+                                type="button"
+                                class="notif-push-btn"
+                                onClick={subscribe}
+                                disabled={loadingPush}
+                            >
+                                {loadingPush ? (
+                                    <LucideLoader2 size={12} class="animate-spin" />
+                                ) : null}
+                                <span>{loadingPush ? "Activando…" : "Activar"}</span>
+                            </button>
+                            <button
+                                type="button"
+                                class="notif-push-dismiss"
+                                onClick={dismissPushBanner}
+                                aria-label="Ocultar aviso de alertas push"
+                            >
+                                <LucideX size={13} />
+                            </button>
+                        </div>
+                    )}
                 </div>
             )}
         </div>
     );
 };
 
-// --- SUB-COMPONENT: Item Individual ---
-const NotificationItem = ({ data, isRead }: { data: Notification, isRead: boolean }) => {
-    return (
-        <a
-            href={data.link.url}
-            className={`
-                group relative block p-4 transition-all duration-300 border-l-2
-                ${isRead
-                    ? 'border-transparent hover:bg-white/5 opacity-60 hover:opacity-100'
-                    : 'border-yellow-500 bg-white/3 hover:bg-white/[0.07]'
-                }
-            `}
-        >
-            {/* Imagen de Fondo (Si existe) */}
-            {data.imageURL && (
-                <div className="absolute top-0 right-0 w-24 h-full overflow-hidden opacity-20 mask-image-l-fade pointer-events-none">
-                    <img src={data.imageURL} alt="" className="w-full h-full object-cover grayscale group-hover:grayscale-0 transition-all" />
-                    <div className="absolute inset-0 bg-linear-to-l from-transparent to-[#0a0a0a]"></div>
-                </div>
-            )}
+const NotificationItem = ({
+    data,
+    index,
+    onSelect,
+}: {
+    data: NotificationItemData;
+    index: number;
+    onSelect: () => void;
+}) => {
+    const [imageBroken, setImageBroken] = useState(false);
+    const meta = getNotificationMeta(data.type, data.tagLabel);
+    const Icon = meta.icon;
+    const hasLink = isRealLink(data.link.url);
+    const external = hasLink && isExternalUrl(data.link.url);
+    const time = formatRelativeTime(data.createdAt);
+    const showImage = !!data.imageURL && !imageBroken;
 
-            <div className="relative z-10 flex gap-3">
-                {/* Icono Tipo */}
-                <div className={`
-                    mt-1 size-8 rounded-lg flex items-center justify-center shrink-0 border
-                    ${isRead
-                        ? 'bg-white/5 border-white/5 text-white/30'
-                        : 'bg-blue-500/10 border-line text-blue-400'
-                    }
-                `}>
-                    {data.tags[0]?.type === 'ads' ? <LucideMegaphone size={14} /> : <LucideBell size={14} />}
-                </div>
-
-                <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between gap-2 mb-0.5">
-                        <h4 className={`text-sm font-bold leading-tight ${isRead ? 'text-white/80' : 'text-white'}`}>
-                            {data.title}
-                        </h4>
-                        {data.date && <span className="text-[9px] text-white/30 whitespace-nowrap">{data.date}</span>}
-                    </div>
-
-                    <p className="text-xs text-white/50 line-clamp-2 leading-relaxed font-rubik mb-2">
-                        {data.description}
-                    </p>
-
-                    {/* Tags & Action */}
-                    <div className="flex items-center gap-2">
-                        {data.tags.map(tag => (
-                            <span key={tag.title} className="text-[9px] px-1.5 py-0.5 rounded-sm border border-white/10 bg-white/5 text-white/40 uppercase tracking-wider">
-                                {tag.title || 'Info'}
-                            </span>
-                        ))}
-                        <span className="text-[10px] text-yellow-500/80 font-bold opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 ml-auto">
-                            {data.link.title} <LucideExternalLink size={10} />
+    const inner = (
+        <>
+            <div class="notif-media">
+                {showImage ? (
+                    <>
+                        <img
+                            src={data.imageURL}
+                            alt=""
+                            class="notif-thumb"
+                            width="40"
+                            height="40"
+                            loading="lazy"
+                            onError={() => setImageBroken(true)}
+                        />
+                        <span class="notif-type-badge" aria-hidden="true">
+                            <Icon size={10} />
                         </span>
-                    </div>
+                    </>
+                ) : (
+                    <span class="notif-icon-tile" aria-hidden="true">
+                        <Icon size={17} />
+                    </span>
+                )}
+            </div>
+
+            <div class="notif-content">
+                <div class="notif-item-head">
+                    <h4 class="notif-item-title">{data.title}</h4>
+                    {time.short && (
+                        <time class="notif-time" dateTime={data.createdAt} title={time.full}>
+                            {time.short}
+                        </time>
+                    )}
+                </div>
+
+                <p class="notif-item-desc">{data.description}</p>
+
+                <div class="notif-item-foot">
+                    <span class="notif-tag">{meta.label}</span>
+                    {!data.read && <span class="notif-unread-dot" aria-label="Sin leer" />}
+                    {hasLink && (
+                        <span class="notif-link-hint">
+                            {data.link.title}
+                            <LucideArrowUpRight size={12} />
+                        </span>
+                    )}
                 </div>
             </div>
-        </a>
-    )
-}
+        </>
+    );
+
+    const commonProps = {
+        class: "notif-item",
+        "data-unread": data.read ? "false" : "true",
+        "data-tone": meta.tone,
+        style: { "--i": Math.min(index, 10) } as Record<string, number>,
+        onClick: onSelect,
+    };
+
+    if (hasLink) {
+        return (
+            <a
+                {...commonProps}
+                href={data.link.url}
+                {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+            >
+                {inner}
+            </a>
+        );
+    }
+
+    if (!data.read) {
+        return (
+            <button
+                {...commonProps}
+                type="button"
+                aria-label={`Marcar como leída: ${data.title}`}
+            >
+                {inner}
+            </button>
+        );
+    }
+
+    return <div {...commonProps}>{inner}</div>;
+};

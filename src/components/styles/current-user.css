@@ -545,8 +545,15 @@
     font-size: 11px;
   }
   .account-control .account-panel {
-    right: -4px;
-    width: 310px;
+    position: fixed;
+    top: calc(100% + 10px);
+    left: 0;
+    right: 0;
+    width: min(360px, calc(100vw - 24px));
+    max-width: none;
+    max-height: calc(100dvh - 96px);
+    margin-inline: auto;
+    transform-origin: top center;
   }
 }
 @media (prefers-reduced-motion: reduce) {

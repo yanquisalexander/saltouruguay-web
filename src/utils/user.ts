@@ -117,6 +117,29 @@ export const getUserAchievements = async (userId: number) => {
     });
 }
 
+export const getAchievementUnlockCounts = async (): Promise<Record<string, number>> => {
+    try {
+        const rows = await client
+            .select({
+                achievementId: UserAchievementsTable.achievementId,
+                total: count(),
+            })
+            .from(UserAchievementsTable)
+            .groupBy(UserAchievementsTable.achievementId);
+
+        const counts: Record<string, number> = {};
+        for (const row of rows) {
+            if (row.achievementId) {
+                counts[row.achievementId] = Number(row.total) || 0;
+            }
+        }
+        return counts;
+    } catch (error) {
+        console.error("Error fetching achievement unlock counts:", error);
+        return {};
+    }
+};
+
 export const updateUserTier = async (twitchUserId: string, tier: 1 | 2 | 3 | null) => {
     const user = await client.query.UsersTable.findFirst({
         where: eq(UsersTable.twitchId, twitchUserId),
