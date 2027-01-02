@@ -2,7 +2,7 @@ import { h } from 'preact';
 import { useMemo, useState, useEffect } from 'preact/hooks';
 import type { RefObject } from 'preact';
 import { motion } from 'motion/react';
-import { LucideGift, LucideHeartPulse, LucideClock, LucideSparkles, LucideCoins } from 'lucide-preact';
+import { LucideGift, LucideClock, LucideSparkles, LucideCoins } from 'lucide-preact';
 import PetBlobLottie from './PetBlobLottie';
 import type { BlobMood } from '@/utils/petBlobLottie';
 import { ROOM_THEMES, getUyHour, getContextualBubble } from '@/consts/petProgression';
@@ -161,10 +161,6 @@ export default function PetStage({
       {/* Night stars & moon or Hospital cross backdrop */}
       {pet.isHospitalized ? (
         <div aria-hidden="true" className="absolute inset-0 pointer-events-none">
-          <div className="absolute top-[14%] left-1/2 -translate-x-1/2 flex items-center gap-2 px-4 py-1.5 rounded-full bg-rose-500/15 border border-rose-400/25 text-rose-200 text-xs font-bold tracking-wider uppercase">
-            <LucideHeartPulse size={14} className="animate-pulse" />
-            Hospital Saltano · Sala de Recuperación
-          </div>
           {/* Soft hospital window */}
           <div className="hidden sm:block absolute left-[10%] top-[24%] w-28 h-36 rounded-2xl bg-sky-300/5 border border-white/10 overflow-hidden">
             <div className="w-full h-1/2 border-b border-white/10" />
@@ -249,7 +245,8 @@ export default function PetStage({
         />
       )}
 
-      {/* Speech Bubble */}
+      {/* Speech Bubble (en hospital lo reemplaza el panel de alta: duplica el mensaje y roba altura) */}
+      {!pet.isHospitalized && (
       <div className="relative z-20 mb-2 max-w-[320px]">
         <button
           type="button"
@@ -262,15 +259,20 @@ export default function PetStage({
           {bubbleText}
         </button>
       </div>
+      )}
 
       {/* Interactive Blob Stage Center */}
       <div
         ref={petRef}
         className="relative z-20 flex items-center justify-center"
-        style={{
-          width: 'clamp(190px, 36dvh, 330px)',
-          height: 'clamp(190px, 36dvh, 310px)',
-        }}
+        style={
+          pet.isHospitalized
+            ? { width: 'clamp(150px, 26dvh, 230px)', height: 'clamp(150px, 26dvh, 220px)' }
+            : {
+                width: 'clamp(190px, 36dvh, 330px)',
+                height: 'clamp(190px, 36dvh, 310px)',
+              }
+        }
       >
         {/* Floating daily gift button */}
         {pet.hasDailyGift && !pet.isHospitalized && !pet.sleepingSince && (
@@ -376,58 +378,59 @@ export default function PetStage({
 
       {/* Hospital Discharge Panel (replaces harsh instant death!) */}
       {pet.isHospitalized && (
-        <div className="relative z-30 mt-1 w-full max-w-sm">
-          <div className="pet-glass rounded-3xl p-4 sm:p-5 border border-rose-400/35 text-center space-y-3">
-            <div>
-              <h2 className="pet-font-display font-bold text-lg text-white">
+        <div className="relative z-30 mt-2 w-full max-w-xl">
+          <div className="pet-glass rounded-3xl p-3 sm:p-4 border border-rose-400/35 flex flex-col sm:flex-row sm:items-center gap-3">
+            <div className="min-w-0 flex-1 text-center sm:text-left">
+              <h2 className="pet-font-display font-bold text-base sm:text-lg text-white">
                 {pet.name} está en observación
               </h2>
               <p className="text-xs text-rose-200/80 mt-0.5">
                 Motivo: <strong>{pet.hospitalReason || 'Necesita cuidados'}</strong>. Tu nivel ({pet.level}) y cosméticos están a salvo.
               </p>
-            </div>
-
-            {isHospitalReady ? (
               <button
                 type="button"
-                onClick={() => onDischarge('free')}
-                disabled={discharging}
-                className="pet-btn-tactile w-full py-3 px-4 rounded-2xl pet-font-display font-bold text-sm text-[#101a02] bg-[#b4cd02] shadow-[0_5px_0_#7e9100] flex items-center justify-center gap-2 disabled:opacity-50"
+                onClick={onOpenFarewell}
+                className="mt-2 text-[11px] text-white/40 hover:text-rose-300 transition-colors underline underline-offset-2"
               >
-                <LucideSparkles size={18} />
-                {discharging ? 'Dando el alta…' : '¡Dar el alta gratis!'}
+                Despedirse y adoptar una nueva mascota
               </button>
-            ) : (
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-center gap-2 text-xs text-white/70 bg-white/5 rounded-xl py-2 px-3 border border-white/10">
-                  <LucideClock size={14} className="text-sky-300" />
-                  <span>Recuperación gratuita en</span>
-                  <strong className="text-sky-200 tabular-nums">{countdown}</strong>
-                </div>
+            </div>
 
+            <div className="w-full shrink-0 sm:w-60">
+              {isHospitalReady ? (
                 <button
                   type="button"
-                  onClick={() => onDischarge('instant')}
+                  onClick={() => onDischarge('free')}
                   disabled={discharging}
-                  className="pet-btn-tactile w-full py-3 px-4 rounded-2xl pet-font-display font-bold text-sm text-white bg-[#9146ff] shadow-[0_5px_0_#57169c] flex items-center justify-center gap-2 disabled:opacity-50"
+                  className="pet-btn-tactile w-full py-2.5 px-4 rounded-2xl pet-font-display font-bold text-sm text-[#101a02] bg-[#b4cd02] shadow-[0_5px_0_#7e9100] flex items-center justify-center gap-2 disabled:opacity-50"
                 >
-                  <LucideCoins size={16} className="text-amber-300" />
-                  <span>
-                    {discharging
-                      ? 'Aplicando cuidados…'
-                      : `Alta exprés (${pet.hospitalDischargeCost} SC)`}
-                  </span>
+                  <LucideSparkles size={18} />
+                  {discharging ? 'Dando el alta…' : '¡Dar el alta gratis!'}
                 </button>
-              </div>
-            )}
+              ) : (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-center gap-2 text-xs text-white/70 bg-white/5 rounded-xl py-2 px-3 border border-white/10">
+                    <LucideClock size={14} className="text-sky-300" />
+                    <span>Recuperación gratuita en</span>
+                    <strong className="text-sky-200 tabular-nums">{countdown}</strong>
+                  </div>
 
-            <button
-              type="button"
-              onClick={onOpenFarewell}
-              className="text-[11px] text-white/40 hover:text-rose-300 transition-colors underline underline-offset-2"
-            >
-              Despedirse y adoptar una nueva mascota
-            </button>
+                  <button
+                    type="button"
+                    onClick={() => onDischarge('instant')}
+                    disabled={discharging}
+                    className="pet-btn-tactile w-full py-2.5 px-4 rounded-2xl pet-font-display font-bold text-sm text-white bg-[#9146ff] shadow-[0_5px_0_#57169c] flex items-center justify-center gap-2 disabled:opacity-50"
+                  >
+                    <LucideCoins size={16} className="text-amber-300" />
+                    <span>
+                      {discharging
+                        ? 'Aplicando cuidados…'
+                        : `Alta exprés (${pet.hospitalDischargeCost} SC)`}
+                    </span>
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}

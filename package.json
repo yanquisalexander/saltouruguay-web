@@ -9,7 +9,12 @@
     "preview": "astro preview",
     "astro": "astro",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "tsx ./src/db/migrator.ts"
+    "db:migrate": "tsx ./src/db/migrator.ts",
+    "pet": "tsx ./scripts/pet-cli.ts",
+    "pet:info": "tsx ./scripts/pet-cli.ts info",
+    "pet:hospital": "tsx ./scripts/pet-cli.ts hospital",
+    "pet:heal": "tsx ./scripts/pet-cli.ts heal",
+    "pet:kill": "tsx ./scripts/pet-cli.ts kill"
   },
   "dependencies": {
     "@ai-sdk/google": "^1.2.5",
