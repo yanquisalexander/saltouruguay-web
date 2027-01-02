@@ -247,7 +247,7 @@ export default function PetStage({
 
       {/* Speech Bubble (en hospital lo reemplaza el panel de alta: duplica el mensaje y roba altura) */}
       {!pet.isHospitalized && (
-      <div className="relative z-20 mb-2 max-w-[320px]">
+      <div className="relative z-20 mb-2 max-w-[320px] shrink-0">
         <button
           type="button"
           onClick={() => {
@@ -264,13 +264,13 @@ export default function PetStage({
       {/* Interactive Blob Stage Center */}
       <div
         ref={petRef}
-        className="relative z-20 flex items-center justify-center"
+        className="relative z-20 flex min-h-0 shrink items-center justify-center"
         style={
           pet.isHospitalized
-            ? { width: 'clamp(150px, 26dvh, 230px)', height: 'clamp(150px, 26dvh, 220px)' }
+            ? { width: 'clamp(110px, 26dvh, 230px)', height: 'clamp(110px, 26dvh, 220px)' }
             : {
-                width: 'clamp(190px, 36dvh, 330px)',
-                height: 'clamp(190px, 36dvh, 310px)',
+                width: 'clamp(120px, 36dvh, 330px)',
+                height: 'clamp(120px, 36dvh, 310px)',
               }
         }
       >
