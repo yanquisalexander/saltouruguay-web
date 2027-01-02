@@ -11,6 +11,8 @@ import { getSession } from "auth-astro/server";
 const RULETA_PREFIX = "presence-ruleta-";
 const ALBUM_PREFIX = "private-album-";
 const CONGA_PREFIX = "presence-conga-";
+const SALTOGRAM_DM_REGEX = /^private-saltogram-dm-(\d+)-(\d+)$/;
+const SALTOGRAM_INBOX_PREFIX = "private-saltogram-inbox-";
 
 export const POST = async ({ params, request }: APIContext) => {
     const session = await getSession(request) as Session;
@@ -70,10 +72,32 @@ export const POST = async ({ params, request }: APIContext) => {
         }
     }
 
+    // Validate private-saltogram-dm-{a}-{b} channel membership (participants only)
+    const dmMatch = channelName.match(SALTOGRAM_DM_REGEX);
+    if (dmMatch) {
+        const currentId = String(session.user.id);
+        if (dmMatch[1] !== currentId && dmMatch[2] !== currentId) {
+            return new Response("Forbidden: not a participant of this conversation", {
+                status: 403,
+            });
+        }
+    }
+
+    // Validate private-saltogram-inbox-{userId} channel ownership
+    if (channelName.startsWith(SALTOGRAM_INBOX_PREFIX)) {
+        const ownerId = channelName.slice(SALTOGRAM_INBOX_PREFIX.length);
+        if (ownerId !== String(session.user.id)) {
+            return new Response("Forbidden: not your inbox channel", {
+                status: 403,
+            });
+        }
+    }
+
     const auth = pusher.authorizeChannel(socketId, channelName, {
-        user_id: session.user?.id as string,
+        user_id: String(session.user.id),
         user_info: {
-            id: session.user?.id,
+            id: session.user.id,
+            username: session.user.username,
             name: session.user.name || session.user.username,
             avatar: session.user.image,
             admin: session.user.isAdmin,

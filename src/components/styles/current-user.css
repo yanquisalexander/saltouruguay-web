@@ -546,14 +546,30 @@
   }
   .account-control .account-panel {
     position: fixed;
-    top: calc(100% + 10px);
-    left: 0;
-    right: 0;
+    /* No usar top: 100%: si el ancestro con backdrop-filter no crea el
+       containing block (Safari), el 100% es del viewport y el panel
+       queda fuera de pantalla. Con px, el resultado es correcto tanto
+       si el containing block es el header como si es el viewport. */
+    top: 84px;
+    left: 50%;
+    right: auto;
     width: min(360px, calc(100vw - 24px));
     max-width: none;
     max-height: calc(100dvh - 96px);
-    margin-inline: auto;
+    margin-inline: 0;
+    transform: translateX(-50%);
     transform-origin: top center;
+    animation-name: account-panel-in-mobile;
+  }
+  @keyframes account-panel-in-mobile {
+    from {
+      opacity: 0;
+      transform: translateX(-50%) translateY(-8px) scale(0.95);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0) scale(1);
+    }
   }
 }
 @media (prefers-reduced-motion: reduce) {

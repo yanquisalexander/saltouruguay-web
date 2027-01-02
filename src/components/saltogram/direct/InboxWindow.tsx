@@ -1,124 +1,384 @@
-import { h } from 'preact';
-import { useState, useEffect } from 'preact/hooks';
-import { actions } from 'astro:actions';
-import { useChatStore } from '@/stores/chatStore';
-import { formatDistanceToNow } from 'date-fns';
-import { es } from 'date-fns/locale';
-import { LucideX, LucideMessageCircle, LucideLoader2 } from 'lucide-preact';
+import { useState, useEffect, useMemo, useCallback } from "preact/hooks";
+import { actions } from "astro:actions";
+import {
+    LucideX,
+    LucideSearch,
+    LucideMessageCircle,
+    LucideArrowUpRight,
+    LucideRefreshCw,
+    LucideAlertCircle,
+} from "lucide-preact";
+import { useChatStore, type ChatUser, type InboxMessagePayload } from "@/stores/chatStore";
+import { useSaltogramPresence } from "@/hooks/useSaltogramPresence";
+import ChatAvatar from "./ChatAvatar";
+import { formatRelativeChatTime, getMessagePreview } from "./chat-utils";
 
 interface Conversation {
-    user: {
-        id: string;
-        username: string;
-        avatar: string;
-        name: string;
-    };
-    lastMessage: {
-        content: string;
-        createdAt: Date;
-        isRead: boolean;
-        senderId: string;
-    };
+    user: ChatUser;
+    lastMessage: InboxMessagePayload;
     unreadCount: number;
 }
 
-export default function InboxWindow({ onClose }: { onClose: () => void }) {
+interface InboxWindowProps {
+    currentUserId: number;
+    onClose: () => void;
+}
+
+export default function InboxWindow({ currentUserId, onClose }: InboxWindowProps) {
     const [conversations, setConversations] = useState<Conversation[]>([]);
     const [loading, setLoading] = useState(true);
-    const { openChat } = useChatStore();
+    const [error, setError] = useState(false);
+    const [search, setSearch] = useState("");
 
-    useEffect(() => {
-        loadConversations();
-    }, []);
+    const { openChat, lastInboxEvent, typingByUser, setUnreadSnapshot } = useChatStore();
+    const { onlineUsers, isOnline } = useSaltogramPresence(true);
 
-    const loadConversations = async () => {
+    const loadConversations = useCallback(async (showSpinner = false) => {
+        if (showSpinner) setLoading(true);
+        setError(false);
         try {
-            const { data, error } = await actions.messages.getConversations();
-            if (error) {
-                console.error(error);
+            const { data, error: actionError } = await actions.messages.getConversations();
+            if (actionError) {
+                setError(true);
                 return;
             }
-            if (data && data.conversations) {
-                setConversations(data.conversations as any);
+            const list = (data?.conversations ?? []) as Conversation[];
+            setConversations(list);
+
+            const unreadMap: Record<number, number> = {};
+            for (const conv of list) {
+                if (conv.unreadCount > 0) {
+                    unreadMap[Number(conv.user.id)] = Number(conv.unreadCount);
+                }
             }
-        } catch (e) {
-            console.error(e);
+            setUnreadSnapshot(unreadMap);
+        } catch (err) {
+            console.error("[InboxWindow] Error loading conversations:", err);
+            setError(true);
         } finally {
             setLoading(false);
         }
-    };
+    }, [setUnreadSnapshot]);
 
-    const handleOpenChat = (convUser: any) => {
-        openChat(convUser);
-    };
+    useEffect(() => {
+        void loadConversations(true);
+    }, [loadConversations]);
+
+    // ── Actualizar bandeja en vivo cuando llega un evento Pusher de inbox ──
+    useEffect(() => {
+        if (!lastInboxEvent) return;
+
+        if (lastInboxEvent.direction === "read" && lastInboxEvent.partnerId) {
+            const pid = Number(lastInboxEvent.partnerId);
+            setConversations((prev) =>
+                prev.map((conv) =>
+                    Number(conv.user.id) === pid ? { ...conv, unreadCount: 0 } : conv
+                )
+            );
+            return;
+        }
+
+        if (!lastInboxEvent.partner || !lastInboxEvent.lastMessage) return;
+
+        const partner = lastInboxEvent.partner;
+        const msg = lastInboxEvent.lastMessage;
+        const pid = Number(partner.id);
+        const isIncoming = lastInboxEvent.direction === "incoming";
+
+        setConversations((prev) => {
+            const existing = prev.find((c) => Number(c.user.id) === pid);
+            const rest = prev.filter((c) => Number(c.user.id) === pid);
+
+            if (existing?.lastMessage.id === msg.id) {
+                return prev;
+            }
+
+            const updated: Conversation = {
+                user: existing ? { ...existing.user, ...partner } : partner,
+                lastMessage: msg,
+                unreadCount: isIncoming
+                    ? (existing?.unreadCount || 0) + 1
+                    : existing?.unreadCount || 0,
+            };
+
+            return [updated, ...rest];
+        });
+    }, [lastInboxEvent]);
+
+    const otherOnlineUsers = useMemo(
+        () => onlineUsers.filter((u) => Number(u.id) !== currentUserId),
+        [onlineUsers, currentUserId]
+    );
+
+    const query = search.trim().toLowerCase();
+
+    const filteredConversations = useMemo(() => {
+        if (!query) return conversations;
+        return conversations.filter(
+            (conv) =>
+                conv.user.displayName.toLowerCase().includes(query) ||
+                conv.user.username.toLowerCase().includes(query) ||
+                (conv.lastMessage.content || "").toLowerCase().includes(query)
+        );
+    }, [conversations, query]);
+
+    const filteredOnlineUsers = useMemo(() => {
+        if (!query) return otherOnlineUsers;
+        return otherOnlineUsers.filter(
+            (u) =>
+                u.displayName.toLowerCase().includes(query) ||
+                u.username.toLowerCase().includes(query)
+        );
+    }, [otherOnlineUsers, query]);
+
+    const existingPartnerIds = useMemo(
+        () => new Set(conversations.map((c) => Number(c.user.id))),
+        [conversations]
+    );
+
+    const extraOnlineMatches = useMemo(() => {
+        if (!query) return [];
+        return filteredOnlineUsers.filter((u) => !existingPartnerIds.has(Number(u.id)));
+    }, [query, filteredOnlineUsers, existingPartnerIds]);
 
     return (
-        <div className="w-80 h-96 bg-[#0f1124]/95 backdrop-blur-2xl border border-white/10 shadow-2xl flex flex-col">
-            {/* Header — tonal glass */}
-            <div className="px-4 py-3 border-b border-white/8 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                    <LucideMessageCircle size={18} className="text-[#b3c8ff]" />
-                    <h3 className="font-bold text-base text-white">Mensajes</h3>
+        <div
+            class="chat-window is-floating"
+            role="dialog"
+            aria-label="Bandeja de mensajes"
+        >
+            {/* Header */}
+            <div class="chat-header">
+                <div class="chat-header-title-group">
+                    <h3 class="chat-window-title">Mensajes</h3>
+                    {otherOnlineUsers.length > 0 && (
+                        <span class="chat-online-pill">
+                            {otherOnlineUsers.length} en línea
+                        </span>
+                    )}
                 </div>
-                <button
-                    onClick={onClose}
-                    className="p-1.5 text-white/40 hover:text-white hover:bg-white/8 rounded-full transition-all duration-200 active:scale-90"
-                >
-                    <LucideX size={16} />
-                </button>
+                <div class="chat-header-actions">
+                    <a
+                        href="/saltogram/direct"
+                        class="chat-icon-btn"
+                        title="Abrir bandeja completa"
+                        aria-label="Abrir bandeja completa"
+                        onClick={onClose}
+                    >
+                        <LucideArrowUpRight size={15} />
+                    </a>
+                    <button
+                        type="button"
+                        class="chat-icon-btn is-danger"
+                        title="Cerrar"
+                        aria-label="Cerrar mensajes"
+                        onClick={onClose}
+                    >
+                        <LucideX size={16} />
+                    </button>
+                </div>
             </div>
 
-            {/* Conversation List */}
-            <div className="flex-1 overflow-y-auto bg-[#0a0b1a] custom-scrollbar">
-                {loading ? (
-                    <div className="flex justify-center items-center h-full">
-                        <LucideLoader2 className="animate-spin text-[#b3c8ff]" size={24} />
-                    </div>
-                ) : conversations.length === 0 ? (
-                    <div className="flex items-center justify-center h-full px-4">
-                        <p className="text-white/40 text-sm italic">No tienes mensajes recientes.</p>
-                    </div>
-                ) : (
-                    <div>
-                        {conversations.map((conv) => (
+            {/* Search */}
+            <div class="chat-search-wrap">
+                <div class="chat-search-box">
+                    <LucideSearch size={14} class="chat-search-icon" />
+                    <input
+                        type="text"
+                        class="chat-search-input"
+                        value={search}
+                        onInput={(e) => setSearch(e.currentTarget.value)}
+                        placeholder="Buscar conversación o usuario…"
+                        aria-label="Buscar mensajes"
+                    />
+                    {search && (
+                        <button
+                            type="button"
+                            class="chat-search-clear"
+                            aria-label="Limpiar búsqueda"
+                            onClick={() => setSearch("")}
+                        >
+                            <LucideX size={11} />
+                        </button>
+                    )}
+                </div>
+            </div>
+
+            {/* Online Strip (solo cuando hay usuarios en línea y no hay búsqueda) */}
+            {!query && otherOnlineUsers.length > 0 && (
+                <div class="chat-online-strip">
+                    <div class="chat-online-strip-label">En línea ahora</div>
+                    <div class="chat-online-strip-list">
+                        {otherOnlineUsers.slice(0, 12).map((u) => (
                             <button
-                                key={conv.user.id}
-                                onClick={() => handleOpenChat(conv.user)}
-                                className="w-full px-4 py-3 flex items-center gap-3 hover:bg-white/[0.04] active:bg-white/[0.06] transition-colors duration-200 text-left border-b border-white/[0.03] last:border-b-0"
+                                key={u.id}
+                                type="button"
+                                class="chat-online-user"
+                                title={`Chatear con ${u.displayName}`}
+                                onClick={() => openChat(u)}
                             >
-                                <div className="relative shrink-0">
-                                    <img
-                                        src={conv.user.avatar || `https://ui-avatars.com/api/?name=${conv.user.displayName}`}
-                                        alt={conv.user.username}
-                                        className="w-11 h-11 rounded-full object-cover ring-2 ring-[#b3c8ff]/10"
-                                    />
-                                    {conv.unreadCount > 0 && (
-                                        <span className="absolute -top-1 -right-1 bg-[#ffb4ab] text-[#690005] text-[11px] font-bold px-1.5 py-0.5 rounded-full min-w-[20px] text-center leading-none shadow-sm">
-                                            {conv.unreadCount}
-                                        </span>
-                                    )}
+                                <ChatAvatar
+                                    src={u.avatar}
+                                    name={u.displayName}
+                                    size={42}
+                                    online
+                                />
+                                <span class="chat-online-user-name">
+                                    {u.displayName.split(" ")[0]}
+                                </span>
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            )}
+
+            {/* Conversation List */}
+            <div class="chat-body">
+                {loading && (
+                    <div class="chat-skeleton-list" role="status" aria-label="Cargando conversaciones">
+                        {[0, 1, 2, 3].map((i) => (
+                            <div class="chat-skeleton-row" key={i}>
+                                <div class="chat-skeleton-circle" />
+                                <div class="chat-skeleton-lines">
+                                    <div class="chat-skeleton-bar is-short" />
+                                    <div class="chat-skeleton-bar is-mid" />
                                 </div>
-                                <div className="flex-1 min-w-0">
-                                    <div className="flex justify-between items-baseline gap-2">
-                                        <span className={`font-semibold text-sm truncate ${conv.unreadCount ? 'text-white' : 'text-white/70'}`}>
-                                            {conv.user.displayName}
-                                        </span>
-                                        <span className="text-[10px] text-white/30 whitespace-nowrap">
-                                            {formatDistanceToNow(new Date(conv.lastMessage.createdAt), { addSuffix: false, locale: es })}
+                            </div>
+                        ))}
+                    </div>
+                )}
+
+                {!loading && error && conversations.length === 0 && (
+                    <div class="chat-empty">
+                        <div class="chat-empty-icon">
+                            <LucideAlertCircle size={22} />
+                        </div>
+                        <p class="chat-empty-title">No pudimos cargar tus chats</p>
+                        <p class="chat-empty-desc">
+                            Hubo un problema al conectar. Volvé a intentarlo.
+                        </p>
+                        <button
+                            type="button"
+                            class="chat-empty-btn"
+                            onClick={() => void loadConversations(true)}
+                        >
+                            <LucideRefreshCw size={12} />
+                            <span>Reintentar</span>
+                        </button>
+                    </div>
+                )}
+
+                {!loading &&
+                    !error &&
+                    filteredConversations.length === 0 &&
+                    extraOnlineMatches.length === 0 && (
+                        <div class="chat-empty">
+                            <div class="chat-empty-icon">
+                                <LucideMessageCircle size={22} />
+                            </div>
+                            <p class="chat-empty-title">
+                                {query ? "Sin resultados" : "Tu bandeja está vacía"}
+                            </p>
+                            <p class="chat-empty-desc">
+                                {query
+                                    ? `No encontramos chats que coincidan con “${search}”.`
+                                    : "Abrí un perfil o tocá a alguien en línea para empezar a charlar."}
+                            </p>
+                        </div>
+                    )}
+
+                {!loading && (filteredConversations.length > 0 || extraOnlineMatches.length > 0) && (
+                    <div class="chat-conv-list">
+                        {filteredConversations.map((conv) => {
+                            const pid = Number(conv.user.id);
+                            const isFromMe = Number(conv.lastMessage.senderId) === currentUserId;
+                            const isTyping = Boolean(typingByUser[pid]);
+                            const online = isOnline(pid);
+                            const preview = getMessagePreview(conv.lastMessage);
+
+                            return (
+                                <button
+                                    key={pid}
+                                    type="button"
+                                    class="chat-conv-item"
+                                    data-unread={conv.unreadCount > 0 ? "true" : "false"}
+                                    onClick={() => openChat(conv.user)}
+                                >
+                                    <ChatAvatar
+                                        src={conv.user.avatar}
+                                        name={conv.user.displayName}
+                                        size={42}
+                                        online={online}
+                                    />
+                                    <div class="chat-conv-main">
+                                        <div class="chat-conv-top">
+                                            <span class="chat-conv-name">
+                                                {conv.user.displayName}
+                                            </span>
+                                            <span class="chat-conv-time">
+                                                {formatRelativeChatTime(conv.lastMessage.createdAt)}
+                                            </span>
+                                        </div>
+                                        <div class="chat-conv-bottom">
+                                            {isTyping ? (
+                                                <span class="chat-conv-preview is-typing">
+                                                    Escribiendo…
+                                                </span>
+                                            ) : (
+                                                <span class="chat-conv-preview">
+                                                    {isFromMe && (
+                                                        <span class="chat-conv-you">Vos: </span>
+                                                    )}
+                                                    {preview}
+                                                </span>
+                                            )}
+                                            {conv.unreadCount > 0 && (
+                                                <span class="chat-conv-badge">
+                                                    {conv.unreadCount > 99 ? "99+" : conv.unreadCount}
+                                                </span>
+                                            )}
+                                        </div>
+                                    </div>
+                                </button>
+                            );
+                        })}
+
+                        {extraOnlineMatches.map((u) => (
+                            <button
+                                key={`online-${u.id}`}
+                                type="button"
+                                class="chat-conv-item"
+                                data-unread="false"
+                                onClick={() => openChat(u)}
+                            >
+                                <ChatAvatar
+                                    src={u.avatar}
+                                    name={u.displayName}
+                                    size={42}
+                                    online
+                                />
+                                <div class="chat-conv-main">
+                                    <div class="chat-conv-top">
+                                        <span class="chat-conv-name">{u.displayName}</span>
+                                        <span class="chat-conv-time">En línea</span>
+                                    </div>
+                                    <div class="chat-conv-bottom">
+                                        <span class="chat-conv-preview">
+                                            @{u.username} · Iniciar charla
                                         </span>
                                     </div>
-                                    <p className={`text-sm truncate mt-0.5 ${conv.unreadCount > 0 ? 'font-medium text-white/80' : 'text-white/40'}`}>
-                                        {conv.lastMessage.senderId !== conv.user.id && (
-                                            <span className="text-[#b3c8ff]/60">Tú: </span>
-                                        )}
-                                        {conv.lastMessage.content || conv.lastMessage.reaction || ''}
-                                    </p>
                                 </div>
                             </button>
                         ))}
                     </div>
                 )}
             </div>
+
+            {/* Footer */}
+            <a href="/saltogram/direct" class="chat-inbox-footer" onClick={onClose}>
+                <span>Ver todos en Saltogram</span>
+                <LucideArrowUpRight size={13} />
+            </a>
         </div>
     );
 }

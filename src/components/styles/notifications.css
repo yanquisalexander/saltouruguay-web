@@ -782,14 +782,27 @@
   }
   .notif-control .notif-panel {
     position: fixed;
-    top: calc(100% + 10px);
-    left: 0;
-    right: 0;
+    /* Mismo caso que .account-panel: no usar top: 100% (ver current-user.css) */
+    top: 84px;
+    left: 50%;
+    right: auto;
     width: min(372px, calc(100vw - 24px));
     max-width: none;
     max-height: calc(100dvh - 96px);
-    margin-inline: auto;
+    margin-inline: 0;
+    transform: translateX(-50%);
     transform-origin: top center;
+    animation-name: notif-panel-in-mobile;
+  }
+  @keyframes notif-panel-in-mobile {
+    from {
+      opacity: 0;
+      transform: translateX(-50%) translateY(-8px) scale(0.95);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0) scale(1);
+    }
   }
 }
 

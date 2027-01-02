@@ -1,343 +1,616 @@
 import { useState, useEffect, useRef, useCallback } from "preact/hooks";
 import { actions } from "astro:actions";
-import { LucideX, LucideMinus, LucideSend, LucideImage, LucideSmile, LucideLoader2 } from "lucide-preact";
-import { format } from "date-fns";
-import { es } from "date-fns/locale";
-import { useChatStore } from "@/stores/chatStore";
+import { toast } from "sonner";
+import {
+    LucideX,
+    LucideMinus,
+    LucideSend,
+    LucideSmile,
+    LucideLoader2,
+    LucideCheck,
+    LucideCheckCheck,
+    LucideMaximize2,
+    LucideMessageCircle,
+} from "lucide-preact";
+import { useChatStore, type ChatUser, type InboxMessagePayload } from "@/stores/chatStore";
+import { useSaltogramPresence } from "@/hooks/useSaltogramPresence";
 import { pusherService } from "@/services/pusher.client";
 import { PUSHER_CHANNELS, PUSHER_EVENTS_DM } from "@/consts/pusher";
+import ChatAvatar from "./ChatAvatar";
+import {
+    QUICK_EMOJIS,
+    formatChatTime,
+    formatDateSeparator,
+    isEmojiOnly,
+} from "./chat-utils";
 
 interface MiniChatWindowProps {
-    otherUser: any;
+    otherUser: ChatUser;
     currentUser: any;
 }
 
-const CHANNEL_NAME = "saltogram-chat-bc";
-const TYPING_TIMEOUT = 2000;
+interface LocalMessage extends InboxMessagePayload {
+    pending?: boolean;
+}
+
+const BC_CHANNEL_NAME = "saltogram-chat-bc";
+const TYPING_TIMEOUT_MS = 2200;
 
 export default function MiniChatWindow({ otherUser, currentUser }: MiniChatWindowProps) {
-    const [messages, setMessages] = useState<any[]>([]);
+    const [messages, setMessages] = useState<LocalMessage[]>([]);
     const [newMessage, setNewMessage] = useState("");
     const [sending, setSending] = useState(false);
     const [loading, setLoading] = useState(true);
     const [otherTyping, setOtherTyping] = useState(false);
+    const [emojiOpen, setEmojiOpen] = useState(false);
+    const [connState, setConnState] = useState<string>("connected");
+
     const messagesEndRef = useRef<HTMLDivElement>(null);
-    const channelRef = useRef<BroadcastChannel | null>(null);
-    const lastBroadcastRef = useRef<number>(0);
+    const inputRef = useRef<HTMLInputElement>(null);
+    const emojiWrapRef = useRef<HTMLDivElement>(null);
+    const bcRef = useRef<BroadcastChannel | null>(null);
     const typingThrottleRef = useRef<number>(0);
     const typingTimeoutRef = useRef<number>(0);
-    const pusherUnsubRef = useRef<(() => void) | null>(null);
-    const { closeChat, minimizeChat } = useChatStore();
+    const wasConnectedRef = useRef<boolean>(false);
+
+    const { closeChat, minimizeChat, clearUnread, setTyping } = useChatStore();
+    const { isOnline } = useSaltogramPresence(true);
 
     const currentUserId = Number(currentUser.id);
-    const dmChannel = PUSHER_CHANNELS.DM(currentUserId, otherUser.id);
+    const otherUserId = Number(otherUser.id);
+    const dmChannel = PUSHER_CHANNELS.DM(currentUserId, otherUserId);
+    const partnerOnline = isOnline(otherUserId);
 
-    const scrollToBottom = () => {
-        messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-    };
+    const scrollToBottom = useCallback((behavior: ScrollBehavior = "smooth") => {
+        messagesEndRef.current?.scrollIntoView({ behavior });
+    }, []);
 
-    // ── Pusher: suscripción al canal privado DM ──
-    useEffect(() => {
+    const broadcastSync = useCallback(
+        (type: "new-message" | "read", payload: any) => {
+            try {
+                bcRef.current?.postMessage({ type, partnerId: otherUserId, payload });
+            } catch {
+                // Ignorar errores de BroadcastChannel
+            }
+        },
+        [otherUserId]
+    );
+
+    const markConversationRead = useCallback(async () => {
+        clearUnread(otherUserId);
         try {
-            pusherService.bind(dmChannel, PUSHER_EVENTS_DM.NEW_MESSAGE, (data: any) => {
-                if (data.senderId === otherUser.id) {
-                    setMessages(prev => {
-                        if (prev.some(m => m.id === data.id)) return prev;
-                        const newMsg = {
-                            id: Date.now() + Math.random(),
-                            senderId: data.senderId,
-                            receiverId: currentUserId,
-                            content: data.content,
-                            createdAt: data.createdAt || new Date().toISOString(),
-                            isRead: false,
-                        };
-                        return [...prev, newMsg];
-                    });
-                    // Marcar como leído solo si la pestaña tiene foco
-                    if (document.hasFocus()) {
-                        actions.messages.markAsRead({ otherUserId: otherUser.id }).catch(() => {});
+            await actions.messages.markAsRead({ otherUserId });
+            broadcastSync("read", { readerId: currentUserId });
+        } catch {
+            // Silencio: se reconcilia al volver a enfocar
+        }
+    }, [otherUserId, currentUserId, clearUnread, broadcastSync]);
+
+    const loadMessages = useCallback(
+        async (showSpinner = false) => {
+            if (showSpinner) setLoading(true);
+            try {
+                const { data } = await actions.messages.getConversation({ otherUserId });
+                if (data?.messages) {
+                    const list = data.messages as LocalMessage[];
+                    setMessages(list);
+
+                    const hasUnread = list.some(
+                        (m) => Number(m.senderId) === otherUserId && !m.isRead
+                    );
+                    if (hasUnread && document.hasFocus()) {
+                        void markConversationRead();
+                    } else if (!hasUnread) {
+                        clearUnread(otherUserId);
                     }
                 }
-            });
+            } catch (err) {
+                console.error("[MiniChatWindow] Error loading messages:", err);
+            } finally {
+                setLoading(false);
+            }
+        },
+        [otherUserId, markConversationRead, clearUnread]
+    );
 
-            pusherService.bind(dmChannel, PUSHER_EVENTS_DM.CLIENT_TYPING, (data: any) => {
-                if (data.senderId === otherUser.id && data.userId !== currentUserId) {
-                    setOtherTyping(true);
-                    clearTimeout(typingTimeoutRef.current);
-                    typingTimeoutRef.current = window.setTimeout(() => setOtherTyping(false), TYPING_TIMEOUT);
+    // ── Carga inicial + reconciliación al volver a la pestaña o reconectar Pusher ──
+    useEffect(() => {
+        void loadMessages(true);
+
+        const handleVisibility = () => {
+            if (document.visibilityState === "visible") {
+                void loadMessages(false);
+            }
+        };
+        const handleFocus = () => {
+            void markConversationRead();
+        };
+        document.addEventListener("visibilitychange", handleVisibility);
+        window.addEventListener("focus", handleFocus);
+
+        let unbindConn: (() => void) | undefined;
+        try {
+            const pusher = pusherService.getPusher();
+            const handleState = (states: { current: string }) => {
+                setConnState(states.current);
+                if (states.current === "connected") {
+                    if (wasConnectedRef.current) {
+                        void loadMessages(false);
+                    }
+                    wasConnectedRef.current = true;
                 }
-            });
-
-            pusherUnsubRef.current = () => {
-                pusherService.unbindEvent(dmChannel, PUSHER_EVENTS_DM.NEW_MESSAGE);
-                pusherService.unbindEvent(dmChannel, PUSHER_EVENTS_DM.CLIENT_TYPING);
             };
-        } catch (e) {
-            console.error("[MiniChatWindow] Pusher error:", e);
+            setConnState(pusher.connection.state);
+            wasConnectedRef.current = pusher.connection.state === "connected";
+            pusher.connection.bind("state_change", handleState);
+            unbindConn = () => pusher.connection.unbind("state_change", handleState);
+        } catch {
+            // Pusher no disponible
         }
 
         return () => {
-            pusherUnsubRef.current?.();
-            clearTimeout(typingTimeoutRef.current);
+            document.removeEventListener("visibilitychange", handleVisibility);
+            window.removeEventListener("focus", handleFocus);
+            unbindConn?.();
         };
-    }, [otherUser.id]);
+    }, [loadMessages, markConversationRead]);
 
-    // ── BroadcastChannel: coordinación entre pestañas ──
+    // ── Pusher: mensajes, typing y confirmaciones de lectura en tiempo real ──
+    useEffect(() => {
+        const handleNewMessage = (data: InboxMessagePayload) => {
+            if (!data) return;
+
+            setMessages((prev) => {
+                if (data.id && prev.some((m) => m.id === data.id)) return prev;
+                // Reconciliar si ya existe el mensaje optimista propio
+                if (Number(data.senderId) === currentUserId) {
+                    const hasPendingMatch = prev.some(
+                        (m) => m.pending && m.content === data.content
+                    );
+                    if (hasPendingMatch) {
+                        let replaced = false;
+                        return prev.map((m) => {
+                            if (!replaced && m.pending && m.content === data.content) {
+                                replaced = true;
+                                return { ...data, pending: false };
+                            }
+                            return m;
+                        });
+                    }
+                }
+                return [...prev, { ...data, pending: false }];
+            });
+
+            if (Number(data.senderId) === otherUserId) {
+                setOtherTyping(false);
+                setTyping(otherUserId, false);
+                if (document.hasFocus()) {
+                    void markConversationRead();
+                }
+            }
+        };
+
+        const handleRead = (data: { readerId: number; messageIds?: number[] }) => {
+            if (!data || Number(data.readerId) !== otherUserId) return;
+            setMessages((prev) =>
+                prev.map((m) =>
+                    Number(m.senderId) === currentUserId ? { ...m, isRead: true } : m
+                )
+            );
+        };
+
+        const handleTypingEvent = (data: { senderId: number }) => {
+            if (!data || Number(data.senderId) !== otherUserId) return;
+            setOtherTyping(true);
+            setTyping(otherUserId, true);
+            clearTimeout(typingTimeoutRef.current);
+            typingTimeoutRef.current = window.setTimeout(() => {
+                setOtherTyping(false);
+                setTyping(otherUserId, false);
+            }, TYPING_TIMEOUT_MS);
+        };
+
+        try {
+            pusherService.bind(dmChannel, PUSHER_EVENTS_DM.NEW_MESSAGE, handleNewMessage);
+            pusherService.bind(dmChannel, PUSHER_EVENTS_DM.MESSAGE_READ, handleRead);
+            pusherService.bind(dmChannel, PUSHER_EVENTS_DM.CLIENT_TYPING, handleTypingEvent);
+        } catch (err) {
+            console.error("[MiniChatWindow] Pusher bind error:", err);
+        }
+
+        return () => {
+            pusherService.unbind(dmChannel, PUSHER_EVENTS_DM.NEW_MESSAGE, handleNewMessage);
+            pusherService.unbind(dmChannel, PUSHER_EVENTS_DM.MESSAGE_READ, handleRead);
+            pusherService.unbind(dmChannel, PUSHER_EVENTS_DM.CLIENT_TYPING, handleTypingEvent);
+            clearTimeout(typingTimeoutRef.current);
+            setTyping(otherUserId, false);
+        };
+    }, [dmChannel, currentUserId, otherUserId, markConversationRead, setTyping]);
+
+    // ── BroadcastChannel: sincronización inmediata entre pestañas ──
     useEffect(() => {
         if (typeof BroadcastChannel === "undefined") return;
-        const channel = new BroadcastChannel(CHANNEL_NAME);
-        channelRef.current = channel;
+        const bc = new BroadcastChannel(BC_CHANNEL_NAME);
+        bcRef.current = bc;
 
-        channel.onmessage = (event) => {
-            const { type, payload } = event.data || {};
-            if (type !== "chat-messages" || payload?.partnerId !== otherUser.id) return;
-            lastBroadcastRef.current = Date.now();
-            if (payload.messages) {
-                setMessages(prev => {
-                    if (JSON.stringify(prev) !== JSON.stringify(payload.messages)) {
-                        return payload.messages;
-                    }
-                    return prev;
-                });
+        bc.onmessage = (event) => {
+            const { type, partnerId, payload } = event.data || {};
+            if (Number(partnerId) !== otherUserId) return;
+
+            if (type === "new-message" && payload?.id) {
+                setMessages((prev) =>
+                    prev.some((m) => m.id === payload.id) ? prev : [...prev, payload]
+                );
+            } else if (type === "read") {
+                clearUnread(otherUserId);
             }
         };
 
         return () => {
-            channel.close();
-            channelRef.current = null;
+            bc.close();
+            bcRef.current = null;
         };
-    }, [otherUser.id]);
+    }, [otherUserId, clearUnread]);
 
+    // ── Cerrar selector de emojis al hacer clic fuera o con Escape ──
     useEffect(() => {
-        loadMessages();
-        const interval = setInterval(loadMessages, 5000);
-        return () => clearInterval(interval);
-    }, [otherUser.id]);
-
-    useEffect(() => {
-        scrollToBottom();
-    }, [messages, otherTyping]);
-
-    const broadcastMessages = (msgs: any[]) => {
-        if (channelRef.current) {
-            channelRef.current.postMessage({
-                type: "chat-messages",
-                payload: { partnerId: otherUser.id, messages: msgs },
-            });
-        }
-    };
-
-    const loadMessages = async () => {
-        if (Date.now() - lastBroadcastRef.current < 3000) return;
-        try {
-            const { data } = await actions.messages.getConversation({ otherUserId: otherUser.id });
-            if (data?.messages) {
-                setMessages(prev => {
-                    const serialized = JSON.stringify(data.messages);
-                    if (JSON.stringify(prev) !== serialized) {
-                        broadcastMessages(data.messages);
-                        return data.messages;
-                    }
-                    return prev;
-                });
-
-                const hasUnread = data.messages.some((m: any) => m.senderId === otherUser.id && !m.isRead);
-                if (hasUnread && document.hasFocus()) {
-                    await actions.messages.markAsRead({ otherUserId: otherUser.id });
-                }
+        if (!emojiOpen) return;
+        const onPointer = (e: PointerEvent) => {
+            if (!emojiWrapRef.current?.contains(e.target as Node)) {
+                setEmojiOpen(false);
             }
-        } catch (e) {
-            console.error(e);
-        } finally {
-            setLoading(false);
-        }
-    };
+        };
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key === "Escape") setEmojiOpen(false);
+        };
+        document.addEventListener("pointerdown", onPointer);
+        document.addEventListener("keydown", onKey);
+        return () => {
+            document.removeEventListener("pointerdown", onPointer);
+            document.removeEventListener("keydown", onKey);
+        };
+    }, [emojiOpen]);
 
-    // ── Enviar typing indicator via client event (throttled cada 2s) ──
-    const handleTyping = useCallback(() => {
+    useEffect(() => {
+        scrollToBottom(loading ? "auto" : "smooth");
+    }, [messages.length, otherTyping, loading, scrollToBottom]);
+
+    const emitTyping = useCallback(() => {
         const now = Date.now();
-        if (now - typingThrottleRef.current > 2000) {
-            typingThrottleRef.current = now;
-            try {
-                const channel = pusherService.getChannel(dmChannel);
-                if (channel) {
-                    channel.trigger(PUSHER_EVENTS_DM.CLIENT_TYPING, {
-                        senderId: currentUserId,
-                        userId: currentUserId,
-                        username: currentUser.displayName,
-                    });
-                }
-            } catch (e) {
-                // Silencio — fallback a polling
-            }
+        if (now - typingThrottleRef.current < 1800) return;
+        typingThrottleRef.current = now;
+        try {
+            const channel = pusherService.getChannel(dmChannel);
+            channel?.trigger(PUSHER_EVENTS_DM.CLIENT_TYPING, {
+                senderId: currentUserId,
+                userId: currentUserId,
+                username: currentUser.displayName || currentUser.name || currentUser.username,
+            });
+        } catch {
+            // Silencio si el canal aún no está listo
         }
-    }, [dmChannel, currentUserId, currentUser.displayName]);
+    }, [dmChannel, currentUserId, currentUser.displayName, currentUser.name, currentUser.username]);
 
-    const handleSend = async () => {
-        if (!newMessage.trim()) return;
+    const sendContent = async (rawText: string) => {
+        const content = rawText.trim();
+        if (!content || sending) return;
 
-        const tempId = Date.now();
-        const optimisticMessage = {
+        const tempId = -Date.now();
+        const optimistic: LocalMessage = {
             id: tempId,
             senderId: currentUserId,
-            receiverId: otherUser.id,
-            content: newMessage,
+            receiverId: otherUserId,
+            content,
+            reaction: null,
+            story: null,
+            storyId: null,
             createdAt: new Date().toISOString(),
-            isRead: false
+            isRead: false,
+            pending: true,
         };
 
-        setMessages(prev => [...prev, optimisticMessage]);
+        setMessages((prev) => [...prev, optimistic]);
         setNewMessage("");
+        setEmojiOpen(false);
         setSending(true);
 
         try {
-            const { error } = await actions.messages.send({
-                receiverId: otherUser.id,
-                content: optimisticMessage.content
+            const { data, error } = await actions.messages.send({
+                receiverId: otherUserId,
+                content,
             });
 
-            if (error) {
-                setMessages(prev => prev.filter(m => m.id !== tempId));
-            } else {
-                loadMessages();
+            if (error || !data?.message) {
+                throw new Error(error?.message || "No se pudo enviar");
             }
-        } catch (e) {
-            console.error(e);
+
+            const saved = data.message as LocalMessage;
+            setMessages((prev) => {
+                // Evitar duplicado si Pusher llegó antes que la respuesta HTTP
+                const alreadySaved = prev.some((m) => m.id === saved.id);
+                if (alreadySaved) {
+                    return prev.filter((m) => m.id !== tempId);
+                }
+                return prev.map((m) => (m.id === tempId ? { ...saved, pending: false } : m));
+            });
+            broadcastSync("new-message", saved);
+        } catch (err) {
+            console.error("[MiniChatWindow] Error sending:", err);
+            setMessages((prev) => prev.filter((m) => m.id !== tempId));
+            setNewMessage(content);
+            toast.error("No pudimos enviar el mensaje.");
         } finally {
             setSending(false);
         }
     };
 
+    const statusText = otherTyping
+        ? "Escribiendo…"
+        : partnerOnline
+          ? "En línea"
+          : "Desconectado";
+    const statusState = otherTyping ? "typing" : partnerOnline ? "online" : "offline";
+    const showConnBanner = connState === "connecting" || connState === "unavailable" || connState === "disconnected";
+
     return (
-        <div className="w-80 h-96 bg-[#0f1124]/95 backdrop-blur-2xl border border-white/10 shadow-2xl flex flex-col overflow-hidden">
+        <div
+            class="chat-window"
+            role="dialog"
+            aria-label={`Chat con ${otherUser.displayName}`}
+        >
             {/* Header */}
-            <div className="p-3 bg-[#0f1124]/90 border-b border-white/8 flex items-center justify-between z-10 cursor-pointer" onClick={() => minimizeChat(otherUser.id)}>
-                <div className="flex items-center gap-2.5">
-                    <div className="relative">
-                        <img
-                            src={otherUser.avatar || `https://ui-avatars.com/api/?name=${otherUser.displayName}`}
-                            className="w-8 h-8 rounded-full ring-2 ring-[#b3c8ff]/20"
-                        />
-                        <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-400 rounded-full ring-2 ring-[#0f1124]" />
+            <div
+                class="chat-header is-clickable"
+                onClick={() => minimizeChat(otherUserId)}
+            >
+                <a
+                    href={`/saltogram/u/${otherUser.username}`}
+                    class="chat-partner-link"
+                    onClick={(e) => e.stopPropagation()}
+                    title={`Ver perfil de ${otherUser.displayName}`}
+                >
+                    <ChatAvatar
+                        src={otherUser.avatar}
+                        name={otherUser.displayName}
+                        size={34}
+                        online={partnerOnline}
+                    />
+                    <div class="chat-partner-info">
+                        <h3 class="chat-partner-name">{otherUser.displayName}</h3>
+                        <span class="chat-partner-status" data-state={statusState}>
+                            {statusText}
+                        </span>
                     </div>
-                    <div>
-                        <h3 className="text-white font-bold text-sm leading-tight">{otherUser.displayName}</h3>
-                        <span className="text-[10px] text-emerald-400/80 font-medium">En línea</span>
-                    </div>
-                </div>
-                <div className="flex items-center gap-0.5">
-                    <button
-                        onClick={(e) => { e.stopPropagation(); minimizeChat(otherUser.id); }}
-                        className="p-1.5 text-white/40 hover:text-white hover:bg-white/8 rounded-full transition-colors duration-200 active:scale-90"
+                </a>
+
+                <div class="chat-header-actions" onClick={(e) => e.stopPropagation()}>
+                    <a
+                        href={`/saltogram/direct/${otherUserId}`}
+                        class="chat-icon-btn"
+                        title="Expandir chat"
+                        aria-label="Expandir conversación"
                     >
-                        <LucideMinus size={16} />
+                        <LucideMaximize2 size={13} />
+                    </a>
+                    <button
+                        type="button"
+                        class="chat-icon-btn"
+                        title="Minimizar"
+                        aria-label={`Minimizar chat con ${otherUser.displayName}`}
+                        onClick={() => minimizeChat(otherUserId)}
+                    >
+                        <LucideMinus size={15} />
                     </button>
                     <button
-                        onClick={(e) => { e.stopPropagation(); closeChat(otherUser.id); }}
-                        className="p-1.5 text-white/40 hover:text-[#ffb4ab] hover:bg-[#ffb4ab]/10 rounded-full transition-colors duration-200 active:scale-90"
+                        type="button"
+                        class="chat-icon-btn is-danger"
+                        title="Cerrar"
+                        aria-label={`Cerrar chat con ${otherUser.displayName}`}
+                        onClick={() => closeChat(otherUserId)}
                     >
-                        <LucideX size={16} />
+                        <LucideX size={15} />
                     </button>
                 </div>
             </div>
+
+            {showConnBanner && (
+                <div class="chat-conn-banner">
+                    Reconectando en tiempo real…
+                </div>
+            )}
 
             {/* Messages Area */}
-            <div className="flex-1 overflow-y-auto p-3 space-y-1 bg-[#0a0b1a] custom-scrollbar">
+            <div class="chat-body">
                 {loading ? (
-                    <div className="flex justify-center py-10">
-                        <LucideLoader2 className="animate-spin text-[#b3c8ff]" size={24} />
+                    <div class="chat-empty">
+                        <LucideLoader2 class="animate-spin" size={22} color="#d8b4fe" />
                     </div>
                 ) : messages.length === 0 ? (
-                    <div className="flex items-center justify-center h-full">
-                        <p className="text-white/30 text-sm italic">Sin mensajes aún</p>
+                    <div class="chat-empty">
+                        <div class="chat-empty-icon">
+                            <LucideMessageCircle size={20} />
+                        </div>
+                        <p class="chat-empty-title">Saludá a {otherUser.displayName}</p>
+                        <p class="chat-empty-desc">
+                            Los mensajes se actualizan al instante.
+                        </p>
                     </div>
                 ) : (
-                    messages.map((msg, index) => {
-                        const isMe = msg.senderId === currentUserId;
-                        const prevMsg = messages[index - 1];
-                        const nextMsg = messages[index + 1];
+                    <div class="chat-messages">
+                        {messages.map((msg, index) => {
+                            const isMe = Number(msg.senderId) === currentUserId;
+                            const prev = messages[index - 1];
+                            const next = messages[index + 1];
 
-                        const isFirstInGroup = !prevMsg || prevMsg.senderId !== msg.senderId;
-                        const isLastInGroup = !nextMsg || nextMsg.senderId !== msg.senderId;
+                            const showDate =
+                                index === 0 ||
+                                new Date(msg.createdAt).toDateString() !==
+                                    new Date(prev.createdAt).toDateString();
 
-                        const showTime = isLastInGroup || !nextMsg || nextMsg.senderId !== msg.senderId;
+                            const isFirstInGroup =
+                                !prev || showDate || Number(prev.senderId) !== Number(msg.senderId);
+                            const isLastInGroup =
+                                !next ||
+                                new Date(next.createdAt).toDateString() !==
+                                    new Date(msg.createdAt).toDateString() ||
+                                Number(next.senderId) !== Number(msg.senderId);
 
-                        return (
-                            <div key={msg.id} className={`flex flex-col ${isMe ? 'items-end' : 'items-start'} ${isFirstInGroup ? 'mt-2' : 'mt-0.5'}`}>
-                                <div
-                                    className={`max-w-[85%] px-3.5 py-2 text-sm wrap-break-word leading-relaxed ${
-                                        isMe
-                                            ? 'bg-[#b3c8ff] text-[#001849]'
-                                            : 'bg-[#1a1b2e] text-white/90'
-                                    }`}
-                                    style={{
-                                        borderRadius: '18px',
-                                        borderTopRightRadius: isMe && !isFirstInGroup ? '4px' : '18px',
-                                        borderBottomRightRadius: isMe && !isLastInGroup ? '4px' : '18px',
-                                        borderTopLeftRadius: !isMe && !isFirstInGroup ? '4px' : '18px',
-                                        borderBottomLeftRadius: !isMe && !isLastInGroup ? '4px' : '18px',
-                                    }}
-                                >
-                                    {msg.content}
+                            const textContent = msg.content || msg.reaction || "";
+                            const emojiOnly = !msg.story && isEmojiOnly(textContent);
+
+                            const radiusStyle = emojiOnly
+                                ? undefined
+                                : {
+                                      borderTopRightRadius: isMe && !isFirstInGroup ? "5px" : "17px",
+                                      borderBottomRightRadius: isMe && !isLastInGroup ? "5px" : "17px",
+                                      borderTopLeftRadius: !isMe && !isFirstInGroup ? "5px" : "17px",
+                                      borderBottomLeftRadius: !isMe && !isLastInGroup ? "5px" : "17px",
+                                  };
+
+                            const isLastMessage = index === messages.length - 1;
+
+                            return (
+                                <div key={msg.id}>
+                                    {showDate && (
+                                        <div class="chat-date-sep">
+                                            <span>{formatDateSeparator(msg.createdAt)}</span>
+                                        </div>
+                                    )}
+                                    <div
+                                        class={`chat-msg-row ${isMe ? "is-me" : "is-other"} ${
+                                            isFirstInGroup ? "is-group-start" : ""
+                                        }`}
+                                    >
+                                        <div
+                                            class={`chat-bubble ${isMe ? "is-me" : "is-other"} ${
+                                                emojiOnly ? "is-emoji" : ""
+                                            } ${msg.pending ? "is-pending" : ""}`}
+                                            style={radiusStyle}
+                                        >
+                                            {msg.story && (
+                                                <div class="chat-story-quote">
+                                                    <span>Respondió a una historia</span>
+                                                    {msg.story.mediaType === "video" ? (
+                                                        <video
+                                                            src={msg.story.mediaUrl}
+                                                            class="chat-story-media"
+                                                            muted
+                                                            preload="metadata"
+                                                        />
+                                                    ) : (
+                                                        <img
+                                                            src={msg.story.mediaUrl}
+                                                            alt="Historia"
+                                                            class="chat-story-media"
+                                                        />
+                                                    )}
+                                                </div>
+                                            )}
+                                            {textContent}
+                                        </div>
+
+                                        {(isLastInGroup || isLastMessage) && (
+                                            <div class="chat-msg-meta">
+                                                <span>{formatChatTime(msg.createdAt)}</span>
+                                                {isMe && !msg.pending && (
+                                                    <span
+                                                        class={`chat-msg-receipt ${
+                                                            msg.isRead ? "is-read" : ""
+                                                        }`}
+                                                        title={msg.isRead ? "Leído" : "Enviado"}
+                                                    >
+                                                        {msg.isRead ? (
+                                                            <LucideCheckCheck size={12} />
+                                                        ) : (
+                                                            <LucideCheck size={12} />
+                                                        )}
+                                                    </span>
+                                                )}
+                                            </div>
+                                        )}
+                                    </div>
                                 </div>
-                                {showTime && (
-                                    <span className={`text-[10px] text-white/20 mt-0.5 ${isMe ? 'mr-1' : 'ml-1'}`}>
-                                        {format(new Date(msg.createdAt), 'HH:mm', { locale: es })}
-                                    </span>
-                                )}
-                                {isMe && index === messages.length - 1 && msg.isRead && (
-                                    <span className="text-[10px] text-[#b3c8ff]/60 mr-1">Leído</span>
-                                )}
-                            </div>
-                        );
-                    })
-                )}
+                            );
+                        })}
 
-                {/* Typing indicator del otro usuario */}
-                {otherTyping && (
-                    <div className="flex items-start">
-                        <div className="bg-[#1a1b2e] text-white/50 text-xs px-3.5 py-2 rounded-[18px] rounded-tl-none animate-in fade-in duration-200">
-                            <span className="flex items-center gap-1">
-                                Escribiendo
-                                <span className="flex gap-0.5">
-                                    <span className="w-1 h-1 bg-white/40 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
-                                    <span className="w-1 h-1 bg-white/40 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
-                                    <span className="w-1 h-1 bg-white/40 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
-                                </span>
-                            </span>
-                        </div>
+                        {otherTyping && (
+                            <div class="chat-msg-row is-other">
+                                <div class="chat-typing" aria-label="Escribiendo">
+                                    <span class="chat-typing-dot" />
+                                    <span class="chat-typing-dot" />
+                                    <span class="chat-typing-dot" />
+                                </div>
+                            </div>
+                        )}
+
+                        <div ref={messagesEndRef} />
+                    </div>
+                )}
+            </div>
+
+            {/* Composer */}
+            <div class="chat-composer" ref={emojiWrapRef}>
+                {emojiOpen && (
+                    <div class="chat-emoji-popover" role="menu" aria-label="Emojis rápidos">
+                        {QUICK_EMOJIS.map((emoji) => (
+                            <button
+                                key={emoji}
+                                type="button"
+                                class="chat-emoji-option"
+                                onClick={() => {
+                                    setNewMessage((prev) => prev + emoji);
+                                    setEmojiOpen(false);
+                                    inputRef.current?.focus();
+                                }}
+                            >
+                                {emoji}
+                            </button>
+                        ))}
                     </div>
                 )}
 
-                <div ref={messagesEndRef} />
-            </div>
-
-            {/* Input */}
-            <div className="p-2.5 bg-[#0f1124]/90 border-t border-white/8">
-                <div className="flex items-center gap-2 bg-[#1a1b2e] rounded-full px-4 py-2 border border-white/5 focus-within:border-[#b3c8ff]/30 focus-within:bg-[#1a1b2e]/80 transition-all duration-200">
+                <form
+                    class="chat-composer-pill"
+                    onSubmit={(e) => {
+                        e.preventDefault();
+                        void sendContent(newMessage);
+                    }}
+                >
+                    <button
+                        type="button"
+                        class="chat-icon-btn"
+                        title="Emojis"
+                        aria-label="Insertar emoji"
+                        onClick={() => setEmojiOpen((v) => !v)}
+                    >
+                        <LucideSmile size={17} />
+                    </button>
                     <input
+                        ref={inputRef}
                         type="text"
+                        class="chat-composer-input"
                         value={newMessage}
                         onInput={(e) => {
                             setNewMessage(e.currentTarget.value);
-                            handleTyping();
+                            emitTyping();
                         }}
-                        onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-                        placeholder="Escribe un mensaje..."
-                        className="flex-1 bg-transparent border-none outline-hidden text-white placeholder-white/25 text-sm"
+                        placeholder="Escribí un mensaje…"
+                        aria-label="Mensaje"
+                        maxLength={2000}
                     />
                     <button
-                        onClick={handleSend}
+                        type="submit"
+                        class="chat-send-btn"
                         disabled={!newMessage.trim() || sending}
-                        className="text-[#b3c8ff] disabled:opacity-40 disabled:cursor-not-allowed p-1.5 hover:bg-[#b3c8ff]/10 rounded-full transition-all duration-200 active:scale-90"
+                        aria-label="Enviar mensaje"
                     >
                         {sending ? (
-                            <LucideLoader2 className="animate-spin" size={18} />
+                            <LucideLoader2 class="animate-spin" size={15} />
                         ) : (
-                            <LucideSend size={18} />
+                            <LucideSend size={15} />
                         )}
                     </button>
-                </div>
+                </form>
             </div>
         </div>
     );

@@ -5,6 +5,8 @@ export const PUSHER_CHANNELS = {
   CINEMATIC: 'streamer-wars-cinematic',
   AUTO_ELIMINATION: 'auto-elimination',
   DM: (a: number, b: number) => `private-saltogram-dm-${Math.min(a, b)}-${Math.max(a, b)}`,
+  SALTOGRAM_PRESENCE: 'presence-saltogram',
+  SALTOGRAM_INBOX: (userId: number) => `private-saltogram-inbox-${userId}`,
 } as const;
 
 export const PUSHER_EVENTS = {
@@ -125,6 +127,7 @@ export const PUSHER_EVENTS_AUTO_ELIM = {
 export const PUSHER_EVENTS_DM = {
   NEW_MESSAGE: 'dm-new-message',
   MESSAGE_READ: 'dm-message-read',
+  INBOX_UPDATE: 'dm-inbox-update',
   CLIENT_TYPING: 'client-dm-typing',
 } as const;
 

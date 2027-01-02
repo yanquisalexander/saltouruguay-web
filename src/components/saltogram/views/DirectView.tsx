@@ -1,10 +1,13 @@
-import { useEffect } from "preact/hooks";
-import { LucideLoader2, LucideInbox, LucideMessageCircle } from "lucide-preact";
-import { formatDistanceToNow } from "date-fns";
-import { es } from "date-fns/locale";
+import { useEffect, useMemo, useState } from "preact/hooks";
+import { LucideLoader2, LucideMessageCircle, LucideRefreshCw, LucideSearch, LucideX } from "lucide-preact";
 import type { Session } from "@auth/core/types";
 import type { ConversationPreview } from "@/types/saltogram";
 import { route } from "preact-router";
+import { useSaltogramPresence } from "@/hooks/useSaltogramPresence";
+import { useChatStore } from "@/stores/chatStore";
+import ChatAvatar from "../direct/ChatAvatar";
+import { formatRelativeChatTime, getMessagePreview } from "../direct/chat-utils";
+import "../../styles/chat-dock.css";
 
 interface DirectViewProps {
     user?: Session["user"];
@@ -14,84 +17,220 @@ interface DirectViewProps {
     path?: string;
 }
 
-export default function DirectView({ user, conversations, loadingConversations, loadConversations }: DirectViewProps) {
+export default function DirectView({
+    user,
+    conversations,
+    loadingConversations,
+    loadConversations,
+}: DirectViewProps) {
+    const [search, setSearch] = useState("");
+    const currentUserId = user ? Number(user.id) : 0;
+    const { onlineUsers, isOnline } = useSaltogramPresence(Boolean(currentUserId));
+    const lastInboxEvent = useChatStore((s) => s.lastInboxEvent);
+    const typingByUser = useChatStore((s) => s.typingByUser);
+
     useEffect(() => {
         document.title = "Mensajes - Saltogram";
     }, []);
 
+    // Refrescar lista si llega un evento de inbox en vivo
+    useEffect(() => {
+        if (!lastInboxEvent || !user) return;
+        loadConversations();
+    }, [lastInboxEvent?.nonce]);
+
+    const otherOnlineUsers = useMemo(
+        () => onlineUsers.filter((u) => Number(u.id) !== currentUserId),
+        [onlineUsers, currentUserId]
+    );
+
+    const query = search.trim().toLowerCase();
+    const filtered = useMemo(() => {
+        if (!query) return conversations;
+        return conversations.filter(
+            (conv) =>
+                conv.user.displayName.toLowerCase().includes(query) ||
+                conv.user.username.toLowerCase().includes(query) ||
+                (conv.lastMessage.content || "").toLowerCase().includes(query)
+        );
+    }, [conversations, query]);
+
     return (
-        <section className="bg-[#0f1124]/80 backdrop-blur-xl rounded-[28px] border border-white/8 p-6">
-            <header className="flex items-center justify-between mb-6">
-                <div>
-                    <p className="text-[10px] uppercase tracking-[0.2em] text-white/40">Mensajes Directos</p>
-                    <h2 className="text-2xl font-anton text-white tracking-wide">Bandeja</h2>
+        <section
+            class="chat-window"
+            style={{
+                width: "100%",
+                height: "auto",
+                maxHeight: "none",
+                minHeight: "480px",
+                borderRadius: "24px",
+                borderBottom: "1px solid var(--chat-border)",
+                pointerEvents: "auto",
+            }}
+        >
+            <header class="chat-header">
+                <div class="chat-header-title-group">
+                    <h2 class="chat-window-title" style={{ fontSize: "24px" }}>
+                        Mensajes
+                    </h2>
+                    {otherOnlineUsers.length > 0 && (
+                        <span class="chat-online-pill">{otherOnlineUsers.length} en línea</span>
+                    )}
                 </div>
                 <button
+                    type="button"
+                    class="chat-icon-btn"
                     onClick={loadConversations}
-                    className="text-sm text-white/50 hover:text-white flex items-center gap-2 transition-colors duration-200"
+                    title="Actualizar conversaciones"
+                    aria-label="Actualizar conversaciones"
                 >
-                    <LucideLoader2 size={16} className={loadingConversations ? "animate-spin" : "hidden md:inline"} />
-                    Actualizar
+                    <LucideRefreshCw
+                        size={15}
+                        class={loadingConversations ? "animate-spin" : ""}
+                    />
                 </button>
             </header>
+
             {user ? (
-                conversations.length === 0 ? (
-                    <div className="flex flex-col items-center text-center py-16 gap-3 text-white/60">
-                        {loadingConversations ? (
-                            <LucideLoader2 size={36} className="animate-spin text-[#b3c8ff]" />
+                <>
+                    <div class="chat-search-wrap">
+                        <div class="chat-search-box">
+                            <LucideSearch size={14} class="chat-search-icon" />
+                            <input
+                                type="text"
+                                class="chat-search-input"
+                                value={search}
+                                onInput={(e) => setSearch(e.currentTarget.value)}
+                                placeholder="Buscar conversación…"
+                                aria-label="Buscar conversaciones"
+                            />
+                            {search && (
+                                <button
+                                    type="button"
+                                    class="chat-search-clear"
+                                    aria-label="Limpiar búsqueda"
+                                    onClick={() => setSearch("")}
+                                >
+                                    <LucideX size={11} />
+                                </button>
+                            )}
+                        </div>
+                    </div>
+
+                    {!query && otherOnlineUsers.length > 0 && (
+                        <div class="chat-online-strip">
+                            <div class="chat-online-strip-label">En línea ahora</div>
+                            <div class="chat-online-strip-list">
+                                {otherOnlineUsers.slice(0, 16).map((u) => (
+                                    <button
+                                        key={u.id}
+                                        type="button"
+                                        class="chat-online-user"
+                                        onClick={() => route(`/saltogram/direct/${u.id}`)}
+                                    >
+                                        <ChatAvatar
+                                            src={u.avatar}
+                                            name={u.displayName}
+                                            size={44}
+                                            online
+                                        />
+                                        <span class="chat-online-user-name">
+                                            {u.displayName.split(" ")[0]}
+                                        </span>
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    <div class="chat-body">
+                        {filtered.length === 0 ? (
+                            <div class="chat-empty">
+                                {loadingConversations ? (
+                                    <LucideLoader2 size={28} class="animate-spin" color="#d8b4fe" />
+                                ) : (
+                                    <>
+                                        <div class="chat-empty-icon">
+                                            <LucideMessageCircle size={22} />
+                                        </div>
+                                        <p class="chat-empty-title">
+                                            {query ? "Sin resultados" : "Tu bandeja está tranquila"}
+                                        </p>
+                                        <p class="chat-empty-desc">
+                                            {query
+                                                ? `No encontramos chats que coincidan con “${search}”.`
+                                                : "Charlá con tus amistades o respondé historias para iniciar una conversación."}
+                                        </p>
+                                    </>
+                                )}
+                            </div>
                         ) : (
-                            <div className="w-16 h-16 bg-[#b3c8ff]/8 rounded-full flex items-center justify-center">
-                                <LucideMessageCircle size={28} className="text-[#b3c8ff]/60" />
+                            <div class="chat-conv-list">
+                                {filtered.map((conv) => {
+                                    const pid = Number(conv.user.id);
+                                    const isFromMe = Number(conv.lastMessage.senderId) === currentUserId;
+                                    const isTyping = Boolean(typingByUser[pid]);
+                                    const preview = getMessagePreview(conv.lastMessage);
+
+                                    return (
+                                        <button
+                                            key={pid}
+                                            type="button"
+                                            class="chat-conv-item"
+                                            data-unread={conv.unreadCount > 0 ? "true" : "false"}
+                                            onClick={() => route(`/saltogram/direct/${pid}`)}
+                                        >
+                                            <ChatAvatar
+                                                src={conv.user.avatar}
+                                                name={conv.user.displayName}
+                                                size={46}
+                                                online={isOnline(pid)}
+                                            />
+                                            <div class="chat-conv-main">
+                                                <div class="chat-conv-top">
+                                                    <span class="chat-conv-name">
+                                                        {conv.user.displayName}
+                                                    </span>
+                                                    <span class="chat-conv-time">
+                                                        {formatRelativeChatTime(conv.lastMessage.createdAt)}
+                                                    </span>
+                                                </div>
+                                                <div class="chat-conv-bottom">
+                                                    {isTyping ? (
+                                                        <span class="chat-conv-preview is-typing">
+                                                            Escribiendo…
+                                                        </span>
+                                                    ) : (
+                                                        <span class="chat-conv-preview">
+                                                            {isFromMe && (
+                                                                <span class="chat-conv-you">Vos: </span>
+                                                            )}
+                                                            {preview}
+                                                        </span>
+                                                    )}
+                                                    {conv.unreadCount > 0 && (
+                                                        <span class="chat-conv-badge">
+                                                            {conv.unreadCount > 99 ? "99+" : conv.unreadCount}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        </button>
+                                    );
+                                })}
                             </div>
                         )}
-                        <p className="text-base font-medium text-white/80">Tu bandeja está tranquila</p>
-                        <p className="text-sm text-white/40 max-w-sm">
-                            Chatea con tus amistades o responde historias para iniciar una conversación.
-                        </p>
                     </div>
-                ) : (
-                    <ul>
-                        {conversations.map((conv) => (
-                            <li
-                                key={conv.user.id}
-                                onClick={() => route(`/saltogram/direct/${conv.user.id}`)}
-                                className="py-3.5 flex items-center gap-3.5 cursor-pointer hover:bg-white/[0.04] active:bg-white/[0.06] transition-colors duration-200 px-3 rounded-[20px] -mx-3 border-b border-white/[0.03] last:border-b-0"
-                            >
-                                <div className="relative shrink-0">
-                                    <img
-                                        src={conv.user.avatar || `https://ui-avatars.com/api/?name=${conv.user.displayName}`}
-                                        alt={conv.user.displayName}
-                                        className="w-12 h-12 rounded-full object-cover ring-2 ring-[#b3c8ff]/10"
-                                    />
-                                </div>
-                                <div className="flex-1 min-w-0">
-                                    <div className="flex items-center justify-between gap-2">
-                                        <p className={`text-sm truncate ${conv.unreadCount ? "text-white font-semibold" : "text-white/70"}`}>
-                                            {conv.user.displayName}
-                                        </p>
-                                        <span className="text-[10px] text-white/30 whitespace-nowrap">
-                                            {formatDistanceToNow(new Date(conv.lastMessage.createdAt), { addSuffix: true, locale: es })}
-                                        </span>
-                                    </div>
-                                    <div className="flex items-center justify-between mt-0.5">
-                                        <p className={`text-xs truncate ${conv.unreadCount ? "text-white/80 font-medium" : "text-white/40"}`}>
-                                            {conv.lastMessage.senderId === conv.user.id ? "" : <span className="text-[#b3c8ff]/60">Tú: </span>}
-                                            {conv.lastMessage.content || conv.lastMessage.reaction || "Reaccionó a tu historia"}
-                                        </p>
-                                        {conv.unreadCount > 0 && (
-                                            <span className="shrink-0 ml-2 px-2 py-0.5 text-[11px] font-bold rounded-full bg-[#b3c8ff] text-[#001849]">
-                                                {conv.unreadCount}
-                                            </span>
-                                        )}
-                                    </div>
-                                </div>
-                            </li>
-                        ))}
-                    </ul>
-                )
+                </>
             ) : (
-                <div className="text-center py-16 space-y-3">
-                    <p className="text-white/60">Debes iniciar sesión para ver tus mensajes.</p>
+                <div class="chat-empty">
+                    <div class="chat-empty-icon">
+                        <LucideMessageCircle size={22} />
+                    </div>
+                    <p class="chat-empty-title">Iniciá sesión para chatear</p>
+                    <p class="chat-empty-desc">
+                        Conectá tu cuenta para acceder a tus mensajes directos.
+                    </p>
                 </div>
             )}
         </section>
