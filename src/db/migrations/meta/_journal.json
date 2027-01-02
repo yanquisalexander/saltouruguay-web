@@ -568,6 +568,13 @@
       "when": 1798860158231,
       "tag": "0080_nosy_sally_floyd",
       "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1798861265801,
+      "tag": "0081_faithful_squadron_sinister",
+      "breakpoints": true
     }
   ]
 }

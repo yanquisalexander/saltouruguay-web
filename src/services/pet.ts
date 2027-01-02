@@ -399,7 +399,8 @@ export class PetService {
     );
 
     // Si NO está hospitalizado todavía, verificar si corresponde internarlo (paso intermedio recuperable)
-    if (!hospitalizedAt) {
+    // Una mascota fallecida nunca se interna: su fila queda como memorial.
+    if (!hospitalizedAt && !pet.diedAt) {
       const admitReason = this.shouldAdmitToHospital(currentStats);
       if (admitReason) {
         const now = new Date();
@@ -458,7 +459,10 @@ export class PetService {
       xpForNext: levelInfo.xpForNext,
       xpProgressPct: levelInfo.progressPct,
       careStreak: activeStreak,
-      hasDailyGift: !isHospitalized && pet.lastDailyGiftDate !== todayKey,
+      hasDailyGift: !isHospitalized && !pet.diedAt && pet.lastDailyGiftDate !== todayKey,
+      isDead: !!pet.diedAt,
+      diedAt: pet.diedAt,
+      deathReason: pet.deathReason,
       isHospitalized,
       hospitalizedAt,
       hospitalRecoveryEndsAt,
@@ -533,6 +537,7 @@ export class PetService {
     });
 
     if (!pet) throw new Error('Mascota no encontrada');
+    if (pet.diedAt) throw new Error('Tu mascota pasó a mejor vida.');
     if (!pet.hospitalizedAt) throw new Error('Tu mascota no está internada.');
 
     const isReady =
@@ -598,6 +603,7 @@ export class PetService {
     });
 
     if (!pet) throw new Error('Mascota no encontrada');
+    if (pet.diedAt) throw new Error('Tu mascota pasó a mejor vida.');
     if (pet.hospitalizedAt) throw new Error('Tu mascota está en el hospital. Dale el alta primero.');
     if (pet.sleepingSince) throw new Error('Shhh… tu mascota está durmiendo.');
 
@@ -656,6 +662,7 @@ export class PetService {
     });
 
     if (!pet) throw new Error('Mascota no encontrada');
+    if (pet.diedAt) throw new Error('Tu mascota pasó a mejor vida.');
     if (pet.hospitalizedAt) throw new Error('Tu mascota está recuperándose en el hospital.');
 
     const todayKey = getUyDateKey();
@@ -726,6 +733,7 @@ export class PetService {
         where: eq(PetsTable.ownerId, userId),
       });
       if (!pet) throw new Error('Mascota no encontrada');
+      if (pet.diedAt) throw new Error('Tu mascota pasó a mejor vida.');
       if (pet.hospitalizedAt) throw new Error('Tu mascota está en el hospital.');
       if (pet.sleepingSince) throw new Error('Tu mascota está durmiendo. Despiértala para alimentarla.');
 
@@ -813,6 +821,7 @@ export class PetService {
         where: eq(PetsTable.ownerId, userId),
       });
       if (!pet) throw new Error('Mascota no encontrada');
+      if (pet.diedAt) throw new Error('Tu mascota pasó a mejor vida.');
       if (pet.hospitalizedAt) throw new Error('Tu mascota está en el hospital.');
       if (pet.sleepingSince) throw new Error('Tu mascota está durmiendo. Despiértala para bañarla.');
 
@@ -874,6 +883,7 @@ export class PetService {
         where: eq(PetsTable.ownerId, userId),
       });
       if (!pet) throw new Error('Mascota no encontrada');
+      if (pet.diedAt) throw new Error('Tu mascota pasó a mejor vida.');
       if (pet.hospitalizedAt) throw new Error('Tu mascota está en el hospital.');
       if (pet.sleepingSince) throw new Error('Tu mascota está durmiendo. Despiértala para jugar.');
 
@@ -1228,6 +1238,7 @@ export class PetService {
         where: eq(PetsTable.ownerId, userId),
       });
       if (!pet) throw new Error('Mascota no encontrada');
+      if (pet.diedAt) throw new Error('Tu mascota pasó a mejor vida.');
       if (pet.hospitalizedAt) throw new Error('Tu mascota está en el hospital.');
       if (pet.sleepingSince) throw new Error('Tu mascota ya está durmiendo.');
 
@@ -1586,7 +1597,41 @@ export class PetService {
   }
 
   /**
-   * Eliminar mascota (despedida voluntaria).
+   * Marcar la mascota como fallecida ("pasó a mejor vida").
+   * La fila queda como memorial (con su nivel/XP) hasta que buryPet/deletePet
+   * la borra al adoptar una nueva. Hoy solo lo dispara el CLI `pet:kill`.
+   */
+  static async markPetAsDead(userId: number, deathReason = 'Pasó a mejor vida') {
+    const pet = await db.query.PetsTable.findFirst({
+      where: eq(PetsTable.ownerId, userId),
+    });
+
+    if (!pet) throw new Error('Mascota no encontrada');
+    if (pet.diedAt) throw new Error('Tu mascota ya pasó a mejor vida.');
+
+    await db
+      .update(PetsTable)
+      .set({
+        hunger: 0,
+        energy: 0,
+        hygiene: 0,
+        happiness: 0,
+        sleepingSince: null,
+        hospitalizedAt: null,
+        hospitalRecoveryEndsAt: null,
+        hospitalReason: null,
+        diedAt: sql`current_timestamp`,
+        deathReason: deathReason.trim().slice(0, 64) || 'Pasó a mejor vida',
+        lastInteraction: sql`current_timestamp`,
+        updatedAt: sql`current_timestamp`,
+      })
+      .where(eq(PetsTable.ownerId, userId));
+
+    return { success: true };
+  }
+
+  /**
+   * Eliminar mascota (despedida voluntaria / enterrar el memorial).
    */
   static async deletePet(userId: number) {
     await db.delete(PetsTable).where(eq(PetsTable.ownerId, userId));

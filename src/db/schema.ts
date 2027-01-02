@@ -892,6 +892,10 @@ export const PetsTable = pgTable('pets', {
     hospitalizedAt: timestamp('hospitalized_at'),
     hospitalRecoveryEndsAt: timestamp('hospital_recovery_ends_at'),
     hospitalReason: varchar('hospital_reason', { length: 64 }),
+    // Muerte ("pasó a mejor vida"): la fila queda como memorial hasta que se entierra
+    // (deletePet/buryPet) y se adopta una mascota nueva. Hoy solo la dispara pet:kill.
+    diedAt: timestamp('died_at'),
+    deathReason: varchar('death_reason', { length: 64 }),
     createdAt: timestamp('created_at').notNull().default(sql`current_timestamp`),
     updatedAt: timestamp('updated_at').notNull().default(sql`current_timestamp`),
 });

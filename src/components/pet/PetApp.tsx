@@ -16,6 +16,7 @@ import PetMissionsModal from './PetMissionsModal';
 import PetArcadeModal from './PetArcadeModal';
 import AdoptPet from './AdoptPet';
 import PetHatchIntro from './PetHatchIntro';
+import PetMemorial from './PetMemorial';
 import type { BlobAppearance } from '@/utils/petBlobLottie';
 import CitrusRainGame, { type MinigameSubmitSummary } from './games/CitrusRainGame';
 import SaltoJumpGame from './games/SaltoJumpGame';
@@ -492,6 +493,10 @@ export default function PetApp() {
         }}
       />
     );
+  }
+
+  if (pet.isDead) {
+    return <PetMemorial pet={pet} onAdoptNew={handleFarewell} adopting={loading} />;
   }
 
   const unclaimedMissionsCount = daily

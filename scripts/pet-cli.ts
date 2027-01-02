@@ -7,14 +7,15 @@
 //   pnpm pet:kill     -- alexitoo_uy [--yes]
 //   pnpm pet hospital alexitoo_uy --yes
 //
-// `kill` no es muerte permanente: no existe ese estado en `pets`. Borra la
-// mascota y su casa (igual que PetService.deletePet), así se puede readoptar
-// en /comunidad/mascota. El inventario NO se borra, igual que en la app.
+// `kill` marca el fallecimiento (PetService.markPetAsDead): la fila queda como
+// memorial "pasó a mejor vida" en /comunidad/mascota, y desde ahí el botón de
+// adopción entierra el memorial (deletePet) y abre la adopción. `heal` revierte
+// la muerte y la internación.
 import "dotenv/config";
 import { createInterface } from "node:readline/promises";
 import { eq, ilike, sql } from "drizzle-orm";
 import { client as db } from "../src/db/client";
-import { PetsTable, PetHousesTable, UsersTable } from "../src/db/schema";
+import { PetsTable, UsersTable } from "../src/db/schema";
 import { PetService } from "../src/services/pet";
 import {
   HOSPITAL_RECOVERY_HOURS,
@@ -41,8 +42,8 @@ Mascota Saltana — CLI admin
 
 Comandos:
   hospital   Internar al Blob en el Hospital Saltano (stats en 0, recuperación en primer plano)
-  kill       Eliminar la mascota y su casa (se puede readoptar; el inventario queda)
-  heal       Alta inmediata y stats al 100%
+  kill       Marcar al Blob como fallecido: memorial "pasó a mejor vida" (desde ahí se adopta uno nuevo)
+  heal       Alta inmediata, stats al 100% y revive si había fallecido
   info       Ver usuario y mascota sin modificar nada (solo lectura)
 
 Uso:
@@ -53,7 +54,7 @@ Uso:
 
 Opciones:
   --minutes=N     Minutos de recuperación (hospital, default ${HOSPITAL_RECOVERY_HOURS * 60})
-  --reason="..."  Motivo de internación (hospital, máx. 64 caracteres)
+  --reason="..."  Motivo de internación o de fallecimiento (máx. 64 caracteres)
   --yes, -y       Saltear la confirmación interactiva
   --dry-run       Mostrar qué haría, sin tocar la BD
   --help, -h      Esta ayuda
@@ -164,6 +165,11 @@ function printPet(pet: PetRow) {
   console.log(`    stats guardadas: hambre=${pet.hunger} energía=${pet.energy} higiene=${pet.hygiene} ánimo=${pet.happiness}`);
   console.log(`    stats calculadas ahora: hambre=${calc.hunger} energía=${calc.energy} higiene=${calc.hygiene} ánimo=${calc.happiness}`);
   console.log(`    durmiendo: ${pet.sleepingSince ? pet.sleepingSince.toISOString() : "no"}`);
+  if (pet.diedAt) {
+    console.log(
+      `    PASÓ A MEJOR VIDA el ${pet.diedAt.toISOString()} motivo="${pet.deathReason ?? "?"} "`
+    );
+  }
   if (pet.hospitalizedAt) {
     console.log(
       `    HOSPITAL: internado ${pet.hospitalizedAt.toISOString()} hasta ${pet.hospitalRecoveryEndsAt?.toISOString() ?? "?"} motivo="${pet.hospitalReason ?? "?"} "` +
@@ -218,6 +224,9 @@ async function main() {
   const now = new Date();
 
   if (opts.command === "hospital") {
+    if (pet.diedAt) {
+      throw new Error(`"${pet.name}" ya pasó a mejor vida. Usá pet:heal para revivirlo o pet:info para ver el memorial.`);
+    }
     const minutes = opts.minutes ?? HOSPITAL_RECOVERY_HOURS * 60;
     const endsAt = new Date(now.getTime() + minutes * 60 * 1000);
     const reason = (opts.reason?.trim() || "Desnutrición severa").slice(0, 64);
@@ -250,7 +259,10 @@ async function main() {
   }
 
   if (opts.command === "heal") {
-    console.log(`\nPlan: dar de alta a "${pet.name}" y ponerle los stats al 100%.`);
+    console.log(
+      `\nPlan: dar de alta a "${pet.name}" y ponerle los stats al 100%.` +
+        (pet.diedAt ? "\n  Ojo: está fallecido, esto lo revive (borra died_at)." : "")
+    );
     if (opts.dryRun) return console.log("\n[dry-run] No se tocó la BD.");
 
     if (!(await confirm("¿Curarlo ahora?", opts))) return console.log("Cancelado, no se tocó nada.");
@@ -266,6 +278,8 @@ async function main() {
         hospitalizedAt: null,
         hospitalRecoveryEndsAt: null,
         hospitalReason: null,
+        diedAt: null,
+        deathReason: null,
         lastInteraction: sql`current_timestamp`,
         updatedAt: sql`current_timestamp`,
       })
@@ -276,19 +290,24 @@ async function main() {
   }
 
   // kill
-  console.log(`\nPlan: ELIMINAR la mascota "${pet.name}" de ${user.username} y borrar su casa.`);
-  console.log("  Esto permite readoptar un Blob desde cero en /comunidad/mascota. El inventario se conserva.");
+  if (pet.diedAt) {
+    console.log(`\n"${pet.name}" ya pasó a mejor vida (memorial activo). Nada que matar.`);
+    return;
+  }
+
+  const deathReason = opts.reason?.trim() || "Pasó a mejor vida";
+  console.log(`\nPlan: marcar a "${pet.name}" como fallecido (pasó a mejor vida).`);
+  console.log(`  stats -> 0, sale del hospital/sueño, died_at=ahora, motivo="${deathReason.slice(0, 64)}"`);
+  console.log("  En /comunidad/mascota se verá el memorial; desde ahí se adopta un Blob nuevo. El inventario se conserva.");
   if (opts.dryRun) return console.log("\n[dry-run] No se tocó la BD.");
 
-  if (!(await confirm("¿Eliminar la mascota definitivamente?", opts))) {
+  if (!(await confirm("¿Marcarlo como fallecido ahora?", opts))) {
     return console.log("Cancelado, no se tocó nada.");
   }
 
-  await PetService.deletePet(user.id);
-  // deletePet ya borra pets + casa; este delete es inocuo si quedó algún resto.
-  await db.delete(PetHousesTable).where(eq(PetHousesTable.ownerId, user.id));
+  await PetService.markPetAsDead(user.id, deathReason);
 
-  console.log(`\nOK: "${pet.name}" fue eliminada. ${user.username} ya puede adoptar un Blob nuevo.`);
+  console.log(`\nOK: "${pet.name}" pasó a mejor vida. Recargá /comunidad/mascota para ver el memorial.`);
 }
 
 main()

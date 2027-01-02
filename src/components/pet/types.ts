@@ -36,6 +36,9 @@ export interface PetData {
   hospitalReason: string | null;
   hospitalReadyToDischarge: boolean;
   hospitalDischargeCost: number;
+  isDead: boolean;
+  diedAt: string | Date | null;
+  deathReason: string | null;
   isStarving: boolean;
 }
 
